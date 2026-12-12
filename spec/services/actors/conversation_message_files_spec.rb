@@ -495,7 +495,7 @@ RSpec.describe 'Files at a message of a conversation', :ci_guard, type: :service
       expect(written_post(result)).to have_attributes(files_count: 0, plain_text_version: 'Ohne Datei')
     end
 
-    it 'takes no blob and no stored files of another write through its public input' do
+    it 'takes no blob through its public input' do
       blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new('fremd'), filename: 'fremd.txt')
 
       result, = leaving_nothing { start(files: [blob]) }
@@ -503,6 +503,37 @@ RSpec.describe 'Files at a message of a conversation', :ci_guard, type: :service
 
       result, = leaving_nothing { reply(files: [blob]) }
       expect(result.code).to eq(:invalid_file)
+    end
+
+    # The files of a message hang on that message: what one write stored and wrote is no
+    # entry of a second write, in this conversation or another.
+    it 'takes the stored files of a written message for no second message' do
+      files = Conversations::MessageFiles.call(files: [io_file('einmal', 'einmal.txt')])
+      expect(reply(files: files)).to be_success
+      attachments = ActiveStorage::Attachment.count
+
+      result, keys = leaving_nothing { reply(files: files) }
+      expect(result.code).to eq(:invalid_file)
+      expect(keys).to be_empty
+
+      result, = leaving_nothing { start(files: files) }
+      expect(result.code).to eq(:invalid_file)
+      expect(ActiveStorage::Attachment.count).to eq(attachments)
+    end
+
+    # A message that says nothing is refused before anything is stored, so before the lock
+    # and the questions under it. Every door finds the conversation through the read rule
+    # first, so the answer tells nobody whether they take part.
+    it 'refuses an empty reply as blank before it asks who writes: alone or no participant' do
+      result, = leaving_nothing { reply(files: [], body: ' ', as: outsider) }
+      expect(result.code).to eq(:blank_body)
+
+      ConversationParticipant.where(conversation_id: conversation.id, user_id: reader.id).delete_all
+      result, = leaving_nothing { reply(files: [], body: '') }
+      expect(result.code).to eq(:blank_body)
+
+      result, = leaving_nothing { reply(files: [], body: 'Text') }
+      expect(result.code).to eq(:alone)
     end
 
     it 'copies the bytes before its first lock, and after everything it only looks up' do

@@ -9,6 +9,7 @@
 #   files = Conversations::MessageFiles.call(files: entries)   # checks, stores nothing
 #   files.store!                                               # inside the transaction, before the lock
 #   files.blobs                                                # one per entry, in their order
+#   files.written!                                             # they hang on a message now
 #
 # An entry is an uploaded file of a request or `{ io:, filename:, content_type: }`.
 # Anything else refuses them all as `invalid_file` before anything is looked
@@ -51,9 +52,11 @@
 #
 # An instance passes through .call unchanged: the writer of a new conversation
 # stores the files before its first lock and hands them on to the writer of the
-# message, and each file is copied once. What it remembers goes with the
-# transaction: used again after a rollback it copies again (an io that cannot
-# go back was read by then and refuses).
+# message, and each file is copied once. Once a message is written with them
+# (#written!) they are no entries of another message: .call refuses the
+# instance as `invalid_file`. What it remembers goes with the transaction:
+# used again after a rollback it copies again, and an io that was read then
+# and cannot go back (a pipe, an object that only reads) refuses.
 #
 # ⚠️ Not covered: a process that dies between the copy and the commit leaves
 # bytes no row names. So does a rollback in which a model's own after_rollback
@@ -78,7 +81,7 @@ module Conversations
     STORAGE_ERRORS = [SystemCallError, IOError, Timeout::Error, ActiveStorage::Error].freeze
 
     def self.call(files:)
-      return files if files.is_a?(self)
+      return files.for_one_message if files.is_a?(self)
 
       new(files: files).call
     end
@@ -86,7 +89,8 @@ module Conversations
     def initialize(files:)
       @files = files
       @blobs = nil
-      @read = false
+      @written = false
+      @read = []
     end
 
     def call
@@ -96,6 +100,18 @@ module Conversations
     end
 
     delegate :empty?, :size, to: :@files
+
+    # => self, unless a message was written with these files already.
+    def for_one_message
+      refuse!(:invalid_file) if @written
+      self
+    end
+
+    # The writer says that its message stands with these files (inside its
+    # transaction: a rollback takes the word back).
+    def written!
+      @written = true
+    end
 
     # Copies every file to the storage and writes its blob row. Call it inside
     # the transaction of the write, before its first lock. A second call copies
@@ -109,7 +125,6 @@ module Conversations
       FileUploads::Batch.call(context: CONTEXT, files: sources.map { |source| source.slice(*ENTRY_KEYS) })
       @blobs = sources.map { |source| stored_blob(source) }
     ensure
-      @read = true
       sources&.each { |source| source[:spool]&.close! }
     end
 
@@ -137,9 +152,10 @@ module Conversations
       type.nil? || text?(type)
     end
 
-    # A string the database can hold: no NUL byte, and bytes that read as text.
+    # A string the database can hold: bytes that read as UTF-8, none of them
+    # NUL (asked of the bytes: another encoding, UTF-16, is refused by them).
     def text?(value)
-      value.is_a?(String) && value.dup.force_encoding(Encoding::UTF_8).valid_encoding? && value.exclude?("\0")
+      value.is_a?(String) && value.dup.force_encoding(Encoding::UTF_8).valid_encoding? && !value.b.include?("\0")
     end
 
     # => { io:, filename:, content_type: } with an io whose size is the bytes it
@@ -158,6 +174,7 @@ module Conversations
     def spooled(io)
       spool = Tempfile.new('conversation-message-file', binmode: true)
       rewind(io)
+      @read << io
       IO.copy_stream(io, spool, Lalabase::UploadLimits.max_file_bytes(:upload) + 1)
       spool.rewind
       spool
@@ -169,12 +186,22 @@ module Conversations
       raise
     end
 
-    # An io that cannot go back is read from where it stands, once: a second
-    # read would find nothing and store an empty file.
+    # An io that cannot go back (a pipe, an object that only reads) is read
+    # from where it stands, once: a second read would find nothing and store an
+    # empty file.
     def rewind(io)
-      io.rewind if io.respond_to?(:rewind)
+      return if went_back?(io)
+
+      raise IOError, 'an io that cannot go back was read before' if @read.any? { |seen| seen.equal?(io) }
+    end
+
+    def went_back?(io)
+      return false unless io.respond_to?(:rewind)
+
+      io.rewind
+      true
     rescue Errno::ESPIPE
-      raise if @read
+      false
     end
 
     def stored_blob(source)
@@ -200,6 +227,7 @@ module Conversations
       service = ActiveStorage::Blob.service
       transaction.after_rollback do
         @blobs = nil
+        @written = false
         service.delete(key)
       rescue StandardError => e
         Rails.error.report(e, handled: true, context: { step: 'conversation message files: remove after rollback' })

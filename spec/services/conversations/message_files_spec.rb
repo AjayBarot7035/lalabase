@@ -181,10 +181,22 @@ RSpec.describe Conversations::MessageFiles, :ci_guard, type: :service do
 
   it 'refuses a name or a type that cannot be stored: a NUL byte, no name, bytes that are no text' do
     [text_upload(1, "a\u0000b.txt"), io_file('x', "a\u0000b.txt"), io_file('x', ''), io_file('x', '   '),
-     io_file('x', "\xFF.txt".b), io_file('x', 'a.txt', "text/\u0000plain"), io_file('x', 'a.txt', :text)].each do |file|
+     io_file('x', "\xFF.txt".b), io_file('x', 'a.txt', "text/\u0000plain"), io_file('x', 'a.txt', :text),
+     Rack::Test::UploadedFile.new(StringIO.new('x'), "text/\u0000plain", original_filename: 'a.txt'),
+     io_file('x', 'a.txt'.encode(Encoding::UTF_16LE)), io_file('x', 'a.txt', 'text/plain'.encode(Encoding::UTF_16LE))].each do |file|
       keys = uploaded_keys { expect(refusal { described_class.call(files: [file]) }.code).to eq(:invalid_file) }
 
       expect(keys).to be_empty
+    end
+  end
+
+  it 'answers whatever a storage raises when it takes no bytes as not stored' do
+    allow(Rails.error).to receive(:report)
+
+    [Errno::ENOSPC, IOError, Timeout::Error, ActiveStorage::IntegrityError].each do |error|
+      allow(ActiveStorage::Blob.service).to receive(:upload).and_raise(error)
+
+      expect(refusal { stored(described_class.call(files: [io_file])) }.code).to eq(:files_not_stored), error.name
     end
   end
 
@@ -216,6 +228,43 @@ RSpec.describe Conversations::MessageFiles, :ci_guard, type: :service do
 
       expect(keys).to be_empty
     end
+
+    it 'is not read a second time either when a later entry failed before anything was stored' do
+      allow(Rails.error).to receive(:report)
+      later = { io: StringIO.new('x').tap(&:close), filename: 'spaeter.txt' }
+      both = described_class.call(files: [{ io: pipe.first, filename: 'leitung.txt' }, later])
+      expect(refusal { stored(both) }.code).to eq(:files_not_stored)
+      later[:io] = StringIO.new('jetzt lesbar')
+
+      keys = uploaded_keys { expect(refusal { stored(both) }.code).to eq(:files_not_stored) }
+
+      expect(keys).to be_empty
+    end
+
+    it 'is still read after a call that read nothing: stored outside a transaction by mistake' do
+      expect { files.store! }.to raise_error(ArgumentError, /needs the transaction of the write/)
+
+      expect(stored(files).map(&:download)).to eq(['aus der Leitung'])
+    end
+  end
+
+  it 'refuses an io that has no way back at all when it is used again after a rollback' do
+    allow(Rails.error).to receive(:report)
+    once = Class.new do
+      def initialize = @bytes = StringIO.new('einmal lesbar')
+      def read(...) = @bytes.read(...)
+    end.new
+    files = described_class.call(files: [{ io: once, filename: 'einmal.txt' }])
+    per_file do
+      ActiveRecord::Base.transaction(requires_new: true) do
+        expect(files.store!.map(&:download)).to eq(['einmal lesbar'])
+        raise ActiveRecord::Rollback
+      end
+    end
+
+    keys = uploaded_keys { expect(refusal { stored(files) }.code).to eq(:files_not_stored) }
+
+    expect(keys).to be_empty
   end
 
   it 'refuses the files when an entry cannot be read, reported without a name' do

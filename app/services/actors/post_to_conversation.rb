@@ -45,11 +45,15 @@ module Actors
   # as many and as large as Lalabase::UploadLimits allows, and a message has a
   # text or at least one file. Before the lock, in this order: the entries are
   # checked, an empty message is refused, and the bytes are stored
-  # (Conversations::MessageFiles). The conversation row is never held while
-  # bytes are copied, and a storage that takes none refuses the message before
-  # anything of it is written. Under the lock the message is created with its
-  # rows (conversation_post_files, position 1 to n in the order of the list)
-  # in one step. A write that fails leaves no row and no bytes.
+  # (Conversations::MessageFiles). So an empty message is `blank_body` also
+  # where one with a text would be `forbidden` or `alone`; every door finds
+  # the conversation through the read rule before it calls this writer, so
+  # the answer tells nobody whether they take part. The conversation row is
+  # never held while bytes are copied, and a storage that takes none refuses
+  # the message before anything of it is written. Under the lock the message
+  # is created with its rows (conversation_post_files, position 1 to n in the
+  # order of the list) in one step. A write that fails leaves no row and no
+  # bytes.
   class PostToConversation < BaseActor
     include ConversationWrite
 
@@ -78,6 +82,7 @@ module Actors
         refuse!(:alone) unless @conversation.somebody_else_for?(current_user)
 
         @post = write_post(html, files.blobs)
+        files.written!
         @conversation.advance_last_post_at!(@post)
         bring_back_from_archives
         # The author's read between the mail clocks (participant rows) and the
