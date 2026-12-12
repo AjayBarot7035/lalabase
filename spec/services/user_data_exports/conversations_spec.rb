@@ -51,10 +51,10 @@ RSpec.describe 'Conversations in the personal data export', :ci_guard do
   end
 
   describe 'the registry entries' do
-    it 'lists the posts of a person as a tenant scoped source with the date alone' do
+    it 'lists the posts of a person as a tenant scoped source with the date and the number of files' do
       expect(posts_source.model).to eq(ConversationPost)
       expect(posts_source.tenant_scoped).to be(true)
-      expect(posts_source.exported_keys).to eq(%w[created_at])
+      expect(posts_source.exported_keys).to eq(%w[created_at files_count])
     end
 
     it 'lists the participations of a person as a tenant scoped source with two dates' do
@@ -114,6 +114,33 @@ RSpec.describe 'Conversations in the personal data export', :ci_guard do
       expect(exported(colleague, 'conversation_posts.json').size).to eq(1)
     end
 
+    # A message written with files says how many, and nothing of them: no name, no
+    # type, no key of the storage and no bytes.
+    it 'holds the number of files of a message, and no file and no file name' do
+      take_part(person)
+      take_part(colleague)
+      result = ActsAsTenant.with_tenant(organisation) do
+        Prosopite.pause do
+          Actors::PostToConversation.call(
+            conversation: conversation, params: { body: 'Mit Anhang' }, current_user: User.find(person.id),
+            files: [{ io: StringIO.new('Inhalt-Okapi eins'), filename: 'geheim-zebra.txt', content_type: 'text/plain' },
+                    { io: StringIO.new('Inhalt-Okapi zwei'), filename: 'geheim-giraffe.csv', content_type: 'text/csv' }]
+          )
+        end
+      end
+      expect(result).to be_success
+      keys = ActiveStorage::Blob.order(:created_at).last(2).map(&:key)
+
+      files = UserDataExports::Builder.new(User.find(person.id)).files
+      posts = JSON.parse(files.fetch("#{folder}/conversation_posts.json"))
+      everything = files.reject { |name, _| name.start_with?('avatar') }.values.join
+
+      expect(posts.map { |row| row.slice('files_count') }).to eq([{ 'files_count' => 2 }])
+      expect(posts.map(&:keys)).to eq([%w[created_at files_count]])
+      expect(everything).not_to include('zebra', 'giraffe', 'Okapi', *keys)
+      expect(files.keys.grep(/zebra|giraffe|conversation_post_files/)).to be_empty
+    end
+
     it 'holds the dates and nothing else' do
       take_part(person, archived_at: Time.utc(2026, 11, 5, 8, 0))
       take_part(colleague)
@@ -124,7 +151,8 @@ RSpec.describe 'Conversations in the personal data export', :ci_guard do
       participations = JSON.parse(files.fetch("#{folder}/conversation_participations.json"))
       everything = files.reject { |name, _| name.start_with?('avatar') }.values.join
 
-      expect(posts.map(&:keys)).to eq([%w[created_at]])
+      expect(posts.map(&:keys)).to eq([%w[created_at files_count]])
+      expect(posts.first['files_count']).to eq(0)
       expect(Time.zone.parse(posts.first['created_at'])).to eq(Time.utc(2026, 11, 2, 9, 0))
       expect(participations.map(&:keys)).to eq([%w[created_at archived_at]])
       expect(Time.zone.parse(participations.first['archived_at'])).to eq(Time.utc(2026, 11, 5, 8, 0))
