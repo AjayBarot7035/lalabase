@@ -352,6 +352,7 @@ de:
         stat_without_organisation_hint: Nutzer-Exportarchive und Träger, deren Organisation nicht auflösbar war.
         no_entries: Kein Eintrag zu dieser Auswahl.
         organisation_unknown: Organisation unbekannt
+        filename_not_recorded: nicht erfasst
         pending_confirmation: Nachtrag ausstehend
         expires_at: Kopien abgelaufen %{date}
         table:

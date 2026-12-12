@@ -15,6 +15,18 @@ class AttachmentDeletionRecorder
   # their deletion would produce entries that serve no audit answer.
   EXCLUDED_RECORD_TYPES = %w[AiCredentialDocument].freeze
 
+  # Carriers whose files are recorded WITHOUT their name: the entry holds the
+  # organisation, the size, the type, the storage key and the time, and an
+  # empty name. The file of a message of a conversation is one: the register is
+  # read in the admin area, and no word of a conversation is shown there, not
+  # a title and not a file name. The one place of this list;
+  # AttachmentDeletionRecord takes an empty name for these carriers alone.
+  NAMELESS_RECORD_TYPES = %w[ConversationPostFile].freeze
+
+  def self.nameless?(record_type)
+    NAMELESS_RECORD_TYPES.include?(record_type)
+  end
+
   def self.call(...) = new(...).call
 
   # The carrier resolution is shared with RichTextEmbedGuard (organisation rule for
@@ -98,12 +110,18 @@ class AttachmentDeletionRecorder
       organisation_name: organisation&.name,
       user_id: user_id_for(carrier),
       storage_key: blob.key,
-      filename: blob.filename.to_s,
+      filename: recorded_name(blob),
       content_type: blob.content_type,
       byte_size: blob.byte_size,
       record_type: carrier&.class&.name || @attachment.record_type,
       deleted_at: Time.current
     )
+  end
+
+  # Asked of the attachment's own type, not of the resolved carrier: the name
+  # stays out also where the carrier could not be loaded.
+  def recorded_name(blob)
+    self.class.nameless?(@attachment.record_type) ? '' : blob.filename.to_s
   end
 
   # An image inside a rich text hangs off the ActionText::RichText row, not off

@@ -403,15 +403,27 @@ class Conversation < ApplicationRecord
   # The posts and their rich text in a few statements, whatever their number. A
   # rich text that holds a file (the application writes none: a message is plain
   # text) goes through its own destroy, which takes the file as it always did.
+  # The files of the messages go first, through the model (#destroy_files_of).
   # A post has nothing else to take along: its translations are a column of its
-  # own, and nothing refers to it.
+  # own, and nothing else refers to it.
   def delete_posts
     posts = ConversationPost.where(conversation_id: id)
+    destroy_files_of(posts)
     texts = ActionText::RichText.where(record_type: ConversationPost.name, record_id: posts.select(:id))
     files = ActiveStorage::Attachment.where(record_type: ActionText::RichText.name, record_id: texts.select(:id))
     texts.where(id: files.select(:record_id)).find_each(&:destroy!)
     texts.delete_all
     posts.delete_all
+  end
+
+  # The file rows of the posts (conversation_post_files), each through its own
+  # destroy, in batches: that takes the attachment, writes the entry of the
+  # deletion register and purges the blob. The database takes no file row along
+  # with a post: a delete of the posts that skipped this step is refused there
+  # (no cascade on the foreign key), instead of leaving the files behind.
+  def destroy_files_of(posts)
+    ConversationPostFile.where(conversation_post_id: posts.select(:id))
+                        .includes(file_attachment: :blob).find_each(&:destroy!)
   end
 
   # The invitations this conversation sends, noted while their link rows still

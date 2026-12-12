@@ -45,7 +45,8 @@ class AttachmentDeletionRecord < ApplicationRecord
   # Used to COMPUTE backup_expires_at, never as a deadline.
   BACKUP_SNAPSHOT_LAG = 14.days
 
-  validates :storage_key, :filename, :deleted_at, presence: true
+  validates :storage_key, :deleted_at, presence: true
+  validate :filename_as_its_carrier_is_recorded
 
   scope :for_organisation, ->(organisation_id) { where(organisation_id:) }
   scope :recent_first, -> { order(deleted_at: :desc) }
@@ -83,5 +84,18 @@ class AttachmentDeletionRecord < ApplicationRecord
 
   def backup_confirmed?
     backup_deleted_at.present?
+  end
+
+  private
+
+  # Every entry names its file, except those of the carriers that are recorded
+  # without a name (AttachmentDeletionRecorder::NAMELESS_RECORD_TYPES): theirs
+  # is the empty string and nothing else. No name at all (nil) is never valid.
+  def filename_as_its_carrier_is_recorded
+    if AttachmentDeletionRecorder.nameless?(record_type)
+      errors.add(:filename, :named_for_a_nameless_carrier) unless filename == ''
+    elsif filename.blank?
+      errors.add(:filename, :blank)
+    end
   end
 end

@@ -143,6 +143,10 @@ de:
         glossary_proposal: "Vorschlag"
     errors:
       models:
+        attachment_deletion_record:
+          attributes:
+            filename:
+              named_for_a_nameless_carrier: "darf für diesen Träger nicht erfasst werden"
         glossary_term:
           attributes:
             term:
