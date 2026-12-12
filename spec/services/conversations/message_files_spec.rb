@@ -132,6 +132,119 @@ RSpec.describe Conversations::MessageFiles, :ci_guard, type: :service do
     expect(reported).to eq([[Errno::EACCES, 'conversation message files: remove after rollback']])
   end
 
+  # A copy that breaks halfway leaves a part of the file on a disk storage. The removal is
+  # registered before the copy starts, so the part goes as well.
+  it 'removes the part of a file whose copy broke halfway' do
+    service = ActiveStorage::Blob.service
+    parts = []
+    allow(service).to receive(:upload).and_wrap_original do |_original, key, _io, **|
+      FileUtils.mkdir_p(File.dirname(service.path_for(key)))
+      File.binwrite(service.path_for(key), 'ha')
+      parts << key
+      raise Errno::ENOSPC
+    end
+    allow(Rails.error).to receive(:report)
+
+    expect(refusal { stored(described_class.call(files: [io_file('halb')])) }.code).to eq(:files_not_stored)
+
+    expect(parts.size).to eq(1)
+    expect(parts.map { |key| on_storage?(key) }).to eq([false])
+  end
+
+  it 'copies again when it is used after a rollback: what it remembered went with that transaction' do
+    files = described_class.call(files: [io_file('noch einmal')])
+    first = nil
+    per_file do
+      ActiveRecord::Base.transaction(requires_new: true) do
+        first = files.store!.map(&:key)
+        raise ActiveRecord::Rollback
+      end
+    end
+
+    second = stored(files).map(&:key)
+
+    expect(second).not_to eq(first)
+    expect(second.map { |key| on_storage?(key) }).to eq([true])
+    expect(files.blobs.map(&:download)).to eq(['noch einmal'])
+    expect(ActiveStorage::Blob.where(key: first + second).pluck(:key)).to eq(second)
+  end
+
+  it 'takes only an uploaded file of a request for one: a look-alike that names its own size is refused' do
+    bytes = StringIO.new('x' * 500)
+    bytes.define_singleton_method(:size) { 3 }
+    look_alike = Struct.new(:tempfile, :original_filename, :content_type).new(bytes, 'klein.bin', 'application/octet-stream')
+
+    keys = uploaded_keys { expect(refusal { described_class.call(files: [look_alike]) }.code).to eq(:invalid_file) }
+
+    expect(keys).to be_empty
+  end
+
+  it 'refuses a name or a type that cannot be stored: a NUL byte, no name, bytes that are no text' do
+    [text_upload(1, "a\u0000b.txt"), io_file('x', "a\u0000b.txt"), io_file('x', ''), io_file('x', '   '),
+     io_file('x', "\xFF.txt".b), io_file('x', 'a.txt', "text/\u0000plain"), io_file('x', 'a.txt', :text)].each do |file|
+      keys = uploaded_keys { expect(refusal { described_class.call(files: [file]) }.code).to eq(:invalid_file) }
+
+      expect(keys).to be_empty
+    end
+  end
+
+  describe 'an io that cannot go back' do
+    let(:pipe) { IO.pipe }
+    let(:files) { described_class.call(files: [{ io: pipe.first, filename: 'leitung.txt', content_type: 'text/plain' }]) }
+
+    before do
+      pipe.last.write('aus der Leitung')
+      pipe.last.close
+    end
+
+    after { pipe.first.close }
+
+    it 'is read from where it stands' do
+      expect(stored(files).map(&:download)).to eq(['aus der Leitung'])
+    end
+
+    it 'is not read a second time after a rollback: its bytes are gone, and an empty file would be a lie' do
+      allow(Rails.error).to receive(:report)
+      per_file do
+        ActiveRecord::Base.transaction(requires_new: true) do
+          files.store!
+          raise ActiveRecord::Rollback
+        end
+      end
+
+      keys = uploaded_keys { expect(refusal { stored(files) }.code).to eq(:files_not_stored) }
+
+      expect(keys).to be_empty
+    end
+  end
+
+  it 'refuses the files when an entry cannot be read, reported without a name' do
+    reported = []
+    allow(Rails.error).to receive(:report) { |error, **options| reported << [error.class, options[:context][:step], error.message] }
+    closed = StringIO.new('x').tap(&:close)
+
+    keys = uploaded_keys do
+      files = described_class.call(files: [io_file('eins', 'geheim-zebra.txt'), { io: closed, filename: 'geheim-zebra-2.txt' }])
+      expect(refusal { stored(files) }.code).to eq(:files_not_stored)
+    end
+
+    expect(keys).to be_empty
+    expect(reported.map { |entry| entry.first(2) }).to eq([[IOError, 'conversation message files: read']])
+    expect(reported.to_s).not_to include('zebra')
+  end
+
+  # Active Storage reads the type from the bytes where they carry a signature. Bytes that
+  # carry none (plain text) keep the type that was named, then the one their name ends in:
+  # the stored type of such a file is the sender's word.
+  it 'stores the type the bytes show, and for bytes that show none the type that was named' do
+    png = Rails.root.join('spec/fixtures/files/test_avatar.png').binread
+    files = described_class.call(files: [{ io: StringIO.new(png), filename: 'bild.txt', content_type: 'text/plain' },
+                                         io_file('<p>Text</p>', 'seite.txt', 'text/html'),
+                                         { io: StringIO.new('a;b'), filename: 'liste.csv' }])
+
+    expect(stored(files).map(&:content_type)).to eq(%w[image/png text/html text/csv])
+  end
+
   it 'names no file in what it reports' do
     reported = []
     allow(Rails.error).to receive(:report) { |error, **options| reported << [error.message, options.inspect] }

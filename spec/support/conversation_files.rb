@@ -13,7 +13,7 @@ module ConversationFiles
     def enqueue_at(*) = raise(ActiveRecord::ConnectionNotEstablished, 'queue database away')
   end
 
-  # An entry as the mail import will hand it over: { io:, filename:, content_type: }.
+  # An entry that is no upload of a request: { io:, filename:, content_type: }.
   def io_file(bytes = 'Zeile eins', name = 'notiz.txt', type = 'text/plain')
     { io: StringIO.new(bytes), filename: name, content_type: type }
   end
