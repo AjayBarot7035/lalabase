@@ -27,12 +27,21 @@ module Actors
   # service, in the order every write of an invitation keeps, and the link rows
   # follow the participants. A token never invites: the door of a token names
   # no addresses, and this actor reads them for the web alone.
+  #
+  # The first message may carry files (files:, as Actors::PostToConversation
+  # takes them). This actor locks the conversation row before the first message
+  # is written, so the files are checked before anything is looked up and
+  # stored here, before the first lock (Conversations::MessageFiles), and the
+  # writer of the message gets what was stored: it copies nothing again and
+  # builds the rows (conversation_post_files) from it. A first message that is
+  # refused leaves no conversation and no bytes.
   class StartConversation < BaseActor
     include ConversationWrite
 
-    def initialize(organisation:, params:, current_user:, origin: 'web')
+    def initialize(organisation:, params:, current_user:, origin: 'web', files: [])
       super()
       @organisation = organisation
+      @files = files
       @params = params.to_h.with_indifferent_access
       @current_user = current_user
       @origin = origin
@@ -43,6 +52,7 @@ module Actors
     end
 
     def perform
+      @files = Conversations::MessageFiles.call(files: @files)
       ActsAsTenant.with_tenant(@organisation) do
         @conversation = Conversation.new(organisation: @organisation, creator: current_user, title: @params[:title])
         refuse!(:forbidden) unless ConversationPolicy.new(current_user, @conversation).create?
@@ -50,6 +60,8 @@ module Actors
         invited = Conversations::GuestInvitation.invited_addresses(invite_emails, current_user: current_user)
         recipients = resolve_recipients(invited: invited.any?)
         @conversation.project = resolve_project
+        # The last step before the first lock (an invited address, then the row).
+        @files.store!
         Conversations::GuestInvitation.call(conversation: @conversation, emails: invited, current_user: current_user) do
           @conversation.save!
           lock_conversation!
@@ -105,7 +117,7 @@ module Actors
 
     def write_first_post
       result = PostToConversation.call(conversation: @conversation, params: { body: @params[:body] },
-                                       current_user: current_user, origin: @origin)
+                                       current_user: current_user, origin: @origin, files: @files)
       raise ActorError.new(result.errors, code: result.code) unless result.success?
     end
   end

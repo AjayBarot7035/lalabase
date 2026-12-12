@@ -20,6 +20,8 @@ en:
         alone: "Nobody else takes part in this conversation any more."
         invalid_body: "The message contains characters that cannot be read."
         blank_body: "Please write a message."
+        invalid_file: "A file was handed over in a form that is not accepted here."
+        files_not_stored: "The files could not be stored. The message was not sent."
         invalid_post: "This message is not part of the conversation."
         invitations_unavailable: "Invitations are not available here."
         too_many_invitations: "You can invite at most %{count} addresses at once."
