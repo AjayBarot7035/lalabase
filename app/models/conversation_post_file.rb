@@ -13,7 +13,8 @@
 # that Conversations::MessageFiles stored before the first lock of the write.
 # The floor under every writer is the limit of each file (AttachedFileLimit,
 # Lalabase::UploadLimits). The stored file type is the one Active Storage
-# reads from the bytes, not the one the sender names.
+# reads from the bytes where they carry a signature; for bytes that carry
+# none (plain text) it is the one the sender names.
 #
 # ⚠️ Neither foreign key of the table cascades: a row is removed through the
 # model (destroy), so the attachment goes, the file is purged and the deletion
@@ -37,15 +38,20 @@ class ConversationPostFile < ApplicationRecord
 
   has_one_attached :file
 
-  # A file keeps its message and its place in it.
+  # A file keeps its message and its place in it, and a row keeps its file.
   attr_readonly :conversation_post_id, :position
 
   validates :position, numericality: { only_integer: true, greater_than: 0 }
   validates :file, presence: true
   limits_attached_file :file
   validate :same_organisation_references
+  validate :file_stays, on: :update
 
   private
+
+  def file_stays
+    errors.add(:file, :invalid) if attachment_changes.key?('file')
+  end
 
   # The same check as in Conversation and ConversationPost, a copy on purpose.
   # Read without the tenant's scope: a message of another organisation must

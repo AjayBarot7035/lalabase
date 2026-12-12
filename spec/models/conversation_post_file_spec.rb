@@ -141,7 +141,23 @@ RSpec.describe ConversationPostFile, :ci_guard, type: :model do
       expect(file.errors).to include(:file)
     end
 
-    it 'is stored with the type Active Storage reads from the bytes, not the one the sender names' do
+    it 'stays the file it was written with: a row whose file is replaced or taken away is not saved' do
+      written = row(bytes: 'eins', name: 'eins.txt').tap(&:save!)
+      blob = written.file.blob
+
+      written.file.attach(io_file(bytes: 'zwei', name: 'zwei.txt'))
+      expect(written.save).to be(false)
+      expect(written.errors.added?(:file, :invalid)).to be(true)
+
+      taken = described_class.find(written.id)
+      taken.file = nil
+      expect(taken.save).to be(false)
+
+      expect(described_class.find(written.id).file.blob).to eq(blob)
+      expect(described_class.find(written.id).file.filename.to_s).to eq('eins.txt')
+    end
+
+    it 'is stored with the type Active Storage reads from bytes that carry a signature, not the one the sender names' do
       page = '<!DOCTYPE html><html><body><script>alert(1)</script></body></html>'
       file = row(bytes: page, name: 'bild.png', type: 'image/png').tap(&:save!)
 
