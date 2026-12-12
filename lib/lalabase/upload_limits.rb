@@ -2,9 +2,9 @@
 
 module Lalabase
   # The ONE owner of the numbers that bound what the regular upload doors take: the
-  # files of a ticket, of a comment and of a document version. Same single-owner idea
-  # as MediaLimits: a second literal of a number is a second limit, and the looser of
-  # the two is the limit.
+  # files of a ticket, of a comment and of a document version, and those of a message
+  # of a conversation. Same single-owner idea as MediaLimits: a second literal of a
+  # number is a second limit, and the looser of the two is the limit.
   #
   # Until these limits existed the three doors took any number of files of any size.
   # Rack only stops at 128 file parts and 10 GB per body, and it writes every part to a
@@ -32,7 +32,8 @@ module Lalabase
   # Guards: spec/lib/lalabase/upload_limits_spec.rb (the numbers as decided),
   # spec/architecture/upload_limits_single_owner_spec.rb (nobody else spells them).
   module UploadLimits
-    # Largest single file a ticket, a comment or a document version takes.
+    # Largest single file a ticket, a comment, a document version or a message of a
+    # conversation takes.
     MAX_FILE_BYTES = 50.megabytes
 
     # Files one request may attach, by the record that carries them. A document version

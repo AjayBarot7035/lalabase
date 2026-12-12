@@ -148,7 +148,10 @@ Directory overview (selection):
   `regenerate_chatpost`, `set_chat_style`; `save_assistant_analysis` copies a completed
   answer owned by the user, under a row lock, into a private meeting analysis without search visibility,
   with a source snapshot and unique answer key to prevent duplicate saves; no new
-  AI generation. Conversations: `start_conversation`, `post_to_conversation`,
+  AI generation. Conversations: `start_conversation`, `post_to_conversation` (both take `files:`
+  since 2026-12-12; `conversations/message_files.rb` checks the entries and stores their bytes
+  before the first lock, and a write that does not commit leaves none; called by specs alone so
+  far, no door hands a file on: root `CLAUDE.md`, "The files of a message"),
   `mark_conversation_read`, and since 2026-12-08 `change_conversation_head` (title and label, the
   label by `conversations/label.rb`), `add_conversation_participant`,
   `remove_conversation_participant` (through `conversations/end_participation.rb`, the one step
@@ -342,7 +345,7 @@ Directory overview (selection):
   in, the same text in another language out, a `Result` with a status (`STATUSES`), nothing stored
   but the usage row (action `translation`, registry row `:draft_translation`, the cheapest rung).
   The whole translation or none: an answer that ended at the token limit is `:failed`. It takes
-  TEXT and names no record: the conversation guard keeps the three conversation models out of
+  TEXT and names no record: the conversation guard keeps the conversation models out of
   the AI services, and the door reads nothing it could leak. `languages.rb` is the list both the
   door and the button read (`default_for(user)`: English, German for somebody who reads English).
   Door: `Organisations::TranslationsController#create` (`POST /org/:id/translations`, JSON, an

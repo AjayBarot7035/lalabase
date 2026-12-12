@@ -442,7 +442,7 @@ RSpec.describe ConversationPost, :ci_guard, type: :model do
       expect(described_class.include?(RichTextBody)).to be(true)
     end
 
-    it 'has no activity trail, no embeddings and no file attachments' do
+    it 'has no activity trail, no embeddings and no attachment of its own' do
       expect(described_class.include?(Trackable)).to be(false)
       expect(described_class.reflect_on_association(:fragments)).to be_nil
       expect(described_class.reflect_on_all_associations.map(&:name).grep(/attachment/)).to be_empty

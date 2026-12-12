@@ -3,8 +3,9 @@
 # One entry in a conversation: a message somebody wrote, or a system entry
 # ("somebody was added").
 #
-# * A message has a text (the rich text `content`) and no system_event.
-# * A system entry has a system_event and no text. It holds a key and ids
+# * A message has a text (the rich text `content`) or at least one file, or
+#   both, and no system_event. A text of blanks alone is no text.
+# * A system entry has a system_event, no text and no file. It holds a key and ids
 #   (subject_user, second_user, invitation), never a name and never a
 #   sentence: the names are read when the entry is shown, so an erased account
 #   reads as anonymous there too. The keys that are written stand in
@@ -19,9 +20,21 @@
 # it: users carry no organisation. The writer takes the author from the
 # signed-in participant and the others from the members it may pick from.
 #
-# On purpose this model has no embeddings (no fragments), no activity trail
-# (not Trackable) and no file attachments: a conversation is not searched, not
-# read by the assistant and not listed in a feed.
+# On purpose this model has no embeddings (no fragments) and no activity trail
+# (not Trackable): a conversation is not searched, not read by the assistant
+# and not listed in a feed.
+#
+# THE FILES of a message are rows of their own (conversation_post_files, one
+# ConversationPostFile per file, in the order they were handed over), written
+# with the message by its writers (Actors::PostToConversation; the bytes are
+# stored before the write, Conversations::MessageFiles). A message of files
+# alone has no rich text record and no plain text mirror, as a system entry
+# has none. files_count is the number of rows written with the message;
+# withdrawn_files_count is how many of them were taken back since (nothing
+# takes one back yet). Whoever reads the message reads its files: they are
+# read through it (.with_files behind .visible_to), never by a reader of
+# their own. The posts of a conversation are deleted in one statement
+# (Conversation#delete_posts), which destroys the file rows first.
 #
 # Who reads a post is the rule of its conversation: .visible_to joins the
 # conversation and merges Conversation.visible_to.
