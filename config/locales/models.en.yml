@@ -8,6 +8,7 @@ en:
       conversation_post:
         conversation_post_files: "Files"
       conversation_post_file:
+        conversation_post: "Message"
         file: "File"
       document_version:
         document_version_file: "File"

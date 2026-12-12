@@ -81,6 +81,24 @@ RSpec.describe ConversationPostFile, :ci_guard, type: :model do
       expect(file.errors).to include(:conversation_post)
     end
 
+    # The writers build a row together with its message: the message is new then, and
+    # the row is held to the organisation the message is built with.
+    it 'refuses a row of another organisation that is built with a new message' do
+      own = conversation
+
+      ActsAsTenant.without_tenant do
+        post = own.conversation_posts.build(organisation: organisation, user: author, kind: 'message', origin: 'web')
+        fine = post.conversation_post_files.build(organisation: organisation, position: 1, file: io_file)
+        expect(post).to be_valid
+
+        foreign = post.conversation_post_files.build(organisation: other_organisation, position: 2, file: io_file)
+
+        expect(post).not_to be_valid
+        expect(foreign.errors.added?(:conversation_post, :invalid)).to be(true)
+        expect(fine.errors).to be_empty
+      end
+    end
+
     it 'declares the message before the tenant, so the tenant checks the id as well' do
       source = Rails.root.join('app/models/conversation_post_file.rb').read
 
