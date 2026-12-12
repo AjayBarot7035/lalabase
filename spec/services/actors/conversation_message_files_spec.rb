@@ -92,6 +92,16 @@ RSpec.describe 'Files at a message of a conversation', :ci_guard, type: :service
     [result, keys]
   end
 
+  # A step behind the message that refuses the first write and lets the next through.
+  def refusing_the_first_write
+    calls = 0
+    allow(Notifications::ConversationNotifier).to receive(:call).and_wrap_original do |original, **arguments, &block|
+      raise Actors::ActorError.new('nein', code: :later) if (calls += 1) == 1
+
+      original.call(**arguments, &block)
+    end
+  end
+
   shared_examples 'a writer that checks its files first' do
     # write.call(files) runs the writer.
     it 'refuses whatever is no uploaded file and no entry, before anything is looked up or stored' do
@@ -250,6 +260,21 @@ RSpec.describe 'Files at a message of a conversation', :ci_guard, type: :service
       expect(blob.metadata).to include('analyzed' => true)
       expect(blob.metadata).not_to include('width')
       expect(reported).to eq(['no decoder'])
+    end
+
+    it 'leaves an error of the database in the analysis to the writer: nothing counts as analysed' do
+      allow_any_instance_of(ActiveStorage::Blob).to receive(:extract_metadata_via_analyzer)
+        .and_raise(ActiveRecord::StatementInvalid, 'no connection')
+      reported = []
+      allow(Rails.error).to receive(:report) { |error, **| reported << error.message }
+
+      _, keys = leaving_nothing do
+        expect { write.call([{ io: StringIO.new(png), filename: 'bild.png', content_type: 'image/png' }]) }
+          .to raise_error(ActiveRecord::StatementInvalid)
+      end
+
+      expect(keys.size).to eq(1)
+      expect(reported).to be_empty
     end
 
     # Active Storage enqueues its jobs in a hook after the commit of the attachment. A
@@ -519,6 +544,35 @@ RSpec.describe 'Files at a message of a conversation', :ci_guard, type: :service
       result, = leaving_nothing { start(files: files) }
       expect(result.code).to eq(:invalid_file)
       expect(ActiveStorage::Attachment.count).to eq(attachments)
+    end
+
+    # "Written" is said inside the transaction of the write and goes with it: a write that
+    # rolled back wrote no message, so the same step writes the next one, with a file or
+    # without. (Without a file no removal of bytes is registered that could take it back.)
+    it 'writes with the same files after a write of them rolled back behind the message' do
+      [[io_file('noch einmal', 'einmal.txt')], []].each do |entries|
+        refusing_the_first_write
+        files = Conversations::MessageFiles.call(files: entries)
+
+        first, = leaving_nothing { reply(files: files) }
+        second = reply(files: files)
+
+        expect(first.code).to eq(:later)
+        expect(second).to be_success
+        expect(names_of(second.resource)).to eq(entries.map { |entry| entry[:filename] })
+      end
+    end
+
+    it 'starts a conversation with the writer that was refused behind the message, called again' do
+      refusing_the_first_write
+      writer = Actors::StartConversation.new(organisation: organisation, current_user: author, files: [],
+                                             params: { title: 'Neu', body: 'Nur Text', recipient_ids: [reader.id] })
+
+      first, = leaving_nothing { writer.call }
+      second = writer.call
+
+      expect(first.code).to eq(:later)
+      expect(second).to be_success
     end
 
     # A message that says nothing is refused before anything is stored, so before the lock

@@ -32,9 +32,9 @@
 # caller's transaction and roll back with it, and for every key a removal of
 # its bytes is registered with that transaction BEFORE the copy starts. A
 # storage that refuses the bytes refuses the message (`files_not_stored`), and
-# so does an entry whose io cannot be read. What is reported then is the error
-# of the storage: on a disk its path with the key of a file that is removed
-# again, never the name of a file.
+# so does an entry whose io cannot be read while it is copied. What is
+# reported then is the error of the storage: on a disk its path with the key
+# of a file that is removed again, never the name of a file.
 #
 # The size an entry names is not trusted: the io of an entry is copied into a
 # temporary file first, at most one byte over the limit, and the files are
@@ -54,7 +54,8 @@
 # stores the files before its first lock and hands them on to the writer of the
 # message, and each file is copied once. Once a message is written with them
 # (#written!) they are no entries of another message: .call refuses the
-# instance as `invalid_file`. What it remembers goes with the transaction:
+# instance as `invalid_file`. That word goes with the transaction it is said
+# in. What the step remembers of the copy goes with the transaction as well:
 # used again after a rollback it copies again, and an io that was read then
 # and cannot go back (a pipe, an object that only reads) refuses.
 #
@@ -66,6 +67,11 @@
 # attachment, which UnattachedBlobPurgeJob removes after its grace period. An
 # error only the client of an object storage knows is none of STORAGE_ERRORS:
 # the write fails as unexpected, and its rollback removes the bytes all the same.
+# An entry is held to what a request or a careful caller hands over: an
+# uploaded file that code built around an io of its own is weighed by what
+# that io says, and an io that cannot say its size (a closed file), or a name
+# in a binary encoding on a file over the limit, raises where the entries are
+# weighed.
 module Conversations
   # Actors::ActorError is defined in the file of Actors::BaseActor and cannot be
   # autoloaded by its own name: naming BaseActor loads it.
@@ -107,10 +113,12 @@ module Conversations
       self
     end
 
-    # The writer says that its message stands with these files (inside its
-    # transaction: a rollback takes the word back).
+    # The writer says that its message stands with these files. The word goes
+    # with the transaction it is said in, a savepoint too: a message that
+    # rolled back was not written, with a file or without.
     def written!
       @written = true
+      transaction.after_rollback { @written = false }
     end
 
     # Copies every file to the storage and writes its blob row. Call it inside
@@ -227,7 +235,6 @@ module Conversations
       service = ActiveStorage::Blob.service
       transaction.after_rollback do
         @blobs = nil
-        @written = false
         service.delete(key)
       rescue StandardError => e
         Rails.error.report(e, handled: true, context: { step: 'conversation message files: remove after rollback' })

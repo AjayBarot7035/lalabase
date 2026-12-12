@@ -169,6 +169,50 @@ RSpec.describe Conversations::MessageFiles, :ci_guard, type: :service do
     expect(ActiveStorage::Blob.where(key: first + second).pluck(:key)).to eq(second)
   end
 
+  # The word of the writer ("a message stands with these files") is said inside a
+  # transaction and belongs to it, whichever transaction stored the files.
+  describe 'the word that a message was written with the files' do
+    it 'refuses them for another message while that transaction stands, a savepoint that was released too' do
+      files = described_class.call(files: [])
+
+      ActiveRecord::Base.transaction(requires_new: true) do
+        ActiveRecord::Base.transaction(requires_new: true) { files.written! }
+
+        expect(refusal { described_class.call(files: files) }.code).to eq(:invalid_file)
+      end
+      expect(refusal { described_class.call(files: files) }.code).to eq(:invalid_file)
+    end
+
+    it 'is taken back when the transaction around it rolls back, for a list without a file as well' do
+      files = described_class.call(files: [])
+
+      ActiveRecord::Base.transaction(requires_new: true) do
+        ActiveRecord::Base.transaction(requires_new: true) { files.written! }
+        raise ActiveRecord::Rollback
+      end
+
+      expect(described_class.call(files: files)).to be(files)
+    end
+
+    it 'is taken back by a savepoint that rolls back, and the files stored around it stay stored' do
+      files = described_class.call(files: [io_file('bleibt')])
+
+      per_file do
+        ActiveRecord::Base.transaction(requires_new: true) do
+          key = files.store!.first.key
+          ActiveRecord::Base.transaction(requires_new: true) do
+            files.written!
+            raise ActiveRecord::Rollback
+          end
+
+          expect(described_class.call(files: files)).to be(files)
+          expect(files.blobs.map(&:key)).to eq([key])
+          expect(on_storage?(key)).to be(true)
+        end
+      end
+    end
+  end
+
   it 'takes only an uploaded file of a request for one: a look-alike that names its own size is refused' do
     bytes = StringIO.new('x' * 500)
     bytes.define_singleton_method(:size) { 3 }
