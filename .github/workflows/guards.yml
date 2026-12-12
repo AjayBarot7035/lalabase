@@ -285,6 +285,8 @@ jobs:
           spec/models/conversation_spec.rb
           spec/models/conversation_participant_spec.rb
           spec/models/conversation_post_spec.rb
+          spec/models/conversation_post_file_spec.rb
+          spec/models/attachment_deletion_record_spec.rb
           spec/models/admin/user_spec.rb
           spec/models/admin_twin_concern_parity_guard_spec.rb
           spec/models/assistant_panel_state_spec.rb
@@ -388,9 +390,11 @@ jobs:
           spec/requests/api/auth/v1/app_sessions_spec.rb
           spec/requests/api/auth/v1/body_limit_spec.rb
           spec/requests/upload_body_limit_spec.rb
+          spec/requests/conversation_upload_body_limit_spec.rb
           spec/lib/lalabase/upload_body_limit_spec.rb
           spec/requests/upload_batch_spec.rb
           spec/services/file_uploads/batch_spec.rb
+          spec/services/file_uploads/batch_conversation_post_spec.rb
           spec/requests/upload_nested_doors_spec.rb
           spec/system/upload_refusal_spec.rb
           spec/models/concerns/attached_file_limit_spec.rb
@@ -927,6 +931,9 @@ jobs:
           spec/services/actors/start_conversation_spec.rb
           spec/services/actors/start_conversation_origin_spec.rb
           spec/services/actors/post_to_conversation_spec.rb
+          spec/services/actors/conversation_message_files_spec.rb
+          spec/services/actors/conversation_message_files_concurrency_spec.rb
+          spec/services/conversations/message_files_spec.rb
           spec/services/actors/mark_conversation_read_spec.rb
           spec/services/actors/add_conversation_participant_spec.rb
           spec/services/actors/remove_conversation_participant_spec.rb
@@ -939,6 +946,7 @@ jobs:
           spec/services/actors/change_conversation_head_spec.rb
           spec/services/actors/destroy_conversation_spec.rb
           spec/services/actors/destroy_conversation_concurrency_spec.rb
+          spec/services/actors/destroy_conversation_files_spec.rb
           spec/services/notifications/conversation_notifier_spec.rb
           spec/services/notifications/announce_rows_spec.rb
           spec/services/conversations/timeline_spec.rb
@@ -1128,6 +1136,8 @@ jobs:
           spec/helpers/pagination_helper_spec.rb
           spec/requests/organisations/ai_protocol_spec.rb
           spec/requests/admin/deletion_registers_spec.rb
+          spec/requests/admin/deletion_register_nameless_entries_spec.rb
+          spec/services/attachment_deletion_recorder_spec.rb
           spec/requests/organisations/tickets_smart_folder_filter_spec.rb
           spec/helpers/time_sessions_helper_spec.rb
           spec/helpers/navigation_helper_spec.rb
