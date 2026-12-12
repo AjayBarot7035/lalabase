@@ -34,7 +34,10 @@ module Lalabase
     DOORS = {
       'organisations/tickets' => %w[create update],
       'organisations/posts' => %w[create update],
-      'organisations/documents' => %w[create update create_version]
+      'organisations/documents' => %w[create update create_version],
+      # A message of a conversation: the reply, and the first message of a new one.
+      'organisations/conversation_posts' => %w[create],
+      'organisations/conversations' => %w[create]
     }.freeze
 
     TURBO_STREAM = 'text/vnd.turbo-stream.html'

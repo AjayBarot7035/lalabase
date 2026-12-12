@@ -36,8 +36,9 @@ module Lalabase
     MAX_FILE_BYTES = 50.megabytes
 
     # Files one request may attach, by the record that carries them. A document version
-    # holds one file, and its forms send one (`multiple: false`).
-    MAX_FILES_PER_REQUEST = { ticket: 20, post: 20, document: 1 }.freeze
+    # holds one file, and its forms send one (`multiple: false`). A message of a
+    # conversation (`conversation_post`) takes as many as a comment.
+    MAX_FILES_PER_REQUEST = { ticket: 20, post: 20, document: 1, conversation_post: 20 }.freeze
 
     # Room for everything in a body that is not a file: the text of a ticket or a
     # comment, its rich-text markup, the other fields and the multipart framing. Rack

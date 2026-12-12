@@ -14,8 +14,8 @@ RSpec.describe Lalabase::UploadLimits, :ci_guard do
     expect(described_class::MAX_FILE_BYTES).to eq(50 * 1024 * 1024)
   end
 
-  it 'takes 20 files for a ticket or a comment and one for a document version' do
-    expect(described_class::MAX_FILES_PER_REQUEST).to eq(ticket: 20, post: 20, document: 1)
+  it 'takes 20 files for a ticket, a comment or a message of a conversation and one for a document version' do
+    expect(described_class::MAX_FILES_PER_REQUEST).to eq(ticket: 20, post: 20, document: 1, conversation_post: 20)
   end
 
   it 'takes a body of two files at the limit and 16 MB for the rest of the form' do
