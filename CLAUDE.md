@@ -961,8 +961,11 @@ guard stood before the first reader did.
     `spec/models/conversation_spec.rb`, `spec/system/conversation_delete_spec.rb`.
 * **The files of a message** (since 2026-12-12): a message can carry files, one row per file
   (`ConversationPostFile`, table `conversation_post_files`: its post, its `position` 1 to n and
-  the attachment `file`), written with the message; a row keeps its post, its position and its
-  file (an update that replaces the file is not saved).
+  the attachment `file`), written with the message; a row keeps its post and its position, and
+  an update that replaces its file or takes it away is not saved. ⚠️ A file leaves with its row,
+  through `destroy`. `file.purge` and `file.detach` delete the attachment past the model: the
+  row stays without a file, the counters stay, and the deletion register gets no entry. Never
+  call them on a row.
   ⚠️ **No door takes or serves a file yet.** No controller hands `files:` to a writer, and there
   is no route, no view, no policy and no door that delivers a file: the argument is called by
   specs alone. What stands is the ground below the doors.
@@ -983,8 +986,12 @@ guard stood before the first reader did.
     byte, no name, bytes that are no text) refuse the whole message as `invalid_file`, before
     anything is looked up. Then `FileUploads::Batch` (context `conversation_post`: 20 files, the
     file limit; one over refuses all). A reply then refuses neither a text nor a file as
-    `blank_body`, before anything is stored; a new conversation says that only through the
-    writer of its first message, after its own lookups and the copy, and the bytes go again.
+    `blank_body` (and a text it cannot take as `invalid_body`), before anything is stored and so
+    before the lock: an empty reply is answered `blank_body` also where a reply with a text
+    would be `forbidden` or `alone`. Every door finds the conversation through the read rule
+    first, so that answer tells nobody whether they take part. A new conversation says
+    `blank_body` only through the writer of its first message, after its own lookups and the
+    copy, and the bytes go again.
     ⚠️ An empty string in the list is `invalid_file` as well, where `Batch` alone would drop it:
     a door that takes the files of a form field removes the empty entry of that field itself.
   * ⚠️ **The bytes are stored before the first lock** (`Conversations::MessageFiles`, the one
@@ -1014,7 +1021,9 @@ guard stood before the first reader did.
     * **Each blob is analysed before the commit**, so Active Storage has no job to enqueue in
       its hook after it. A file that cannot be analysed counts as analysed.
     * What the step remembers goes with its transaction: used again after a rollback it copies
-      again, and an io that cannot go back refuses then.
+      again, and an io that was read then and cannot go back (a pipe, an object that only reads)
+      refuses. The files a message was written with are no entries of a second message: the
+      writer says so to the step (`written!`), and both writers refuse it then as `invalid_file`.
     * ⚠️ Not covered: a process that dies between the copy and the commit leaves bytes no row
       names, and so does a rollback in which a model's own `after_rollback` hook raises (Rails
       runs those first). A caller that holds a transaction of its own around a writer and commits it after

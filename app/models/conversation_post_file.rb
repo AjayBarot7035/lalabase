@@ -22,6 +22,11 @@
 # AttachmentDeletionRecorder::NAMELESS_RECORD_TYPES). A message deleted at the
 # database while it has file rows raises.
 #
+# ⚠️ A file leaves with its row. An update that replaces the file or takes it
+# away is not saved, but `file.purge` and `file.detach` delete the attachment
+# past the model: the row would stay without a file and the register without
+# its entry. Never call them on a row; destroy the row.
+#
 # On purpose this model has no embeddings (no fragments), no extracted text
 # and no activity trail (not Trackable): a conversation is not searched, not
 # read by the assistant and not listed in a feed.
