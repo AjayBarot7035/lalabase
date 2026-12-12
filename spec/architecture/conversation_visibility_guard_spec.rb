@@ -87,6 +87,10 @@ require 'tmpdir'
 #   * a chain that starts with the rule and drops it again
 #     (`Conversation.visible_to(user).unscope(:where)`);
 #   * a reader that only shows fields of a notification row about a conversation;
+#   * a read of the files of a message through the tables of Active Storage: its
+#     attachments or blobs asked by the record type of the file rows name none of
+#     the six models and none of the six tables, and the name, the type and the
+#     key of a file live there;
 #   * app/models, app/policies and lib/ for refusals 1 and 2: the models keep the
 #     rule, and the policy is read by refusal 3;
 #   * SQL built from parts or through Arel, and a table named in a string without

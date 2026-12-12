@@ -71,7 +71,8 @@ RSpec.describe 'The upload limits have one owner' do
       'app/controllers/organisations/tickets_controller.rb', 'app/controllers/organisations/posts_controller.rb',
       'app/controllers/organisations/documents_controller.rb',
       'app/models/conversation_post_file.rb', 'app/models/conversation_post.rb',
-      'app/services/actors/post_to_conversation.rb', 'app/services/actors/start_conversation.rb'
+      'app/services/actors/post_to_conversation.rb', 'app/services/actors/start_conversation.rb',
+      'app/services/conversations/message_files.rb'
     )
   end
 

@@ -368,7 +368,10 @@ guard stood before the first reader did.
   (`conversation.conversation_posts`), which is fine when the record came through the rule and
   wrong when it did not; a reader that only shows the fields of a notification about a
   conversation; SQL built from parts; `app/models`, `app/policies` and `lib/`. A comment that
-  quotes a forbidden form trips nothing, a string does not count as a call.
+  quotes a forbidden form trips nothing, a string does not count as a call. Not seen either: a
+  read of a message's files through the tables of Active Storage (its attachments or blobs asked
+  by the record type of the file rows), which names none of the six models. Name, type and
+  key of a file live there: such a reader starts from a message that came through the rule.
 * ⚠️ **A conversation is deleted through the model** (`dependent: :destroy`), by
   `Actors::DestroyConversation` alone ("Deleting a conversation" below). The cascade of the
   database removes the rows of the posts and leaves their rich text behind. That holds for the
@@ -958,7 +961,8 @@ guard stood before the first reader did.
     `spec/models/conversation_spec.rb`, `spec/system/conversation_delete_spec.rb`.
 * **The files of a message** (since 2026-12-12): a message can carry files, one row per file
   (`ConversationPostFile`, table `conversation_post_files`: its post, its `position` 1 to n and
-  the attachment `file`), written with the message and never changed.
+  the attachment `file`), written with the message; a row keeps its post, its position and its
+  file (an update that replaces the file is not saved).
   ⚠️ **No door takes or serves a file yet.** No controller hands `files:` to a writer, and there
   is no route, no view, no policy and no door that delivers a file: the argument is called by
   specs alone. What stands is the ground below the doors.
@@ -972,11 +976,17 @@ guard stood before the first reader did.
     models names it past the rule or preloads `conversation_post_files` itself. The row is held
     to the organisation of its post, also where no tenant is set.
   * **The two writers take `files:`** (`Actors::PostToConversation`, `Actors::StartConversation`;
-    a list, empty by default). An entry is an uploaded file of a request or
+    a list, empty by default). An entry is an uploaded file of a request (by its class, never by
+    the methods it answers: a look-alike would name its own size) or
     `{ io:, filename:, content_type: }`. A string (it would be a signed blob id), a blob,
-    anything else and a value that is no list refuse the whole message as `invalid_file`, before
+    anything else, a value that is no list, and a name or a type that cannot be stored (a NUL
+    byte, no name, bytes that are no text) refuse the whole message as `invalid_file`, before
     anything is looked up. Then `FileUploads::Batch` (context `conversation_post`: 20 files, the
-    file limit; one over refuses all), then `blank_body` for neither a text nor a file.
+    file limit; one over refuses all). A reply then refuses neither a text nor a file as
+    `blank_body`, before anything is stored; a new conversation says that only through the
+    writer of its first message, after its own lookups and the copy, and the bytes go again.
+    ⚠️ An empty string in the list is `invalid_file` as well, where `Batch` alone would drop it:
+    a door that takes the files of a form field removes the empty entry of that field itself.
   * ⚠️ **The bytes are stored before the first lock** (`Conversations::MessageFiles`, the one
     step of both writers). Active Storage copies a file after the commit of its record: a
     storage that takes nothing then would answer a written message as "not sent", which nothing
@@ -990,15 +1000,24 @@ guard stood before the first reader did.
       before each copy (`after_rollback`). A refusal under the lock (`forbidden`, `alone`), a
       model that refuses, an error behind the message and a conversation deleted meanwhile all
       end without a message, a file row, an attachment, a blob or bytes.
-    * **A storage that takes no bytes refuses the message** (`files_not_stored`), reported
-      without a file name. A bug in the copy stays an unexpected error of the writer.
+    * **A storage that takes no bytes refuses the message** (`files_not_stored`), and so does
+      an entry whose io cannot be read. The report holds the error of the storage (on a disk its
+      path and the key of a file that is removed again), never a file name. A bug in the copy
+      stays an unexpected error of the writer.
     * **The size an entry names is not trusted**: an io is read once into a temporary file, at
-      most one byte over the limit, and weighed again by what was read; under that stands
-      `AttachedFileLimit` in the model. The stored type is the one read from the bytes.
+      most one byte over the limit, and weighed again by what was read (an io that cannot go
+      back, a pipe, from where it stands); under that stands `AttachedFileLimit` in the model.
+    * ⚠️ **The stored type is the sender's word for bytes without a signature.** Active Storage
+      reads the type from the bytes where they carry one (a picture, a PDF); plain text, HTML or
+      a script keep the type that was named, then the one their name ends in. A door that
+      serves a file must not decide by the stored type how a browser shows it.
     * **Each blob is analysed before the commit**, so Active Storage has no job to enqueue in
       its hook after it. A file that cannot be analysed counts as analysed.
+    * What the step remembers goes with its transaction: used again after a rollback it copies
+      again, and an io that cannot go back refuses then.
     * ⚠️ Not covered: a process that dies between the copy and the commit leaves bytes no row
-      names. A caller that holds a transaction of its own around a writer and commits it after
+      names, and so does a rollback in which a model's own `after_rollback` hook raises (Rails
+      runs those first). A caller that holds a transaction of its own around a writer and commits it after
       a refusal keeps blobs without an attachment (`UnattachedBlobPurgeJob` takes them after
       its grace period). On an object storage the analysis reads a picture, a film or a sound
       back from it once.
