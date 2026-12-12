@@ -498,7 +498,7 @@ guard stood before the first reader did.
       A read that failed on the way is said again with a growing pause while its post stands on
       screen (`conversation-read`); a 401, a redirect or another refusal is not.
     * ⚠️ **One owner.** `app/services/conversations/live_signal.rb` is the only file of the
-      conversations that sends a Turbo broadcast (refusal 6 below). It names none of the five
+      conversations that sends a Turbo broadcast (refusal 6 below). It names none of the six
       models and reads no row: it sends what it is handed, an id and a position. A second thing to
       signal goes through it; a post, a title or a count on a stream is the leak this design avoids.
       A transport that fails is reported and never raised: the signal is sent after the commit,
@@ -973,6 +973,8 @@ guard stood before the first reader did.
     is no text. A message of files alone has no rich text record and no plain text mirror, as
     a system entry has none; a system entry takes no file. `files_count` is the number of rows
     written with the message, `withdrawn_files_count` stays 0 (nothing takes a file back yet).
+    Both are rules of the message, which the writers go through: a row created by itself for a
+    post that is saved is asked neither (no writer does that).
   * **Whoever reads the message reads its files**: the rows are read through their post,
     `ConversationPost.visible_to(user).with_files` (the rows with attachment and blob in a fixed
     number of statements). The model is the sixth of the guard above: no reader outside the
@@ -990,8 +992,9 @@ guard stood before the first reader did.
     before the lock: an empty reply is answered `blank_body` also where a reply with a text
     would be `forbidden` or `alone`. Every door finds the conversation through the read rule
     first, so that answer tells nobody whether they take part. A new conversation says
-    `blank_body` only through the writer of its first message, after its own lookups and the
-    copy, and the bytes go again.
+    `blank_body` only through the writer of its first message, after its own lookups (there is
+    no file then, so nothing was copied), and `invalid_body` there after the copy: the bytes go
+    again.
     ⚠️ An empty string in the list is `invalid_file` as well, where `Batch` alone would drop it:
     a door that takes the files of a form field removes the empty entry of that field itself.
   * ⚠️ **The bytes are stored before the first lock** (`Conversations::MessageFiles`, the one
@@ -1008,7 +1011,7 @@ guard stood before the first reader did.
       model that refuses, an error behind the message and a conversation deleted meanwhile all
       end without a message, a file row, an attachment, a blob or bytes.
     * **A storage that takes no bytes refuses the message** (`files_not_stored`), and so does
-      an entry whose io cannot be read. The report holds the error of the storage (on a disk its
+      an entry whose io cannot be read while it is copied. The report holds the error of the storage (on a disk its
       path and the key of a file that is removed again), never a file name. A bug in the copy
       stays an unexpected error of the writer.
     * **The size an entry names is not trusted**: an io is read once into a temporary file, at
@@ -1024,12 +1027,17 @@ guard stood before the first reader did.
       again, and an io that was read then and cannot go back (a pipe, an object that only reads)
       refuses. The files a message was written with are no entries of a second message: the
       writer says so to the step (`written!`), and both writers refuse it then as `invalid_file`.
+      That word goes with the transaction it is said in, a savepoint too, with a file or without.
     * ⚠️ Not covered: a process that dies between the copy and the commit leaves bytes no row
       names, and so does a rollback in which a model's own `after_rollback` hook raises (Rails
       runs those first). A caller that holds a transaction of its own around a writer and commits it after
       a refusal keeps blobs without an attachment (`UnattachedBlobPurgeJob` takes them after
       its grace period). On an object storage the analysis reads a picture, a film or a sound
-      back from it once.
+      back from it once. An entry is held to what a request or a careful caller hands over, not
+      to everything code can build: an uploaded file put together around an io of its own is
+      weighed by what that io says, and an io that cannot say its size (a closed file), or a name
+      in a binary encoding on a file over the limit, raises as unexpected where the entries are
+      weighed.
   * **Deleting**: `Conversation#delete_posts` destroys the file rows of its messages through
     the model, in batches, before it deletes the posts in one statement. Neither foreign key of
     the table cascades: a delete of posts that skips their files is refused by the database,

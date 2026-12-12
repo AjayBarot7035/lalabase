@@ -14,7 +14,10 @@
 # The floor under every writer is the limit of each file (AttachedFileLimit,
 # Lalabase::UploadLimits). The stored file type is the one Active Storage
 # reads from the bytes where they carry a signature; for bytes that carry
-# none (plain text) it is the one the sender names.
+# none (plain text) it is the one the sender names. That a system entry takes
+# no file, and the counter files_count, are rules of the message
+# (ConversationPost) and hold for rows written with it: a row created by
+# itself for a post that is saved is asked neither.
 #
 # ⚠️ Neither foreign key of the table cascades: a row is removed through the
 # model (destroy), so the attachment goes, the file is purged and the deletion
