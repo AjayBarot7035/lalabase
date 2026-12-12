@@ -664,4 +664,135 @@ RSpec.describe ConversationPost, :ci_guard, type: :model do
       expect(events::LEAVING).to contain_exactly('participant_removed', 'membership_ended')
     end
   end
+
+  # The files of a message are rows of their own (ConversationPostFile), written with
+  # it. A message has a text or at least one file; one of files alone has no rich text
+  # record and no mirror, as a system entry has none.
+  describe 'the files of a message' do
+    def file_row(position, name = 'notiz.txt')
+      { organisation: organisation, position: position,
+        file: { io: StringIO.new('Zeile eins'), filename: name, content_type: 'text/plain' } }
+    end
+
+    def with_files(post, *names)
+      names.each_with_index { |name, index| post.conversation_post_files.build(file_row(index + 1, name)) }
+      post
+    end
+
+    def files_alone(*names)
+      with_files(described_class.new(conversation: conversation, user: author), *names)
+    end
+
+    def statements(&)
+      count = 0
+      counter = ->(*args) { count += 1 unless args.last[:name] == 'SCHEMA' }
+      ActiveSupport::Notifications.subscribed(counter, 'sql.active_record', &)
+      count
+    end
+
+    it 'has none by default: a message with a text counts no file' do
+      post = message.tap(&:save!)
+
+      expect(post.reload.files_count).to eq(0)
+      expect(post.withdrawn_files_count).to eq(0)
+      expect(post.conversation_post_files).to be_empty
+    end
+
+    it 'may consist of files alone, and then writes no rich text record and no mirror' do
+      post = files_alone('plan.pdf')
+
+      expect(post).to be_valid
+      Prosopite.pause { post.save! }
+
+      expect(rich_texts_of(post)).to be_empty
+      expect(post.reload.plain_text_version).to be_nil
+      expect(post.plain_text_word_count).to be_nil
+      expect(post.conversation_post_files.size).to eq(1)
+    end
+
+    it 'needs a text or a file' do
+      post = described_class.new(conversation: conversation, user: author)
+
+      expect(post).not_to be_valid
+      expect(post.errors.added?(:content, :blank)).to be(true)
+      expect(with_files(post, 'plan.pdf')).to be_valid
+    end
+
+    it 'takes a text of blanks alone for no text, with a file and without one' do
+      Prosopite.pause do
+        ['   ', "\n\t ", '', '<p>  </p>'].each do |blanks|
+          expect(message(content: blanks)).not_to be_valid
+
+          post = with_files(message(content: blanks), 'plan.pdf')
+          expect(post).to be_valid
+          post.save!
+          expect(rich_texts_of(post)).to be_empty
+          expect(post.reload.plain_text_version).to be_nil
+        end
+      end
+    end
+
+    it 'keeps its text and its mirror beside its files' do
+      post = with_files(message(content: 'Hier ist der Plan'), 'plan.pdf', 'liste.csv')
+      Prosopite.pause { post.save! }
+
+      expect(rich_texts_of(post).count).to eq(1)
+      expect(post.reload.plain_text_version).to eq('Hier ist der Plan')
+      expect(post.files_count).to eq(2)
+    end
+
+    it 'counts the rows written with it, and no file taken back' do
+      post = files_alone('eins.txt', 'zwei.txt', 'drei.txt')
+      Prosopite.pause { post.save! }
+
+      expect(post.reload.files_count).to eq(3)
+      expect(post.withdrawn_files_count).to eq(0)
+      files = described_class.with_files.find(post.id).conversation_post_files
+      expect(files.map(&:position)).to eq([1, 2, 3])
+      expect(files.map { |file| file.file.filename.to_s }).to eq(%w[eins.txt zwei.txt drei.txt])
+    end
+
+    it 'is not for a system entry, which says so in German and in English' do
+      entry = with_files(system_entry, 'plan.pdf')
+
+      expect(entry).not_to be_valid
+      expect(entry.errors.added?(:conversation_post_files, :not_for_a_system_entry)).to be(true)
+      sentences = %i[de en].map { |locale| I18n.with_locale(locale) { entry.tap(&:valid?).errors.full_messages } }
+      expect(sentences).to eq([['Dateien dürfen bei einem Systemeintrag nicht stehen'],
+                               ['Files must be empty on a system entry']])
+    end
+
+    it 'refuses a file that is not valid, and writes nothing then' do
+      post = files_alone('plan.pdf')
+      post.conversation_post_files.build(organisation: organisation, position: 2)
+
+      expect { post.save }.not_to(change { [described_class.count, ConversationPostFile.count, ActiveStorage::Blob.count] })
+      expect(post).not_to be_persisted
+    end
+
+    it 'holds both counts at zero or above at the database' do
+      post = message.tap(&:save!)
+
+      %i[files_count withdrawn_files_count].each do |column|
+        expect { described_class.transaction(requires_new: true) { described_class.where(id: post.id).update_all(column => -1) } }
+          .to raise_error(ActiveRecord::StatementInvalid, /conversation_posts_#{column}_not_negative/)
+      end
+    end
+
+    it 'loads the files of any number of messages with their blobs in a fixed number of statements' do
+      read = lambda do
+        statements do
+          described_class.where(conversation: conversation).with_files.in_order.each do |post|
+            post.conversation_post_files.each { |file| file.file.blob.filename.to_s }
+          end
+        end
+      end
+      Prosopite.pause { files_alone('eins.txt', 'zwei.txt').save! }
+      one = read.call
+      Prosopite.pause { 3.times { |n| with_files(message(content: "Nachricht #{n}"), 'a.txt', 'b.txt', 'c.txt').save! } }
+
+      expect(read.call).to eq(one)
+      expect(one).to eq(4)
+    end
+  end
 end

@@ -4,6 +4,11 @@ de:
     attributes:
       # The file of a ticket, a comment and a document version: the subject of
       # their refusals ("Datei ist zu groß ...").
+      # The files of a message of a conversation: the subject of their refusals.
+      conversation_post:
+        conversation_post_files: "Dateien"
+      conversation_post_file:
+        file: "Datei"
       document_version:
         document_version_file: "Datei"
       post_document:
@@ -167,6 +172,8 @@ de:
           attributes:
             content:
               not_for_a_system_entry: "darf bei einem Systemeintrag nicht stehen"
+            conversation_post_files:
+              not_for_a_system_entry: "dürfen bei einem Systemeintrag nicht stehen"
             system_event:
               not_for_a_message: "darf bei einer Nachricht nicht stehen"
         beuser:

@@ -100,10 +100,19 @@ class ConversationPost < ApplicationRecord
   include RichTextEmbedGuard
   include RichTextBody
 
-  # A system entry has no text. The mirror would ask for `content` and so
-  # build an empty rich text record for it.
-  skip_callback :save, :before, :extract_plain_text_content, if: :system?
-  before_save :clear_system_entry_mirror, if: :system?
+  # The files of a message, in their order (ConversationPostFile). Written with
+  # the message and read through it: whoever reads the message reads its files.
+  has_many :conversation_post_files, -> { order(:position) }, inverse_of: :conversation_post, dependent: :destroy
+
+  # A text of blanks alone is no text: the record a writer built for it is
+  # dropped before the rules ask, so it is never stored.
+  before_validation :drop_blank_text, if: :message?
+  # A system entry and a message of files alone have no text. The mirror would
+  # ask for `content` and so build an empty rich text record for them.
+  skip_callback :save, :before, :extract_plain_text_content, if: :without_text?
+  before_save :clear_mirror, if: :without_text?
+  # The number of file rows written with the message.
+  before_create :count_files
   # Last before the INSERT: the counter moves only for a post that is valid.
   before_create :take_position
 
@@ -116,7 +125,8 @@ class ConversationPost < ApplicationRecord
 
   validates :kind, inclusion: { in: KINDS }
   validates :origin, inclusion: { in: ORIGINS }
-  validates :content, presence: true, if: :message?
+  validate :message_has_text_or_file
+  validate :system_entry_has_no_file
   validates :system_event, presence: true, format: { with: SYSTEM_EVENT_FORMAT, allow_blank: true }, if: :system?
   validate :message_has_no_system_event
   validate :system_entry_has_no_text
@@ -157,6 +167,13 @@ class ConversationPost < ApplicationRecord
                        .select(*NEWEST_MESSAGE_COLUMNS.map { |column| newest[column] }, newest[:last_line])
     from(rows, table_name).select(*%i[id conversation_id user_id position created_at last_line].map { |column| posts[column] })
   }
+
+  # The posts with their files, each file with its attachment and its blob, in a
+  # fixed number of queries however many posts there are.
+  # ⚠️ Only behind the rule (ConversationPost.visible_to(user).with_files): a
+  # reader outside the models may not preload conversation_post_files itself,
+  # as it may not preload the posts or the participants of a conversation.
+  scope :with_files, -> { includes(conversation_post_files: { file_attachment: :blob }) }
 
   # The order of a conversation's posts, oldest first, and its two cuts.
   scope :in_order, -> { order(position: :asc) }
@@ -212,9 +229,39 @@ class ConversationPost < ApplicationRecord
     self.position = Conversation.take_post_position!(conversation_id)
   end
 
-  def clear_system_entry_mirror
+  # Asks the association, not `content`: the reader would build the record.
+  def text?
+    rich_text_content.present?
+  end
+
+  # A message with neither is refused by the rules below; saved past them it is
+  # mirrored as every carrier of a text is.
+  def without_text?
+    system? || (!text? && conversation_post_files.any?)
+  end
+
+  def drop_blank_text
+    text = rich_text_content
+    association(:rich_text_content).reset if text&.new_record? && text.blank?
+  end
+
+  def clear_mirror
     self.plain_text_version = nil
     self.plain_text_word_count = nil
+  end
+
+  def count_files
+    self.files_count = conversation_post_files.size
+  end
+
+  # A message has a text or at least one file. The text is asked first: a
+  # message with a text never reads its files for this.
+  def message_has_text_or_file
+    errors.add(:content, :blank) if message? && !text? && conversation_post_files.empty?
+  end
+
+  def system_entry_has_no_file
+    errors.add(:conversation_post_files, :not_for_a_system_entry) if system? && conversation_post_files.any?
   end
 
   def message_has_no_system_event

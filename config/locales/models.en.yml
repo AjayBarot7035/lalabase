@@ -4,6 +4,11 @@ en:
     attributes:
       # The file of a ticket, a comment and a document version: the subject of
       # their refusals ("File is too large ...").
+      # The files of a message of a conversation: the subject of their refusals.
+      conversation_post:
+        conversation_post_files: "Files"
+      conversation_post_file:
+        file: "File"
       document_version:
         document_version_file: "File"
       post_document:
@@ -166,6 +171,8 @@ en:
         conversation_post:
           attributes:
             content:
+              not_for_a_system_entry: "must be empty on a system entry"
+            conversation_post_files:
               not_for_a_system_entry: "must be empty on a system entry"
             system_event:
               not_for_a_message: "must be empty on a message"
