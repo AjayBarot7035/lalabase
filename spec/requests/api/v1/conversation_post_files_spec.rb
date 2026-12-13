@@ -129,6 +129,19 @@ RSpec.describe 'The files of a conversation over a token', :ci_guard, type: :req
       expect(mark).to be_a(Integer)
     end
 
+    it 'is not a member with every right on the project the conversation is labelled with' do
+      project = in_org(north) { create(:project, organisation: north) }
+      manager = create(:user)
+      make_token_owner_a_member(manager, north)
+      rights = %w[tickets notes chats documents members documentation meetings].to_h { |area| [:"#{area}_access", 'read_write'] }
+      in_org(north) { create(:project_permission, user: manager, project: project, **rights) }
+      labelled = files_of(send_files(start_conversation(north, project: project), io_file(png, 'bild.png', 'image/png'))).first
+      token = token_for(manager, organisations: [north])
+
+      expect([answer(original(labelled), token: token), answer(preview(labelled), token: token)]).to eq([refused, refused])
+      expect(answer(original(labelled)).first).to eq(200)
+    end
+
     it 'moves no read mark' do
       expect { answer(original(note)) && answer(preview(picture)) }.not_to(change { read_mark(conversation) })
     end
@@ -170,12 +183,13 @@ RSpec.describe 'The files of a conversation over a token', :ci_guard, type: :req
   end
 
   describe 'the original' do
-    it 'is the bytes as sent, with their length, name and type; a script is a download' do
+    it 'is the bytes as sent, with their length, name and type, also an empty file; a script is a download' do
       svg = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
       html = '<html><body><script>alert(1)</script></body></html>'
       pdf = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n".b
       files = files_of(send_files(conversation, io_file(png, 'bild.png', 'image/png'), io_file(pdf, 'plan.pdf', 'application/pdf'),
-                                  io_file(html, 'seite.html', 'text/html'), io_file(svg, 'bild.svg', 'image/svg+xml')))
+                                  io_file(html, 'seite.html', 'text/html'), io_file(svg, 'bild.svg', 'image/svg+xml'),
+                                  io_file('', 'leer.txt', 'text/plain')))
 
       told = files.map do |file|
         get original(file), headers: bearer(token_for)
@@ -186,7 +200,9 @@ RSpec.describe 'The files of a conversation over a token', :ci_guard, type: :req
                            [200, true, png.bytesize.to_s, 'inline', 'nosniff'],
                            [200, true, pdf.bytesize.to_s, 'inline', 'nosniff'],
                            [200, true, html.bytesize.to_s, 'attachment', 'nosniff'],
-                           [200, true, svg.bytesize.to_s, 'attachment', 'nosniff']
+                           [200, true, svg.bytesize.to_s, 'attachment', 'nosniff'],
+                           # nothing is written, so no length is promised; the server ends the answer empty
+                           [200, true, nil, 'attachment', 'nosniff']
                          ])
     end
 
