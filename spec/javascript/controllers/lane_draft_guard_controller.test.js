@@ -68,6 +68,12 @@ function event(extra = {}) {
   }
 }
 
+// The answer to a form sent from the lane, as Turbo hands it out before anybody else
+// (turbo:before-fetch-response): the page it leads to, after a redirect.
+function answer(target, response = { succeeded: true, redirected: true }) {
+  return { target, detail: { fetchResponse: response } }
+}
+
 function click(matches) {
   return event({ target: { closest: (selector) => (matches && selector.includes(matches) ? {} : null) } })
 }
@@ -143,11 +149,13 @@ test('does not ask about the visit a form sent from the lane proposes, and asks 
   const advance = { matches: (selector) => selector.includes('advance') }
   const visited = build({ drafts: ['Text'] })
   visited.controller.submitStart({ target: advance })
+  visited.controller.answered(answer(advance))
   visited.controller.visit(event())
   assert.deepEqual(visited.asked, [])
 
   const loaded = build({ drafts: ['Text'] })
   loaded.controller.submitStart({ target: advance })
+  loaded.controller.answered(answer(advance))
   const before = loaded.timers.length
   loaded.controller.frameLoad({ target: { id: 'ticket_pane' } })
   assert.equal(loaded.timers.length, before + 1)
@@ -300,48 +308,78 @@ test('asks again at once when the form sent from the lane failed or found no lan
 
   const sent = build({ drafts: ['Text'] })
   sent.controller.submitStart({ target: advance })
-  sent.controller.submitEnd({ target: advance, detail: { success: true, fetchResponse: { isHTML: true } } })
+  sent.controller.answered(answer(advance))
+  sent.controller.submitEnd({ target: advance, detail: { success: true } })
   sent.controller.visit(event())
   assert.deepEqual(sent.asked, [])
 
   const reply = build({ drafts: ['Text'] })
   reply.controller.submitStart({ target: advance })
+  reply.controller.answered(answer(advance))
   reply.controller.submitEnd({ target: { matches: () => false }, detail: { success: false } })
   reply.controller.visit(event())
   assert.deepEqual(reply.asked, [])
 })
 
 // Review of PR 452: a message with files can take far longer to send than any pause, and
-// the page of its answer can take long to arrive after its headers. The visit the answer
-// proposes is no loss, whenever it comes and whether turbo:submit-end came first or not;
-// it is let pass once, and the visit after it is asked about again. An answer that is no
-// page proposes no visit: the next one is asked about at once.
-test('lets the visit of a slow answer pass once, whenever it comes, and asks about the next', () => {
+// the page of its answer can take long to arrive after its headers. The visit Turbo
+// proposes for the answer is no loss, whenever it comes and whether turbo:submit-end came
+// first or not: it is let pass once, and nothing ends that pass by the clock. A visit while
+// the form is still on its way is somebody leaving and is asked about: it would stop the
+// send. An answer that leads nowhere (no redirect) lets nothing pass, and a reload uses up
+// nothing.
+test('asks about a visit while a form sent from the lane is on its way', () => {
   const advance = { matches: (selector) => selector.includes('advance') }
-  const page = { success: true, fetchResponse: { isHTML: true } }
+  const { controller, asked, timers } = build({ drafts: ['Text'] })
+  controller.submitStart({ target: advance })
+  assert.equal(timers.length, 0) // no pause: the send may take as long as it takes
+  const away = event()
+  controller.visit(away)
+  assert.equal(asked.length, 1)
+  assert.equal(away.prevented, true)
+})
 
-  const before = build({ drafts: ['Text'] })
-  before.controller.submitStart({ target: advance })
-  for (const timer of before.timers.splice(0)) timer() // however long the upload takes
-  before.controller.visit(event()) // proposed before turbo:submit-end
-  before.controller.submitEnd({ target: advance, detail: page })
-  assert.deepEqual(before.asked, [])
+test('lets the visit of the answer pass once, before or after turbo:submit-end, and asks about the next', () => {
+  const advance = { matches: (selector) => selector.includes('advance') }
 
-  const after = build({ drafts: ['Text'] })
-  after.controller.submitStart({ target: advance })
-  after.controller.visit(event({ detail: { url: 'http://x.test/org/o/inbox?notification=n1' } })) // a reload
-  after.controller.submitEnd({ target: advance, detail: page })
-  for (const timer of after.timers.splice(0)) timer() // the page of the answer arrives late
-  after.controller.visit(event())
-  assert.deepEqual(after.asked, [])
-  after.controller.visit(event())
-  assert.equal(after.asked.length, 1)
+  const early = build({ drafts: ['Text'] })
+  early.controller.submitStart({ target: advance })
+  early.controller.answered(answer(advance))
+  early.controller.visit(event())
+  early.controller.submitEnd({ target: advance, detail: { success: true } })
+  assert.deepEqual(early.asked, [])
+  early.controller.visit(event())
+  assert.equal(early.asked.length, 1)
+
+  const late = build({ drafts: ['Text'] })
+  late.controller.submitStart({ target: advance })
+  late.controller.answered(answer(advance))
+  late.controller.submitEnd({ target: advance, detail: { success: true } })
+  late.controller.visit(event({ detail: { url: 'http://x.test/org/o/inbox?notification=n1' } })) // a reload
+  assert.equal(late.timers.length, 0) // nothing ends the pass by the clock
+  late.controller.visit(event())
+  assert.deepEqual(late.asked, [])
+})
+
+test('lets nothing pass for an answer that is no redirect, or for the answer of another form', () => {
+  const advance = { matches: (selector) => selector.includes('advance') }
 
   const stream = build({ drafts: ['Text'] })
   stream.controller.submitStart({ target: advance })
-  stream.controller.submitEnd({ target: advance, detail: { success: true, fetchResponse: { isHTML: null } } })
+  stream.controller.answered(answer(advance, { succeeded: true, redirected: false }))
   stream.controller.visit(event())
   assert.equal(stream.asked.length, 1)
+
+  const refused = build({ drafts: ['Text'] })
+  refused.controller.submitStart({ target: advance })
+  refused.controller.answered(answer(advance, { succeeded: false, redirected: true }))
+  refused.controller.visit(event())
+  assert.equal(refused.asked.length, 1)
+
+  const reply = build({ drafts: ['Text'] })
+  reply.controller.answered(answer({ matches: () => false }))
+  reply.controller.visit(event())
+  assert.equal(reply.asked.length, 1)
 })
 
 test('captures outside clicks and form submissions on document and cleans both listeners up', () => {
