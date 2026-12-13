@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
+require 'rake'
 
 # What:  the small picture of an image sent in a conversation: which files have one, its
 #        size, what an image that is not decoded is answered with, and what a deleted
@@ -41,6 +42,19 @@ RSpec.describe 'The preview of a file of a conversation', :ci_guard, type: :requ
   end
 
   def original(file) = address(file, :organisation_conversation_post_file_path)
+
+  # What the report for a letter prints of the register (lib/tasks/deletion_register.rake).
+  def register_report
+    Rails.application.load_tasks unless Rake::Task.task_defined?('deletion_register:report')
+    Rake::Task['deletion_register:report'].reenable
+    printed = StringIO.new
+    before = $stdout
+    $stdout = printed
+    Rake::Task['deletion_register:report'].invoke
+    printed.string
+  ensure
+    $stdout = before
+  end
 
   def made_of(file) = ActiveStorage::VariantRecord.where(blob_id: file.file.blob.id)
 
@@ -187,6 +201,9 @@ RSpec.describe 'The preview of a file of a conversation', :ci_guard, type: :requ
       expect(entries.map { |entry| [entry.storage_key, entry.record_type, entry.filename] })
         .to contain_exactly([keys.first, 'ConversationPostFile', ''], [keys.second, 'ActiveStorage::VariantRecord', 'preview.png'])
       expect(entries.map(&:attributes).to_s).not_to match(/zebra|angebot/i)
+      report = register_report
+      expect(report).to include('Eintraege gesamt:            2', 'nicht erfasst', 'preview.png')
+      expect(report).not_to match(/zebra|angebot/i)
       expect(keys.map { |key| on_storage?(key) }).to eq([false, false])
       expect(kept.map { |key| on_storage?(key) }).to eq([true, true])
     end
