@@ -8,7 +8,8 @@
 # found and who may read it is the including controller's, BEFORE it calls
 # send_file_bytes. Included by Organisations::FileDownloadsController (the files
 # of documents, comments, tickets and documentation pages) and by
-# Organisations::ConversationPostFilesController (the files of a conversation).
+# ConversationFileDelivery (the files of a conversation, for the page and for a
+# token).
 module FileStreaming
   extend ActiveSupport::Concern
   include ActiveStorage::Streaming
