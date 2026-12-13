@@ -214,13 +214,17 @@ class NotificationMailer < ApplicationMailer
   # Never an author's login address. The subject is the conversation's title,
   # which is for the people in it: this mail goes to one of them only (the job
   # asks the read rule, and EmailDeliveryJob asks it again before the mail leaves).
+  # Below each message the names of its files as they stand when the mail is
+  # made (ConversationPost#shown_files): a file taken back before is a number,
+  # never a name. The mail carries no file and no address of one; they open in
+  # Lalabase, behind the button.
   def conversation_posts(notification, options = {})
     setup_notification_email(notification, options)
 
     @conversation = @notification.notifiable
     @posts = ConversationPost.visible_to(@recipient)
                              .where(conversation_id: @conversation.id, id: Array(@notification.payload['post_ids']))
-                             .with_rich_text_content.includes(:user).in_order.to_a
+                             .with_rich_text_content.with_files.includes(:user).in_order.to_a
     @author_names = @posts.map { |post| conversation_post_author(post) }.uniq
     @earlier_count = [@notification.group_count.to_i - Array(@notification.payload['post_ids']).size, 0].max
     @total_count = @posts.size + @earlier_count

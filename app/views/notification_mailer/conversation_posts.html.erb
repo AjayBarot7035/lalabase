@@ -1,7 +1,8 @@
 <%# The mail about new messages in a conversation (NotificationMailer#conversation_posts):
     every post it carries in full (the newest ones; the older ones are counted), author
     and time in the recipient's zone, the text as it was written and escaped
-    (simple_format of the plain text), never a translation. %>
+    (simple_format of the plain text), never a translation; below it the names of
+    its files (_conversation_post_files). A message of files alone has no text block. %>
 <% scope = 'notification_mailer.conversation_posts' %>
 <p style="margin: 0 0 16px 0;">
   <% if @conversation.title.present? %>
@@ -20,9 +21,13 @@
       <strong><%= conversation_post_author(post) %></strong>
       &middot; <%= l(post.created_at.in_time_zone(@time_zone), format: :short) %>
     </div>
-    <div style="color: #1f2937; font-size: 14px;">
-      <%= simple_format(h(post.content.to_plain_text)) %>
-    </div>
+    <% text = post.content.to_plain_text %>
+    <% if text.present? %>
+      <div style="color: #1f2937; font-size: 14px;">
+        <%= simple_format(h(text)) %>
+      </div>
+    <% end %>
+    <%= render 'notification_mailer/conversation_post_files', post: post %>
   </div>
 <% end %>
 

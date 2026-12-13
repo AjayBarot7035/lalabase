@@ -197,6 +197,19 @@ class ConversationPost < ApplicationRecord
   scope :after_position, ->(position) { where(arel_table[:position].gt(position)) }
   scope :before_position, ->(position) { where(arel_table[:position].lt(position)) }
 
+  # The files a reader is told about, in their order: the rows with their file,
+  # out of what with_files loaded. A message without files reads nothing. One
+  # with files whose rows were not loaded raises: a list that read them one
+  # message at a time would cost a query per message, and no reader outside the
+  # models may load them itself (spec/architecture/conversation_visibility_guard_spec.rb).
+  # Read by the mail about new messages and by the posts of the token API.
+  def shown_files
+    return [] if files_count.zero?
+    raise ArgumentError, 'files of a post read without with_files' unless association(:conversation_post_files).loaded?
+
+    conversation_post_files.select { |file| file.file.attached? }
+  end
+
   def message?
     kind == 'message'
   end

@@ -11,7 +11,20 @@
 <% @posts.each do |post| -%>
 <%= conversation_post_author(post) %> · <%= l(post.created_at.in_time_zone(@time_zone), format: :short) %>
 --------
-<%= post.content.to_plain_text %>
+<% text = post.content.to_plain_text -%>
+<% if text.present? -%>
+<%= text %>
+<% end -%>
+<% files = post.shown_files -%>
+<% if files.any? -%>
+<%= t("#{scope}.files", count: files.size) %>
+<% files.each do |file| -%>
+- <%= file.file.filename.to_s %>
+<% end -%>
+<% end -%>
+<% if post.withdrawn_files_count.positive? -%>
+<%= t("#{scope}.withdrawn_files", count: post.withdrawn_files_count) %>
+<% end -%>
 
 <% end -%>
 <%= t("#{scope}.open") %>: <%= @action_url %>

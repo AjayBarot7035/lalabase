@@ -664,6 +664,13 @@ en:
         one: "The oldest of them is only in Lalabase."
         other: "The %{count} oldest of them are only in Lalabase."
       no_reply: "A reply to this email reaches nobody. Reply in Lalabase."
+      # The files of a message by name, never the file itself: they open in Lalabase.
+      files:
+        one: "1 file, to open in Lalabase:"
+        other: "%{count} files, to open in Lalabase:"
+      withdrawn_files:
+        one: "One file was removed."
+        other: "%{count} files were removed."
       footer:
         footer_reason: "You receive this mail because messages in one of your conversations are unread."
         unsubscribe_type: "Unsubscribe from mails about new messages"
