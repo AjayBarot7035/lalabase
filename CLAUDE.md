@@ -1009,12 +1009,16 @@ guard stood before the first reader did.
       that ended would not end there. The right is asked first and the bytes have to be there, so
       a 304 is never the answer for a file that is closed or gone. An answer without a file is
       `no-store`. What a browser or a person saved before is out of reach.
-    * ⚠️ **An answer that fails after its first bytes breaks the connection off** (`Breakable` in
-      the controller). Rails ends it like a complete one, and a browser would keep half a file
-      and have it confirmed by its validator from then on. `If-Range` is asked for the same
-      reason: a part of another file than this one is answered with the whole file.
-    * **A preview is the page's request, not the person's**: it moves neither the clock of the
-      session nor `last_seen_at`. It counts in `requests/ip` like every request.
+    * ⚠️ **A file is sent with its length, and an answer that ends before it breaks the
+      connection off** (`WholeFile` in the controller, over HTTP/1.1 and 1.0 alike). Rails drops
+      the length of a streamed answer and ends a failed one like a complete one: a browser would
+      keep half a file and have it confirmed by its validator from then on. `If-Range` is asked
+      for the same reason: a part of another file than this one is answered with the whole file.
+      ⚠️ Request specs ask like HTTP/1.0. What a browser is sent (the length, `nosniff`, how an
+      answer ends) is asked through the web server ("in a thread of its own").
+    * **A preview is the page's request, not the person's**: it writes no session, so it moves
+      neither its clock nor anything a later answer put there, and no `last_seen_at`. It counts
+      in `requests/ip` like every request.
   * **The small picture** (`ConversationPostFile#picture?`, `#preview_blob`,
     `ConversationPostFile::Preview`): one fixed size, made at the first request for it and kept,
     for what Active Storage calls variable; a PDF, a video and an SVG have none (404 at
