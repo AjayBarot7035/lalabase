@@ -124,6 +124,35 @@ RSpec.describe 'The mail about new messages with files', :ci_guard, type: :job d
     expect(kept_of_all(notification)).not_to include(secret, 'bleibt.txt', 'spaeter-weg.txt')
   end
 
+  it 'hands on no error text that quotes the mail: not to a warning, not to the queue after the last attempt' do
+    write('Eins.', files: [io_file('b', secret)])
+    notification = written_row
+    error = Net::SMTPFatalError.new(Net::SMTP::Response.parse("554 rejected: #{secret}"))
+    allow_any_instance_of(Mail::TestMailer).to receive(:deliver!).and_raise(error)
+    allow(Rails.logger).to receive(:warn).and_call_original
+
+    # the third of three attempts (retry_on counts per rule)
+    last = EmailDeliveryJob.new(notification.id).tap { |job| job.exception_executions = { '[StandardError]' => 2 } }
+    expect { last.perform_now }.to raise_error(StandardError) { |raised|
+      expect([raised.message, raised.cause]).to eq(['Net::SMTPFatalError', nil])
+      expect(raised.backtrace).to be_present
+    }
+    expect(Rails.logger).not_to have_received(:warn).with(a_string_including(secret))
+  end
+
+  it 'still retries a timeout of such a mail five times, and drops a row that is gone' do
+    write('Eins.', files: [io_file('b', secret)])
+    notification = written_row
+    allow_any_instance_of(Mail::TestMailer).to receive(:deliver!).and_raise(Net::ReadTimeout.new(secret))
+    clear_enqueued_jobs
+
+    EmailDeliveryJob.new(notification.id).tap { |job| job.exception_executions = { '[Timeout::Error]' => 3 } }.perform_now
+    expect(enqueued_jobs.map { |job| job[:job] }).to eq([EmailDeliveryJob])
+
+    allow(NotificationMailer).to receive(:conversation_posts).and_raise(ActiveRecord::RecordNotFound)
+    expect { EmailDeliveryJob.perform_now(notification.id) }.not_to raise_error
+  end
+
   it 'keeps the message of an error of a mail whose content the log keeps, as before' do
     ticket_row = create(:notification, recipient: reader, organisation: organisation, channel: Notifications::Constants::CHANNEL_EMAIL)
     error = Net::ReadTimeout.new('smtp host slow')
