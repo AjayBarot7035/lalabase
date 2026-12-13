@@ -968,8 +968,9 @@ guard stood before the first reader did.
   row stays without a file, the counters stay, and the deletion register gets no entry. Never
   call them on a row.
   A reader of the message sees its files, opens and downloads them (below). The two web forms
-  send them, and the sender alone takes one back (both below). The token API, MCP and the mail
-  take and show no file.
+  send them, and the sender alone takes one back (both below). The mail about new messages names
+  them, and the token API lists and hands them out (both below, since 2026-12-13 API 1.29.0). No
+  token takes or takes back a file, and MCP shows none.
   * **A message has a text or at least one file** (`ConversationPost`). A text of blanks alone
     is no text. A message of files alone has no rich text record and no plain text mirror, as
     a system entry has none; a system entry takes no file. `files_count` is the number of files the
@@ -982,11 +983,14 @@ guard stood before the first reader did.
     number of statements). The model is the sixth of the guard above: no reader outside the
     models names it past the rule or preloads `conversation_post_files` itself. The row is held
     to the organisation of its post, also where no tenant is set.
-  * **Two addresses hand a file out, and no other** (since 2026-12-13, both GET; a DELETE on the
-    first takes a file back, "Taking a file back" below):
+  * **Four addresses hand a file out, and no other** (since 2026-12-13, all GET; a DELETE on the
+    first takes a file back, "Taking a file back" below): for a page
     `/org/:organisation_id/conversations/:conversation_id/posts/:post_id/files/:id` (the file)
     and the same with `/preview` (a small picture of an image)
-    (`Organisations::ConversationPostFilesController`). Each request walks the whole chain:
+    (`Organisations::ConversationPostFilesController`), and for a token
+    `/api/v1/conversations/:conversation_id/posts/:post_id/files/:id` and its `/preview`
+    (`Api::V1::ConversationPostFilesController`, "Conversations over a token" below). Each
+    request walks the whole chain:
     `policy_scope(Conversation)`, the message through `ConversationPost.visible_to` inside it,
     the row through the message, `ConversationPostFilePolicy#show?`. Everything else is the 404
     of a file that does not exist: somebody who does not take part, an account admin, a
@@ -999,7 +1003,9 @@ guard stood before the first reader did.
       asked by the DELETE door and again by its actor under the lock.
     * **The streaming is shared with `FileDownloadsController`** (`FileStreaming`): the stream, a
       byte range, the sign-in asked in the streaming thread, one 404. It decides nothing about
-      rights. A type Rails does not serve inline (HTML, SVG) is a download there, whatever type
+      rights. What the four doors share on top of it is `ConversationFileDelivery` (the stored
+      bytes, the validator, `WholeFile`, `no-store` for an answer without a file): one rule for
+      the cache and the length, whoever asks. A type Rails does not serve inline (HTML, SVG) is a download there, whatever type
       the sender named.
     * ⚠️ **The sign-in is asked before the language** (`prepend_before_action :authenticate_user!`):
       choosing the language loads the user, and a session that timed out is thrown right there,
@@ -1012,7 +1018,7 @@ guard stood before the first reader did.
       a file (a 404, a 416, an error before the first byte) is `no-store`; the way to the login is
       Devise's. What a browser or a person saved before is out of reach.
     * ⚠️ **A whole file is sent with its length, and an answer that ends before it breaks the
-      connection off** (`WholeFile` in the controller, over HTTP/1.1 and 1.0 alike; a part, the
+      connection off** (`WholeFile`, `ConversationFileDelivery`, over HTTP/1.1 and 1.0 alike; a part, the
       206, goes as the old file proxy sends it). Rails drops
       the length of a streamed answer and ends a failed one like a complete one: a browser would
       keep half a file and have it confirmed by its validator from then on. `If-Range` is asked
@@ -1036,8 +1042,8 @@ guard stood before the first reader did.
     image as a tile of a fixed size (`loading="lazy"`), everything else as a line with icon, name
     and size. The block is `dom_id(post, :files)` and stands outside the text, so a translation
     leaves it alone. Files taken back are a sentence with their number, never a name.
-    `Conversations::Timeline.call(files: true)` brings the rows; only the pages of the web say so,
-    the token API reads and answers as before.
+    `Conversations::Timeline.call(files: true)` brings the rows; the pages of the web and the
+    token API say so, nothing else.
     ⚠️ The page reads no bytes and makes no variant (`variant_links_decode_nothing_spec.rb`).
   * **In both lists** the last line is the text; without one it says how many files the message
     has ("1 Datei"), or that they were taken back ("Datei entfernt"), never a file name. The two
@@ -1411,6 +1417,16 @@ guard stood before the first reader did.
     `Conversations::MailJob`) goes to one participant, who reads the conversation when the row is
     written and again before it leaves, and carries the messages themselves. It names the
     conversation by its title; its mail log keeps neither (`Notifications::DeliveryRules`).
+    ⚠️ **It names the files of each message, in their order, as they stand when it is drawn**
+    (since 2026-12-13, `ConversationPost#shown_files`, `notification_mailer/_conversation_post_files`):
+    the names and their number in the HTML and the text part, never an attachment, a picture
+    or an address of a file; a file taken back before the delivery or before a retry is a
+    number there (`withdrawn_files`). Nothing keeps a name: the row holds post ids, the job the
+    row, the log no body. A delivery that fails for such a mail (`keeps_content?` false) keeps
+    only the class of the error, in the log row, the warning line and what the job raises
+    (`EmailDeliveryJob#failure_detail`, `#raise_failure`: an SMTP answer can quote an address
+    or a line of the mail; `retry_on` still counts per rule). Guard:
+    `spec/jobs/conversations/mail_files_delivery_spec.rb` (`:ci_guard`).
     Whether it goes at all is `Conversations::MailGate` (the person's answer and a stop after
     failed deliveries, a muted conversation), asked where a clock starts, where the
     job writes and, through `DeliveryRules`, where `EmailDeliveryJob` sends, so a retry and the
@@ -1485,7 +1501,23 @@ guard stood before the first reader did.
     not at all. Declared before `idempotent :create`. Inside it the actor's own transaction
     is a part of the outer one: an answer that is no success rolls back there. A replayed
     `read` carries the counts of its first answer. No
-    conversation is started over a token, and MCP has no tool for conversations. Guards:
+    conversation is started over a token, and MCP has no tool for conversations.
+    **The files of a message over a token** (API 1.29.0, 2026-12-13, capabilities
+    `conversations.file`, `conversations.file_preview`): every post names `files` (id,
+    `filename`, `content_type`, `byte_size`, `preview`, which is `picture?`; no address, no key,
+    no blob id) in their order and `withdrawn_files`, a number; `last_message.files_count` on the
+    list and on one conversation (no file row is read for a list). The list makes no picture.
+    `GET /api/v1/conversations/:conversation_id/posts/:post_id/files/:id` and its `/preview`
+    open a file through the door above and the chain of the page, asked again at every read; a
+    read-only token reads. A missing, foreign, closed or withdrawn file, a file without bytes
+    and a preview of what has none answer one JSON 404 `{"error":"not_found","code":"not_found"}`
+    (`no-store`, no `Content-Type` of the file), never a redirect or a signed address. POST stays
+    text: no token takes or takes back a file. ⚠️ An answer stored for an `Idempotency-Key`
+    before 1.29 is replayed as it was, without the new fields. Guards:
+    `spec/requests/api/v1/conversation_post_files_spec.rb`, `conversation_posts_files_spec.rb`
+    (both `:ci_guard`), `spec/requests/conversation_files_end_to_end_spec.rb` (`:ci_guard`: the
+    web forms, the mail, the page and the token against each other, sending and taking back).
+    The guards of the conversations over a token:
     `spec/requests/api/v1/conversations_spec.rb` (also which organisations a request loaded
     and searched, `spec/support/organisation_loads.rb`), `conversation_posts_spec.rb`,
     `conversation_posts_concurrency_spec.rb`, "the reach of a token" in

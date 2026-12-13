@@ -31,8 +31,6 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
   The file is gone for everybody in the conversation; the message, its text and its other
   files stay, and the message says that a file was removed, without its name. Nobody is
   notified. A copy somebody downloaded before stays with them.
-- Files of messages are shown in the web only. The token API, MCP and the mail about new
-  messages stay as they were and neither take nor show files.
 - The REST API lists the meetings of one organisation across its projects, as "Alle
   Meetings" does on the web: `GET /api/v1/organisations/:organisation_id/meetings` with
   search and pages like the list of a project, and `mine=1` for the meetings the token's
@@ -40,6 +38,16 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
   with `id` and `name`) and says whether it is the owner's own (`mine`). The list holds the
   meetings `GET /api/v1/meetings/:id` opens for the same token. Capability
   `organisation_meetings.list`, API version 1.28.0.
+- The mail about new messages names the files of each message, in their order, with their
+  number and a line that they open in Lalabase. It carries no file, no picture and no link
+  to a file. A file taken back before the mail leaves is a number in it, never a name.
+- The token API (version 1.29.0) lists the files of every message (`files`: id, name, type,
+  size and whether there is a small picture; `withdrawn_files`, a number) and
+  `last_message.files_count`, and hands a file and the small picture of an image out at
+  `GET /api/v1/conversations/:conversation_id/posts/:post_id/files/:id` and `.../preview`.
+  Every read asks again whether the person reads the conversation; a read-only token reads.
+  A file that is missing, closed or taken back answers one JSON 404. No token sends or takes
+  back a file, and MCP shows none.
 
 ### Changed
 
