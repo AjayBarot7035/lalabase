@@ -642,8 +642,9 @@ RSpec.describe 'REST meetings of an organisation', :ci_guard, type: :request do
     end
 
     # The participant was linked to a row of the people list that belongs to the owner's
-    # account now (the row was linked to the account afterwards, or the owner was deactivated
-    # meanwhile): Meetings::AccountParticipants and People::Contacts count it as the owner.
+    # account now (the row was linked to the account afterwards, or the participant was linked
+    # to it while the owner was deactivated, and the owner came back): Meetings::AccountParticipants
+    # and People::Contacts count it as the owner.
     it 'counts a participant linked to the owner\'s own row of the people list' do
       own_row = within(organisation) { create(:person, organisation: organisation, name: 'Rita Reader', user: reader) }
       through_row = meeting(occurred_at: 8.days.ago, title: 'Budget, through the row')
@@ -655,6 +656,22 @@ RSpec.describe 'REST meetings of an organisation', :ci_guard, type: :request do
       list('?per_page=100')
       expect(rows.find { |row| row['id'] == through_row.id }['mine']).to be(true)
       expect(rows.count { |row| row['mine'] }).to eq(4)
+    end
+
+    it 'counts a row of the people list that belongs to another account for that account alone' do
+      their_row = within(organisation) { create(:person, organisation: organisation, name: 'Rita Reader', user: colleague) }
+      through_theirs = meeting(occurred_at: 8.days.ago, title: 'Budget, their row')
+      takes_part(through_theirs, person: their_row, display_name: 'Rita Reader')
+
+      list('?per_page=100')
+      expect(total).to eq(8)
+      expect(rows.find { |row| row['id'] == through_theirs.id }['mine']).to be(false)
+
+      list('?mine=1&per_page=100')
+      expect(ids).to eq([created.id, joined.id, created_and_joined.id])
+
+      list('?mine=1&per_page=100', pat: token_for(colleague))
+      expect(ids).to include(through_theirs.id)
     end
 
     it 'says on every row of the whole list whether it is the owner\'s own' do
@@ -763,6 +780,43 @@ RSpec.describe 'REST meetings of an organisation', :ci_guard, type: :request do
       expect(users.grep(/"users"\."id" IN \(/).size).to be_between(1, 2)
       expect(users.grep(/"users"\."id" = /).size).to eq(1)
       expect(users.size).to be <= 3
+      # No participant here is linked to a row of the people list: no people are read.
+      expect(statements.grep(/FROM "people"/)).to be_empty
+    end
+
+    # Every participant of the page is asked (none is the owner), so a name alone would reach
+    # the people read if it did not wait for a participant linked to a row.
+    it 'reads no people for a page whose participants are names and the accounts of others' do
+      held = meeting(creator: member)
+      takes_part(held, display_name: 'Anna Albers')
+      takes_part(held, user: member, display_name: 'Bert Bauer')
+      token
+
+      statements = sql_of(statements_of { list })
+
+      expect(rows.pluck('mine')).to eq([false])
+      expect(statements.grep(/FROM "people"/)).to be_empty
+    end
+
+    it 'reads the owner\'s rows of the people list once, in the organisation, for a page that links participants to rows' do
+      own_row = within(organisation) { create(:person, organisation: organisation, name: 'Rita Reader', user: reader) }
+      contact = within(organisation) { create(:person, organisation: organisation, name: 'Anna Albers') }
+      3.times do
+        held = meeting(creator: member)
+        takes_part(held, person: own_row, display_name: 'Rita Reader')
+        takes_part(held, person: contact, display_name: 'Anna Albers')
+      end
+      token
+
+      statements = statements_of { list }
+
+      expect(rows.pluck('mine')).to eq([true, true, true])
+      people = statements.select { |sql, _| sql.match?(/FROM "people"/) }
+      expect(people.size).to eq(1)
+      sql, values = people.first
+      place = sql[/"people"\."organisation_id" = (\$\d+|'[^']+')/, 1]
+      expect(place).to be_present, "without the organisation: #{sql}"
+      expect(place.start_with?('$') ? values[place.delete('$').to_i - 1] : place.delete("'")).to eq(organisation.id)
     end
 
     it 'names the organisation in every statement that reads meetings, participants or projects' do

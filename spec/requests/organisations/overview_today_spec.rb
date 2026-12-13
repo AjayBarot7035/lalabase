@@ -185,6 +185,24 @@ RSpec.describe 'Overview widget "Heute"', :ci_guard, type: :request do
         .to include(organisation_project_meeting_path(organisation, project, mine))
     end
 
+    # Meeting.own_by: a participant linked to my own row of the people list is me; one linked
+    # to a colleague's row or to a contact is not.
+    it 'counts a meeting I take part in through my own row of the people list, never through another row' do
+      rows = Prosopite.pause do
+        { own: create(:person, organisation: organisation, name: 'Ich', user: reader),
+          theirs: create(:person, organisation: organisation, name: 'Kollegin', user: colleague),
+          contact: create(:person, organisation: organisation, name: 'Kundin') }
+      end
+      { own: 'Über meine Zeile', theirs: 'Über ihre Zeile', contact: 'Über eine Kundin' }.each do |key, title|
+        held = meeting(title, creator: colleague)
+        Prosopite.pause { create(:meeting_participant, meeting: held, person: rows[key], display_name: rows[key].name) }
+      end
+
+      section = today_widget.css('section').find { |node| node['aria-label'] == label('meetings') }
+
+      expect(section.css('li').map { |row| row.text.squish }).to contain_exactly(a_string_including('Über meine Zeile'))
+    end
+
     # A suggestion created after the SELECT belongs to the next view of the widget.
     it 'draws the meetings it counted when another one gains open suggestions meanwhile' do
       meeting('Kickoff Kunde')

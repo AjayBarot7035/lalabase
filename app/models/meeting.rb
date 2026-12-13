@@ -211,7 +211,8 @@ class Meeting < ApplicationRecord
   # The meetings a person counts as their own: they created it, or take part in it with
   # their account: a participant row with their user_id, or one linked to their own row of
   # the people list (person_id of a row whose user_id is theirs: the row was linked to the
-  # account after the participant was linked to it), as Meetings::AccountParticipants and
+  # account after the participant was linked to it, or the participant was linked to the row
+  # while its member was deactivated, and the member came back), as Meetings::AccountParticipants and
   # People::Contacts count it. A contact of nobody's account or a name alone counts for
   # nobody, whatever the name says. For an active member of the current tenant, which both
   # callers have checked: the people rows are read in that tenant. A subquery, not a join,
