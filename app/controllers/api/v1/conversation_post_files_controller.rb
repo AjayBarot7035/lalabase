@@ -74,6 +74,13 @@ module Api
         render_error(error: 'not_found', status: :not_found)
       end
 
+      # The type of the file goes as well: the streaming sets it before the
+      # first read, and an error body after that is JSON.
+      def forget_the_file
+        super
+        response.delete_header('Content-Type')
+      end
+
       # The streaming of Rails answers without a body where it gives up before
       # the first byte (a range that does not fit: 416). Over a token every
       # answer without a file is a JSON body; a 304 stays empty.

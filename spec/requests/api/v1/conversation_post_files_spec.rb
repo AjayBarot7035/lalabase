@@ -353,7 +353,7 @@ RSpec.describe 'The files of a conversation over a token', :ci_guard, type: :req
 
       status, headers, body = fetch(path, token)
       body = body.split("\r\n")[1] if headers['transfer-encoding'] == 'chunked'
-      expect([status, body]).to eq([404, not_found_body.to_json])
+      expect([status, body, headers['content-type']&.split(';')&.first]).to eq([404, not_found_body.to_json, 'application/json'])
       expect(headers.keys).not_to include('etag', 'content-disposition')
     end
   end
