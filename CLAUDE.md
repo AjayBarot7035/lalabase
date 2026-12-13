@@ -1577,9 +1577,9 @@ version, 16 MB for the rest of a form, and from these 116 MB per request (two fi
 and the rest). Three layers ask it, each at its own point.
 
 A fourth record carries files since 2026-12-12: a message of a conversation
-(`ConversationPostFile`, 20 files per message, context `conversation_post`). No form sends one
-yet; its two doors are bounded already, and its writers ask the same layers ("The files of a
-message" in the section of the conversations).
+(`ConversationPostFile`, 20 files per message, context `conversation_post`). The two web forms
+of a conversation send them; its two doors are bounded, and its writers ask the same layers
+("The files of a message" in the section of the conversations).
 
 | Layer | When | What it does |
 |---|---|---|

@@ -259,7 +259,7 @@ RSpec.describe 'Taking a file of a message back', :ci_guard, type: :request do
 
     it 'takes a picture with the small picture that was made of it: after the purge jobs no byte of either is left' do
       picture = files_of(send_files(conversation, io_file(wide, 'urlaub-zebra.png', 'image/png'))).first
-      get organisation_conversation_post_file_path(**ids_of(picture)).then { |address| "#{address}/preview" }
+      get preview_organisation_conversation_post_file_path(**ids_of(picture))
       expect(response).to have_http_status(:ok)
       original_key = picture.file.blob.key
       preview_key = ActiveStorage::VariantRecord.find_by!(blob_id: picture.file.blob.id).image.blob.key

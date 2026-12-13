@@ -1,4 +1,4 @@
-# Map: app/models (as of 2026-12-12)
+# Map: app/models (as of 2026-12-13)
 
 ~80 models sit directly in this directory; namespaces exist only for `admin/`,
 `knowledge/`, `overview/`, `smart_folders/`, `time_sessions/`, `user/`. Domain membership cannot be
@@ -416,14 +416,14 @@ inferred from the directory layout — this map groups them:
     (`conversation_post_files`, in order), the scope `with_files` (read behind the rule), the
     rule "a text or at least one file" (no rich text record and no mirror for a message of files
     alone) and two counters, `files_count` (files it still has) and `withdrawn_files_count` (taken
-    back, 0 so far). `picture?` and `preview_blob` (`conversation_post_file/preview.rb`) are the one
+    back by `Actors::WithdrawConversationPostFile`). `picture?` and `preview_blob` (`conversation_post_file/preview.rb`) are the one
     way to a small picture, never `blob.variant`. Neither foreign key of
     the table cascades: `Conversation#delete_posts` destroys the rows through the model before
     it deletes the posts, and a delete that skips them is refused by the database.
     `attachment_deletion_record` takes an empty file name for the carriers
     `AttachmentDeletionRecorder::NAMELESS_RECORD_TYPES` names, this one. No fragments, no
-    extracted text, no `Trackable`. Read through `Organisations::ConversationPostFilesController` alone;
-    no door takes a file yet (rules: root `CLAUDE.md`, "The files of a message").
+    extracted text, no `Trackable`. Read and taken back through `Organisations::ConversationPostFilesController` alone;
+    the two web forms of a conversation send files (rules: root `CLAUDE.md`, "The files of a message").
   * **Deliberately absent**: no `Trackable` (no Activity, no feed), no `has_many :fragments`
     (no embeddings, search or assistant), no file in the rich text of a message, no `archived_at` on
     the conversation (archiving belongs to a person, on their participation) and no

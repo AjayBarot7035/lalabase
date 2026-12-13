@@ -15,7 +15,7 @@
     a draft the lane asks about before it drops them (lane_draft_guard). %>
 <% key = message_files_key(scope) %>
 <% limits = Lalabase::UploadLimits %>
-<% mb = limits.megabytes(limits.max_file_bytes(:upload)) %>
+<% numbers = limits.request_numbers %>
 <label id="message_files_<%= key %>"
        class="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-cream-300 bg-surface-raised text-sm text-body hover:border-cream-400 hover:bg-cream-100 hover:text-heading focus-within:ring-2 focus-within:ring-ink focus-within:ring-offset-2 group-disabled:cursor-not-allowed group-disabled:opacity-50"
        title="<%= t('views.organisations.conversations.files.attach') %>"
@@ -25,8 +25,8 @@
        data-max-file-bytes="<%= limits.max_file_bytes(:upload) %>"
        data-max-total-bytes="<%= limits::MAX_REQUEST_BYTES %>"
        data-text-too-many="<%= t('views.organisations.conversations.files.too_many', count: limits::MAX_FILES_PER_REQUEST.fetch(:conversation_post), name: '%{name}') %>"
-       data-text-too-large="<%= t('views.organisations.conversations.files.too_large', mb: mb, name: '%{name}') %>"
-       data-text-too-large-together="<%= t('views.organisations.conversations.files.too_large_together', mb: limits.megabytes(limits::MAX_REQUEST_BYTES), name: '%{name}') %>"
+       data-text-too-large="<%= t('views.organisations.conversations.files.too_large', mb: numbers[:file_mb], name: '%{name}') %>"
+       data-text-too-large-together="<%= t('views.organisations.conversations.files.too_large_together', mb: numbers[:request_mb], name: '%{name}') %>"
        data-text-empty-file-list="<%= t('views.organisations.conversations.files.empty_file_list') %>"
        data-text-remove="<%= t('views.organisations.conversations.files.remove', name: '%{name}') %>"
        data-text-moved="<%= t('views.organisations.conversations.files.moved') %>"

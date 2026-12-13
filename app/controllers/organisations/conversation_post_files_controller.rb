@@ -134,6 +134,7 @@ module Organisations
       conversation = policy_scope(Conversation).find(params[:conversation_id])
       post = ConversationPost.visible_to(current_user).where(conversation_id: conversation.id, kind: 'message')
                              .find(params[:post_id])
+      post.conversation = conversation # the policy reads it, and it was just found
       post.conversation_post_files.find(params[:id])
     end
 

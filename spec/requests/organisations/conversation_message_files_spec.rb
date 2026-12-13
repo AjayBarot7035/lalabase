@@ -23,7 +23,6 @@ require 'rails_helper'
 RSpec.describe 'Files of a message sent from the web forms', :ci_guard, type: :request do
   RSpec::Matchers.define_negated_matcher :not_change, :change
 
-  include UploadFiles
   include ConversationFiles
 
   let(:organisation) { create(:organisation) }
