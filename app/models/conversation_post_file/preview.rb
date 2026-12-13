@@ -31,8 +31,8 @@ class ConversationPostFile
     # library: for a reader that is an image that is not decoded, like the others.
     # What the storage or the database says stays what it is.
     #
-    # The row of a made picture is committed before its bytes are stored. Bytes the
-    # storage did not take leave no row behind: it would pass for a finished picture,
+    # The row of a made picture is committed before its bytes are stored. Where the
+    # storage did not take them, no row is left: it would pass for a finished picture,
     # and the file would have none from then on.
     def transform_blob
       made = false
@@ -41,13 +41,24 @@ class ConversationPostFile
         yield picture.merge(filename: "preview.#{variation.format.downcase}")
       end
     rescue MediaLimits::Refused, ActiveStorage::Error, ActiveRecord::ActiveRecordError, SystemCallError, IOError
-      destroy if made
+      forget_unstored if made
       raise
     rescue StandardError
       raise MediaLimits::Refused.new(reason: MediaLimits::UNREADABLE) unless made
 
-      destroy
+      forget_unstored
       raise
+    end
+
+    # Past the callbacks: no file was ever there, so nothing is purged and the
+    # register of deletions gets no entry. UnattachedBlobPurgeJob takes the blob.
+    def forget_unstored
+      return if record.nil? || (image.attached? && image.service.exist?(image.key))
+
+      record.class.transaction do
+        ActiveStorage::Attachment.where(record: record).delete_all
+        record.delete
+      end
     end
   end
 end

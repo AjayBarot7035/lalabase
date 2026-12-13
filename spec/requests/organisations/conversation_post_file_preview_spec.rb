@@ -56,10 +56,16 @@ RSpec.describe 'The preview of a file of a conversation', :ci_guard, type: :requ
     $stdout = before
   end
 
+  # With a page first, as in a browser: a picture writes no session (a login included).
+  def enter(person)
+    sign_in person
+    get organisation_conversations_path(north)
+  end
+
   def made_of(file) = ActiveStorage::VariantRecord.where(blob_id: file.file.blob.id)
 
   describe 'an image' do
-    before { sign_in reader }
+    before { enter reader }
 
     it 'is answered as a picture of at most 400 by 400, made once' do
       file = send_file(wide, 'plan.png', 'image/png')
@@ -95,7 +101,7 @@ RSpec.describe 'The preview of a file of a conversation', :ci_guard, type: :requ
   end
 
   it 'is not there for a file that is no raster image, and makes nothing' do
-    sign_in reader
+    enter reader
     svg = Rails.root.join('spec/fixtures/files/avatar_bomb.svg').binread
     pdf = Rails.root.join('spec/fixtures/files/test_document.pdf').binread
     files = [send_file('Zeile', 'notiz.txt', 'text/plain'), send_file(svg, 'bild.svg', 'image/svg+xml'),
@@ -111,7 +117,7 @@ RSpec.describe 'The preview of a file of a conversation', :ci_guard, type: :requ
   end
 
   describe 'an image that is not decoded' do
-    before { sign_in reader }
+    before { enter reader }
 
     def expect_placeholder(file)
       get address(file)
@@ -141,7 +147,7 @@ RSpec.describe 'The preview of a file of a conversation', :ci_guard, type: :requ
     it 'shows no placeholder to somebody who does not read the conversation' do
       file = send_file(eight_by_eight, 'bild.png', 'image/png')
       stub_const('MediaLimits::MAX_PIXELS', (8 * 8) - 1)
-      sign_in third
+      enter third
       get address(file)
 
       expect([response.status, response.headers['Location']]).to eq([404, nil])
@@ -184,11 +190,34 @@ RSpec.describe 'The preview of a file of a conversation', :ci_guard, type: :requ
       path = address(file)
       allow(ActiveStorage::Blob.service).to receive(:upload).and_raise(Errno::ENOSPC)
       expect { get path }.to raise_error(Errno::ENOSPC)
+      expect([made_of(file).count, AttachmentDeletionRecord.count]).to eq([0, 0])
 
       allow(ActiveStorage::Blob.service).to receive(:upload).and_call_original
-      sign_in reader
+      enter reader
       get path
       expect([response.status, response.media_type, made_of(file).count]).to eq([200, 'image/png', 1])
+    end
+
+    it 'keeps an error before the picture is made an error, when it is none of the picture' do
+      file = send_file(eight_by_eight, 'bild.png', 'image/png')
+      path = address(file)
+      [ActiveStorage::IntegrityError, ActiveRecord::ConnectionNotEstablished, Errno::ENOSPC, IOError].each do |error|
+        allow_any_instance_of(ActiveStorage::Blob).to receive(:open).and_raise(error)
+        expect { get path }.to raise_error(error)
+        enter reader
+      end
+    end
+
+    # A queue that takes nothing, after the bytes were stored: the picture is there.
+    it 'keeps a picture whose bytes are stored, whatever fails behind it' do
+      file = send_file(eight_by_eight, 'bild.png', 'image/png')
+      path = address(file)
+      allow_any_instance_of(ActiveStorage::Attachment).to receive(:analyze_blob_later).and_raise('no queue')
+      expect { get path }.to raise_error('no queue')
+
+      enter reader
+      get path
+      expect([response.status, made_of(file).count, AttachmentDeletionRecord.count]).to eq([200, 1, 0])
     end
 
     it 'answers a damaged picture with the placeholder' do
@@ -210,7 +239,7 @@ RSpec.describe 'The preview of a file of a conversation', :ci_guard, type: :requ
     it 'is gone with the original, and the register names neither' do
       file = send_file(wide, 'zebra-angebot.png', 'image/png')
       elsewhere = send_file(wide, 'anderswo.png', 'image/png', to: start_conversation(north, title: 'Zweite'))
-      sign_in reader
+      enter reader
       get address(file)
       get address(elsewhere)
       keys = [file.file.blob.key, made_of(file).first.image.blob.key]
@@ -238,7 +267,7 @@ RSpec.describe 'The preview of a file of a conversation', :ci_guard, type: :requ
 
   it 'answers a conversation deleted while its picture is made like one that is not there' do
     file = send_file(wide, 'plan.png', 'image/png')
-    sign_in reader
+    enter reader
     path = address(file)
     allow_any_instance_of(ConversationPostFile).to receive(:preview_blob).and_raise(ActiveRecord::InvalidForeignKey, 'gone')
 
