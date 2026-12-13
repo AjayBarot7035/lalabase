@@ -527,6 +527,25 @@ RSpec.describe 'The files of a conversation', :ci_guard, type: :request do
       end
     end
 
+    # A browser that keeps the connection waits for the bytes the length promised. The
+    # connection is ended instead, so the wait ends at once.
+    it 'ends a kept connection whose answer stopped short' do
+      path = original(note)
+      enter reader
+      fetch(path)
+      allow(ActiveStorage::Blob.service).to receive(:download) { |_key, &block| block.call('Zeile') }
+      socket = TCPSocket.new(@server.host, @server.port)
+      socket.write("GET #{path} HTTP/1.1\r\nHost: www.example.com\r\nCookie: #{@session_cookie}\r\nConnection: keep-alive\r\n\r\n")
+      received = +''.b
+      received << socket.readpartial(100_000) while socket.wait_readable(3)
+    rescue EOFError
+      expect(received).to end_with("\r\n\r\nZeile")
+    else
+      raise "the connection still waits after #{received.bytesize} bytes"
+    ensure
+      socket&.close
+    end
+
     it 'leads a request without a login, a session that timed out and one signed out elsewhere to the login' do
       [original(note), preview(picture)].each do |path|
         get path

@@ -99,16 +99,20 @@ RSpec.describe 'The files of a message on the page', :ci_guard, type: :request d
         .to eq([{ 'href' => address.call(note), 'download' => 'notiz.txt', 'aria-label' => 'notiz.txt herunterladen' }])
     end
 
-    # A photo of a phone: the instance makes a picture of it, a browser downloads it.
+    # A photo of a phone: the instance makes a picture of it, a browser downloads it. A
+    # Photoshop file is no picture here, and its line is a download as well.
     it 'offers the picture of a file no browser opens as a download' do
       heic = "\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic".b + ("\0" * 100)
       tiff = Vips::Image.black(8, 8).write_to_buffer('.tif')
-      post = send_files(io_file(heic, 'foto.heic', 'image/heic'), io_file(tiff, 'scan.tiff', 'image/tiff'))
+      psd = "8BPS\x00\x01".b + ("\0" * 100)
+      post = send_files(io_file(heic, 'foto.heic', 'image/heic'), io_file(tiff, 'scan.tiff', 'image/tiff'),
+                        io_file(psd, 'entwurf.psd', 'image/vnd.adobe.photoshop'))
       as(reader).open_page
 
-      expect(drawn(post).pluck('data-conversation-file')).to eq(%w[picture picture])
+      expect(drawn(post).pluck('data-conversation-file')).to eq(%w[picture picture row])
       expect(drawn(post).css('a').map { |link| link.to_h.slice('target', 'download', 'aria-label') })
-        .to eq(%w[foto.heic scan.tiff].flat_map { |name| [{ 'download' => name, 'aria-label' => "#{name} herunterladen" }] * 2 })
+        .to eq([*%w[foto.heic scan.tiff].flat_map { |name| [{ 'download' => name, 'aria-label' => "#{name} herunterladen" }] * 2 },
+                { 'download' => 'entwurf.psd', 'aria-label' => 'entwurf.psd herunterladen' }])
     end
 
     it 'names no address and no key of the storage, and makes no picture' do

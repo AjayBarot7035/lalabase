@@ -34,9 +34,10 @@ module Organisations
     # browser would keep the half file and have it confirmed by its validator
     # from then on. Raised where the web server reads, the connection is dropped
     # before the promised length, and a browser throws such an answer away.
-    # ⚠️ EOFError and no other: Puma ends the connection for it without a word.
-    # For any other error it writes an answer of its own behind the bytes that
-    # are out, and these would fill the file up to its length.
+    # ⚠️ An EOFError: Puma ends the connection for it without a word (as for an
+    # IOError or a SystemCallError of its own writing). For an error it does not
+    # know it writes an answer of its own behind the bytes that are out, and
+    # these would fill the file up to its length.
     module WholeFile
       def promise(length)
         @length = length
