@@ -69,10 +69,15 @@ module AttachmentsHelper
     preview ? preview_organisation_conversation_post_file_path(*ids) : organisation_conversation_post_file_path(*ids)
   end
 
+  # Pictures Active Storage lets open in the browser and most browsers download.
+  UNOPENED_PICTURES = %w[image/tiff image/vnd.adobe.photoshop].freeze
+
   # Whether a browser shows the file when it is opened, or downloads it whatever the
-  # link says: the answer of Active Storage, which the door of the file keeps to.
+  # link says: the answer of Active Storage, which the door of the file keeps to, but
+  # for the pictures above.
   def conversation_file_opens?(file)
-    file.file.blob.forced_disposition_for_serving.nil?
+    blob = file.file.blob
+    blob.forced_disposition_for_serving.nil? && UNOPENED_PICTURES.exclude?(blob.content_type)
   end
 
   # Files of one message that carry the same name, told apart by their place among
