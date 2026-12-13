@@ -15,7 +15,8 @@ class ConversationPostFilePolicy < ApplicationPolicy
 
   # Taking a file back: whoever sent it, while they read the conversation. Not
   # whoever started the conversation, and not a participant who reads the file.
-  # No door asks this yet.
+  # The door asks it, and Actors::WithdrawConversationPostFile again under the
+  # lock of the conversation.
   def destroy?
     show? && record.conversation_post.user_id == user.id
   end

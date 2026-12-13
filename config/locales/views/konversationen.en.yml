@@ -119,6 +119,7 @@ en:
             open: "Open %{name} in a new tab"
             download: "Download %{name}"
             same_name: "%{number} of %{count}"
+            withdraw: "Take back %{name}"
             withdrawn:
               one: One file was removed.
               other: "%{count} files were removed."

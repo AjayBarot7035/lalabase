@@ -21,6 +21,7 @@ en:
         invalid_body: "The message contains characters that cannot be read."
         blank_body: "Please write a message."
         invalid_file: "A file was handed over in a form that is not accepted here."
+        file_gone: "This file is no longer there."
         files_not_stored: "The files could not be stored. The message was not sent."
         invalid_post: "This message is not part of the conversation."
         invitations_unavailable: "Invitations are not available here."

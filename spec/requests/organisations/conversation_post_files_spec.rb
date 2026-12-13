@@ -75,11 +75,12 @@ RSpec.describe 'The files of a conversation', :ci_guard, type: :request do
       Rails.application.routes.routes.select { |route| route.defaults[:controller] == 'organisations/conversation_post_files' }
     end
 
-    it 'are two addresses that read, and no other door to the files exists' do
+    it 'are two addresses that read and one that takes a file back, and no other door to the files exists' do
       expect(file_routes.map { |route| [route.verb, route.path.spec.to_s.delete_suffix('(.:format)'), route.defaults[:action]] })
         .to contain_exactly(
           ['GET', '/org/:organisation_id/conversations/:conversation_id/posts/:post_id/files/:id', 'show'],
-          ['GET', '/org/:organisation_id/conversations/:conversation_id/posts/:post_id/files/:id/preview', 'preview']
+          ['GET', '/org/:organisation_id/conversations/:conversation_id/posts/:post_id/files/:id/preview', 'preview'],
+          ['DELETE', '/org/:organisation_id/conversations/:conversation_id/posts/:post_id/files/:id', 'destroy']
         )
     end
 

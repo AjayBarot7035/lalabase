@@ -119,6 +119,7 @@ de:
             open: "%{name} in einem neuen Tab öffnen"
             download: "%{name} herunterladen"
             same_name: "%{number} von %{count}"
+            withdraw: "%{name} zurückziehen"
             withdrawn:
               one: Eine Datei wurde entfernt.
               other: "%{count} Dateien wurden entfernt."

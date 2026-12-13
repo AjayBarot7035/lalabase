@@ -3,6 +3,9 @@
 module Organisations
   # The files of the messages of a conversation: the file itself (show) and the
   # small picture a page shows of an image (preview). The one way to either.
+  # And the one way to take a file back (destroy): its sender, while they read
+  # the conversation (ConversationPostFilePolicy#destroy?,
+  # Actors::WithdrawConversationPostFile), with the same 404 for everybody else.
   #
   # Who reads a file is the read rule of its conversation, asked at every
   # request and before anything is said about the file: the conversation through
@@ -87,7 +90,8 @@ module Organisations
     # organisation says nothing here; asked first, it led to the picker.
     skip_before_action :load_tenant_from_session
 
-    before_action :set_file
+    before_action :set_file, except: :destroy
+    before_action :set_withdrawn_file, only: :destroy
 
     # A conversation deleted while its picture was being made: the row of the
     # picture finds no original any more.
@@ -104,17 +108,52 @@ module Organisations
       send_revalidated stored!(@file.preview_blob)
     end
 
+    # Takes the file back. The answer draws the files of its message again in
+    # the opening that asked (conversation_view), and nowhere else: nobody else
+    # is told. A refusal under the lock (the participation ended meanwhile, the
+    # file went with another request) is the 404 as well; an unexpected error a
+    # 500 without its text.
+    def destroy
+      result = Actors::WithdrawConversationPostFile.call(file: @file, current_user: current_user)
+      raise ActiveRecord::RecordNotFound if refused?(result)
+      return head(:internal_server_error) unless result.success?
+
+      @post = result.resource
+      respond_to do |format|
+        format.turbo_stream
+        format.html do
+          redirect_to organisation_conversation_path(current_organisation, @post.conversation_id), status: :see_other
+        end
+      end
+    end
+
     private
 
-    def set_file
+    # The file through its message and its conversation, each through the read rule.
+    def find_file
       conversation = policy_scope(Conversation).find(params[:conversation_id])
       post = ConversationPost.visible_to(current_user).where(conversation_id: conversation.id, kind: 'message')
                              .find(params[:post_id])
-      @file = post.conversation_post_files.find(params[:id])
+      post.conversation_post_files.find(params[:id])
+    end
+
+    def set_file
+      @file = find_file
       authorize @file, :show?
       raise ActiveRecord::RecordNotFound unless @file.file.attached?
 
       stored!(@file.file.blob)
+    end
+
+    # Whether the bytes are still stored does not matter here: a row without
+    # them is taken back like any other.
+    def set_withdrawn_file
+      @file = find_file
+      authorize @file, :destroy?
+    end
+
+    def refused?(result)
+      !result.success? && %i[forbidden file_gone].include?(result.code)
     end
 
     # A row can outlive its bytes. Asked before the validator, or the answer for
