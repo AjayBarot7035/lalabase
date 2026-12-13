@@ -1,4 +1,4 @@
-# Map: app/javascript/controllers (as of 2026-12-11)
+# Map: app/javascript/controllers (as of 2026-12-13)
 
 ~109 Stimulus controllers, deliberately kept FLAT: subdirectories would change every identifier through
 `eagerLoadControllersFrom` (`meetings/row_controller.js` →
@@ -225,6 +225,19 @@ Conventions:
   `announcer`, standing from the first draw), never through the line: a line that arrives with
   its words inside a Turbo answer is not announced. A line is said once, the first draw after
   connect says nothing. Browser guard: `spec/system/conversation_after_send_spec.rb`.
+* `message_files` (2026-12-13): the paperclip and the list of chosen files of both forms of a
+  conversation (the reply, the form that starts one); the rules are `lib/message_file_selection.js`
+  (pinned by hand, Node tests). The files live on the paperclip, never in a snapshot: the input is
+  filled as the form is sent and emptied once the answer came. A refused form keeps them, because
+  the answer draws the paperclip with the key the form sent (`data-turbo-permanent`; in a Turbo
+  Stream the controller moves the old one in, where Turbo would only copy it). `lane_draft_guard`
+  counts them as a draft, `conversation_compose` drops them when "In" changes (`moved`). Browser
+  guard: `spec/system/conversation_message_files_spec.rb`.
+* `conversation_file_withdraw` (2026-12-13): on the link that takes one's own file of a message
+  back. Turbo makes a hidden form of its own from a `data-turbo-method` link, so there is no
+  submitter to disable: the controller watches `turbo:submit-start`/`-end` of the document for its
+  address and swallows clicks while its DELETE runs. Node test of the same name; browser guard:
+  `spec/system/conversation_file_withdraw_spec.rb`.
 * `inbox_lane_head` (S3, 14 November 2026) and `pane_mark_read_delay` with `followAddress`: the header and
   5-second timer of the lane above the organisations write the PAGE's list state into their URL on submit
   (`listActionAddress` from `lib/inbox_live.js`, including infinite-scroll pages), but retain
