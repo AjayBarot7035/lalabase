@@ -49,22 +49,33 @@
             </div>
           </li>
         <% else %>
-          <% opens = conversation_file_opens?(file) %>
-          <li class="flex w-full max-w-md items-start gap-2 rounded-sm border border-cream-200 px-2 py-1.5 text-sm" data-conversation-file="row">
-            <i class="bi <%= attachment_file_icon(file.file) %> mt-0.5 shrink-0 text-cream-600" aria-hidden="true"></i>
-            <span class="min-w-0 flex-1">
-              <%= link_to original, **(opens ? { target: '_blank', rel: 'noopener' } : { download: true }),
-                                    class: "text-heading hover:underline [overflow-wrap:anywhere] #{focus}",
-                                    aria: { label: opens ? t('views.organisations.conversations.show.files.open', name: called) : download } do %>
-                <bdi><%= name %></bdi>
+          <%# The outer element takes the whole row, so a line never stands beside the pictures. %>
+          <li class="w-full" data-conversation-file="row">
+            <div class="flex max-w-md items-start gap-2 rounded-sm border border-cream-200 px-2 py-1.5 text-sm">
+              <i class="bi <%= attachment_file_icon(file.file) %> mt-0.5 shrink-0 text-cream-600" aria-hidden="true"></i>
+              <% if conversation_file_opens?(file) %>
+                <span class="min-w-0 flex-1">
+                  <%= link_to original, target: '_blank', rel: 'noopener', class: "text-heading hover:underline [overflow-wrap:anywhere] #{focus}",
+                                        aria: { label: t('views.organisations.conversations.show.files.open', name: called) } do %>
+                    <bdi><%= name %></bdi>
+                  <% end %>
+                  <span class="block text-xs text-muted"><%= [mark, size].compact.join(' · ') %></span>
+                </span>
+                <%= link_to original, download: true, class: icon_link, title: download, aria: { label: download } do %>
+                  <i class="bi bi-download" aria-hidden="true"></i>
+                <% end %>
+              <% else %>
+                <%= link_to original, download: true, class: "group flex min-w-0 flex-1 items-start gap-2 #{focus}", aria: { label: download } do %>
+                  <span class="min-w-0 flex-1">
+                    <bdi class="text-heading group-hover:underline [overflow-wrap:anywhere]"><%= name %></bdi>
+                    <span class="block text-xs text-muted"><%= [mark, size].compact.join(' · ') %></span>
+                  </span>
+                  <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center text-cream-600 group-hover:text-ink [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9">
+                    <i class="bi bi-download" aria-hidden="true"></i>
+                  </span>
+                <% end %>
               <% end %>
-              <span class="block text-xs text-muted"><%= [mark, size].compact.join(' · ') %></span>
-            </span>
-            <% if opens %>
-              <%= link_to original, download: true, class: icon_link, title: download, aria: { label: download } do %>
-                <i class="bi bi-download" aria-hidden="true"></i>
-              <% end %>
-            <% end %>
+            </div>
           </li>
         <% end %>
       <% end %>
