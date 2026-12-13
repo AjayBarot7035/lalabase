@@ -21,7 +21,7 @@ module FileStreaming
     # A record whose file is gone from the service answers like a record that
     # is not there. send_blob_stream rescues this itself; the byte-range road
     # (download_chunk) does not, and answered 500 for a file that vanished
-    # with a deleted worktree's storage/ (doc/dateivorschau_plan.md, S1).
+    # with a deleted worktree's storage/.
     rescue_from ActiveStorage::FileNotFoundError, with: :not_found
   end
 
@@ -37,7 +37,7 @@ module FileStreaming
   # downloaded, never rendered inline from our origin. So this restores preview
   # UX without re-opening the stored-XSS hole this proxy was built to close.
   #
-  # A Range request gets the bytes it names (doc/dateivorschau_plan.md, D5):
+  # A Range request gets the bytes it names:
   # 206 with Content-Range for a valid range, 416 for an invalid one, the
   # same 404s before it; the full answer says Accept-Ranges so a viewer in a
   # frame may ask. Bytes, not pages: what a viewer fetches is its business.
