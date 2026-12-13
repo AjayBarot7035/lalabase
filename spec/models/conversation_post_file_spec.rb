@@ -131,10 +131,18 @@ RSpec.describe ConversationPostFile, :ci_guard, type: :model do
     it 'needs a position above zero, in the model and at the database' do
       expect(row(position: 0)).not_to be_valid
       expect(row(position: nil)).not_to be_valid
+      expect(row(position: 1)).to be_valid
 
       file = create(:conversation_post_file, conversation_post: message, position: 1)
       expect { described_class.where(id: file.id).update_all(position: 0) }
         .to raise_error(ActiveRecord::StatementInvalid, /conversation_post_files_position_positive/)
+    end
+
+    it 'needs a whole number, instead of cutting a fraction off' do
+      file = row(position: 1.5)
+
+      expect(file).not_to be_valid
+      expect(file.errors.added?(:position, :not_an_integer, value: 1.5)).to be(true)
     end
 
     it 'is held by the database: no two files of a message at one position' do
@@ -146,8 +154,11 @@ RSpec.describe ConversationPostFile, :ci_guard, type: :model do
     it 'keeps its message and its place' do
       file = create(:conversation_post_file, conversation_post: message, position: 1)
 
+      other = create(:conversation_post, conversation: conversation, user: author)
+
       expect { file.update!(position: 2) }.to raise_error(ActiveRecord::ReadonlyAttributeError)
-      expect(file.reload.position).to eq(1)
+      expect { file.update!(conversation_post_id: other.id) }.to raise_error(ActiveRecord::ReadonlyAttributeError)
+      expect(described_class.find(file.id)).to have_attributes(position: 1, conversation_post_id: message.id)
     end
   end
 

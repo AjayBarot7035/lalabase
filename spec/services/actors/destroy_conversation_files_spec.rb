@@ -121,30 +121,34 @@ RSpec.describe Actors::DestroyConversation, 'with files at its messages', :ci_gu
     expect(ConversationPostFile.where(conversation_post_id: post.id)).not_to exist
   end
 
-  it 'reads the organisation of the files once, however many there are' do
+  it 'reads the organisation of the files once and their blobs together, however many there are' do
     write(conversation, body: 'Viele', files: Array.new(4) { |n| io_file("Datei #{n}", "datei-#{n}.txt") })
-    four = capture_sql { delete }.grep(/FROM "organisations"/).size
     write(other_conversation, body: 'Eine', files: [io_file])
+    reads = lambda do |target|
+      statements = capture_sql { delete(target) }
+      %w[organisations active_storage_blobs].index_with { |table| statements.grep(/\ASELECT.* FROM "#{table}"/).size }
+    end
 
-    expect(capture_sql { delete(other_conversation) }.grep(/FROM "organisations"/).size).to eq(four)
+    expect(reads.call(conversation)).to eq(reads.call(other_conversation))
   end
 
-  # The purge jobs are enqueued after the commit. A queue that takes none must not answer
-  # a conversation that is gone as "not deleted": the blobs stay without an attachment,
-  # where UnattachedBlobPurgeJob finds them.
-  it 'answers with success when the queue takes no purge job, and reports each one' do
-    write(conversation, body: 'Mit Dateien', files: [io_file('eins'), io_file('zwei')])
-    write(conversation, body: 'Noch eine', files: [io_file('drei')])
-    ActiveJob::Base.queue_adapter = ConversationFiles::RefusingQueueAdapter.new(error: SolidQueue::Job::EnqueueError)
-    reported = []
-    allow(Rails.error).to receive(:report) { |error, **options| reported << [error.class, options[:handled]] }
+  # Solid Queue wraps what the database says, other adapters do not, and a bug is no
+  # transport at all: the answer is the same for each.
+  [SolidQueue::Job::EnqueueError, ActiveRecord::ConnectionNotEstablished, NoMethodError].each do |refusal|
+    it "answers with success when the queue refuses each purge job with #{refusal}, and reports each one" do
+      write(conversation, body: 'Mit Dateien', files: [io_file('eins'), io_file('zwei')])
+      write(conversation, body: 'Noch eine', files: [io_file('drei')])
+      ActiveJob::Base.queue_adapter = ConversationFiles::RefusingQueueAdapter.new(error: refusal)
+      reported = []
+      allow(Rails.error).to receive(:report) { |error, **options| reported << [error.class, options[:handled]] }
 
-    expect(delete).to be_success
+      expect(delete).to be_success
 
-    expect(Conversation.where(id: conversation.id)).not_to exist
-    expect(reported).to eq([[SolidQueue::Job::EnqueueError, true]] * 3)
-    expect(ActiveStorage::Attachment.where(record_type: 'ConversationPostFile')).not_to exist
-    expect(ActiveStorage::Blob.unattached.count).to eq(3)
+      expect(Conversation.where(id: conversation.id)).not_to exist
+      expect(reported).to eq([[refusal, true]] * 3)
+      expect(ActiveStorage::Attachment.where(record_type: 'ConversationPostFile')).not_to exist
+      expect(ActiveStorage::Blob.unattached.count).to eq(3)
+    end
   end
 
   it 'keeps everything when the delete is refused' do

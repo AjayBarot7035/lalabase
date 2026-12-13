@@ -732,6 +732,17 @@ RSpec.describe ConversationPost, :ci_guard, type: :model do
       end
     end
 
+    # Only the record a writer built for a new message is dropped: dropped here, the
+    # change would be answered as saved and the old text would stand.
+    it 'refuses to blank the text of a message that is written, and keeps it' do
+      post = message(content: 'Angebot').tap(&:save!)
+      post.content = '   '
+
+      expect(post.save).to be(false)
+      expect(post.errors.added?(:content, :blank)).to be(true)
+      expect(described_class.find(post.id).content.to_plain_text).to eq('Angebot')
+    end
+
     it 'keeps its text and its mirror beside its files' do
       post = with_files(message(content: 'Hier ist der Plan'), 'plan.pdf', 'liste.csv')
       Prosopite.pause { post.save! }

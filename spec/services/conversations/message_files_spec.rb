@@ -27,6 +27,13 @@ RSpec.describe Conversations::MessageFiles, :ci_guard, type: :service do
     per_file { ActiveRecord::Base.transaction(requires_new: true) { files.store! } }
   end
 
+  # => the temporary files made from here on; a removed one has no path.
+  def temporary_files
+    [].tap do |made|
+      allow(Tempfile).to(receive(:new).and_wrap_original { |original, *args, **options| original.call(*args, **options).tap { |file| made << file } })
+    end
+  end
+
   it 'answers with the files it was handed, and stores nothing by being asked' do
     keys = uploaded_keys do
       files = described_class.call(files: [io_file, text_upload(2)])
@@ -65,8 +72,7 @@ RSpec.describe Conversations::MessageFiles, :ci_guard, type: :service do
   end
 
   it 'reads an entry once into a temporary file of its own and removes that file again' do
-    spools = []
-    allow(Tempfile).to(receive(:new).and_wrap_original { |original, *args, **options| original.call(*args, **options).tap { |file| spools << file } })
+    spools = temporary_files
     upload = text_upload(4, 'formular.txt')
 
     stored(described_class.call(files: [io_file('eins'), upload, io_file('zwei')]))
@@ -77,8 +83,7 @@ RSpec.describe Conversations::MessageFiles, :ci_guard, type: :service do
   end
 
   it 'removes its temporary files when the copy breaks, too' do
-    spools = []
-    allow(Tempfile).to(receive(:new).and_wrap_original { |original, *args, **options| original.call(*args, **options).tap { |file| spools << file } })
+    spools = temporary_files
     allow(ActiveStorage::Blob.service).to receive(:upload).and_raise(Errno::ENOSPC)
     allow(Rails.error).to receive(:report)
 
@@ -86,6 +91,30 @@ RSpec.describe Conversations::MessageFiles, :ci_guard, type: :service do
 
     expect(spools.size).to eq(2)
     expect(spools.map(&:path)).to all(be_nil)
+  end
+
+  it 'removes the temporary file of an entry that breaks while it is read, whatever it raises' do
+    spools = temporary_files
+    allow(Rails.error).to receive(:report)
+
+    [IOError, NoMethodError].each do |error|
+      broken = StringIO.new('x').tap { |io| io.define_singleton_method(:rewind) { raise error, 'broken' } }
+      files = described_class.call(files: [io_file('eins'), { io: broken, filename: 'zwei.txt' }])
+
+      expect { stored(files) }.to raise_error(error == IOError ? Actors::ActorError : error)
+    end
+
+    expect(spools.size).to eq(4)
+    expect(spools.map(&:path)).to all(be_nil)
+  end
+
+  # Something in front of the writer may have read the file of a request already.
+  it 'stores an uploaded file from its start, wherever it was read to' do
+    upload = text_upload(4, 'formular.txt')
+    whole = upload.read
+    expect(whole.bytesize).to eq(4)
+
+    expect(stored(described_class.call(files: [upload])).map(&:download)).to eq([whole])
   end
 
   it 'removes the bytes when the transaction it stored them in rolls back, and keeps them when it commits' do
