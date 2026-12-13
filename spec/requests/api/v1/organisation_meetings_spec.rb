@@ -171,15 +171,19 @@ RSpec.describe 'REST meetings of an organisation', :ci_guard, type: :request do
                                            'Anna Albers', organisation.id, organisation.name)
     end
 
-    it 'names the picture of each creator and answers a creator whose account is gone with the id alone' do
+    # Three creators with a picture: a picture read per row would be read three times.
+    it 'names the picture of each creator, in one go, and answers a creator whose account is gone with the id alone' do
       painted = give_picture(member)
       gone = member
       meeting(creator: painted, occurred_at: 1.day.ago)
-      meeting(creator: gone, occurred_at: 2.days.ago)
+      meeting(creator: give_picture(member), occurred_at: 2.days.ago)
+      meeting(creator: give_picture(member), occurred_at: 3.days.ago)
+      meeting(creator: gone, occurred_at: 4.days.ago)
       within(organisation) { gone.soft_delete! }
 
       expect(list).to have_http_status(:ok)
       expect_picture_of(rows.first.dig('creator', 'picture'), painted)
+      expect(rows.first(3).map { |row| row.dig('creator', 'picture', 'url') }.uniq.size).to eq(3)
       expect(rows.last['creator']).to eq('id' => gone.id, 'name' => nil, 'picture' => nil)
     end
 
