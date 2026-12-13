@@ -984,7 +984,7 @@ guard stood before the first reader did.
     models names it past the rule or preloads `conversation_post_files` itself. The row is held
     to the organisation of its post, also where no tenant is set.
   * **Four addresses hand a file out, and no other** (since 2026-12-13, all GET; a DELETE on the
-    first takes a file back, "Taking a file back" below): for a page
+    page's file address takes a file back, "Taking a file back" below; no token route takes one): for a page
     `/org/:organisation_id/conversations/:conversation_id/posts/:post_id/files/:id` (the file)
     and the same with `/preview` (a small picture of an image)
     (`Organisations::ConversationPostFilesController`), and for a token
