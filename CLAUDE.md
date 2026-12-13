@@ -2834,8 +2834,10 @@ ignore a token limited to some projects). An organisation the
 token does not open is the one 404 (missing, malformed, not named by the token, a deactivated
 or removed member); one it opens without a readable meeting answers 200 with an empty list.
 `Meetings::OrganisationList` asks for that relation itself and only narrows it: `mine=1` (the token's
-owner created the meeting or takes part in it with the account, `meeting_participants.user_id`;
-a contact or a name alone counts for nobody; a subquery, so each meeting is one row), the
+owner created the meeting or takes part in it with the account: `meeting_participants.user_id`,
+or a participant linked to the owner's own row of the people list, as
+`Meetings::AccountParticipants` counts it; a contact of nobody's account or a name alone counts
+for nobody; `Meeting.own_by`, a subquery, so each meeting is one row), the
 search (`Meetings::ListQuery`, inside transcripts as well), the total and the page, in one order
 over all projects. A row is the row of the project list plus `project` (`id`, `name`) and
 `mine`; the list of a project and the single read carry neither. `q`, `page` and `per_page` by

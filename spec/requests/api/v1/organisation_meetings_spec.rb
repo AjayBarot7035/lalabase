@@ -641,6 +641,22 @@ RSpec.describe 'REST meetings of an organisation', :ci_guard, type: :request do
       expect(ids & not_mine.map(&:id)).to be_empty
     end
 
+    # The participant was linked to a row of the people list that belongs to the owner's
+    # account now (the row was linked to the account afterwards, or the owner was deactivated
+    # meanwhile): Meetings::AccountParticipants and People::Contacts count it as the owner.
+    it 'counts a participant linked to the owner\'s own row of the people list' do
+      own_row = within(organisation) { create(:person, organisation: organisation, name: 'Rita Reader', user: reader) }
+      through_row = meeting(occurred_at: 8.days.ago, title: 'Budget, through the row')
+      takes_part(through_row, person: own_row, display_name: 'Rita Reader')
+
+      list('?mine=1&per_page=100')
+      expect(ids).to eq([created.id, joined.id, created_and_joined.id, through_row.id])
+
+      list('?per_page=100')
+      expect(rows.find { |row| row['id'] == through_row.id }['mine']).to be(true)
+      expect(rows.count { |row| row['mine'] }).to eq(4)
+    end
+
     it 'says on every row of the whole list whether it is the owner\'s own' do
       list('?per_page=100')
 

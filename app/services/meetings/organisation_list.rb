@@ -17,7 +17,8 @@
 #
 # Called inside the organisation's tenant: the participants and the projects are read there.
 # Beside the rows it asks a fixed number of statements, whatever the number of projects and
-# rows: the count, the projects of the page by name, and the two preloads of
+# rows: the count, the projects of the page by name, the reader's own rows of the people list
+# (only for a page with a participant linked to a row), and the two preloads of
 # Meetings::ListQuery (participants, creators).
 #
 # Entry point: call
@@ -53,9 +54,21 @@ module Meetings
 
     private
 
-    # Meeting.own_by for a row of the page, from what the query preloaded.
+    # Meeting.own_by for a row of the page, from what the query preloaded. The reader's own
+    # rows of the people list are read once, and only for a page with a participant linked
+    # to a row.
     def own?(meeting)
-      meeting.creator_id == @reader.id || meeting.meeting_participants.any? { |participant| participant.user_id == @reader.id }
+      meeting.creator_id == @reader.id || meeting.meeting_participants.any? { |participant| reader?(participant) }
+    end
+
+    def reader?(participant)
+      return participant.user_id == @reader.id if participant.user_id
+
+      participant.person_id.present? && own_person_ids.include?(participant.person_id)
+    end
+
+    def own_person_ids
+      @own_person_ids ||= Person.where(user_id: @reader.id).pluck(:id).to_set
     end
 
     # Only of the projects on the page, and only what a row names of them. Each is a project
