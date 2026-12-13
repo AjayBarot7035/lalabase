@@ -19,6 +19,12 @@ en:
           new_message: New message
           people: Participants
           you: You
+          files:
+            one: "1 file"
+            other: "%{count} files"
+          withdrawn_files:
+            one: File removed
+            other: "%{count} files removed"
           guest_name: "%{name} (guest)"
           project_label: "Project: %{project}"
         head:
@@ -107,6 +113,15 @@ en:
             participant_removed: "%{actor} removed %{name}."
             membership_ended: "%{name} no longer takes part."
             successor_joined: "%{name} joined · proposed by %{proposer}, agreed by %{actor}"
+          # The files of a message. A file that was taken back is a number, never a name.
+          files:
+            label: Files
+            open: "Open %{name} in a new tab"
+            download: "Download %{name}"
+            same_name: "%{number} of %{count}"
+            withdrawn:
+              one: One file was removed.
+              other: "%{count} files were removed."
           written_at: "written on %{time}"
           after_send: "Anyone who has not read it by %{time} is notified according to their settings."
         composer:

@@ -204,6 +204,46 @@ RSpec.describe Conversations::Timeline, :ci_guard, type: :service do
     expect(drawn.map(&:last)).to eq(['Stand 1', 'Stand 2', 'Stand 3', 'Stand 1', 'Stand 2'])
   end
 
+  describe 'the files of the posts' do
+    include ConversationFiles
+
+    def write_files(count)
+      Prosopite.pause do
+        Array.new(count) do |index|
+          files = [io_file('a', "b-#{index}.txt"), io_file('b', "a-#{index}.txt")]
+          Actors::PostToConversation.call(conversation: conversation, params: { body: '' }, current_user: author, files: files).resource
+        end
+      end
+    end
+
+    def names(page)
+      page.items.map { |post| post.conversation_post_files.map { |file| file.file.filename.to_s } }
+    end
+
+    it 'come with the page for a caller that shows them, in their order, in three statements' do
+      posts = write_files(3)
+
+      statements = capture_sql { expect(names(page(files: true))).to eq([%w[b-0.txt a-0.txt], %w[b-1.txt a-1.txt], %w[b-2.txt a-2.txt]]) }
+      expect(statements.grep(/FROM "(conversation_post_files|active_storage_\w+)"/).size).to be <= 4
+      expect(names(page(files: true, before: posts.second.position))).to eq([%w[b-0.txt a-0.txt]])
+      expect(names(page(files: true, after: posts.second.position))).to eq([%w[b-2.txt a-2.txt]])
+    end
+
+    it 'are not read for a caller that does not ask' do
+      write_files(2)
+
+      statements = capture_sql { expect(page.items.size).to eq(2) }
+      expect(statements.grep(/conversation_post_files/)).to be_empty
+      expect(page.items.first.association(:conversation_post_files)).not_to be_loaded
+    end
+
+    it 'are nobody\'s who does not read the conversation' do
+      write_files(1)
+
+      expect(page(as: outsider, files: true).items).to eq([])
+    end
+  end
+
   # The end of a membership changes the people of a conversation: an answer that
   # brings its entry draws them again. Its sentence names one person, so it is no
   # event of "+ Person".

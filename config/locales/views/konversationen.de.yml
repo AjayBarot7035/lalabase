@@ -19,6 +19,12 @@ de:
           new_message: Neue Nachricht
           people: Teilnehmer
           you: Du
+          files:
+            one: "1 Datei"
+            other: "%{count} Dateien"
+          withdrawn_files:
+            one: Datei entfernt
+            other: "%{count} Dateien entfernt"
           guest_name: "%{name} (Gast)"
           project_label: "Projekt: %{project}"
         head:
@@ -107,6 +113,15 @@ de:
             participant_removed: "%{actor} hat %{name} entfernt."
             membership_ended: "%{name} ist nicht mehr dabei."
             successor_joined: "%{name} ist dabei · vorgeschlagen von %{proposer}, zugestimmt von %{actor}"
+          # The files of a message. A file that was taken back is a number, never a name.
+          files:
+            label: Dateien
+            open: "%{name} in einem neuen Tab öffnen"
+            download: "%{name} herunterladen"
+            same_name: "%{number} von %{count}"
+            withdrawn:
+              one: Eine Datei wurde entfernt.
+              other: "%{count} Dateien wurden entfernt."
           written_at: "geschrieben am %{time}"
           after_send: "Wer bis %{time} nicht liest, wird nach seinen Einstellungen benachrichtigt."
         composer:

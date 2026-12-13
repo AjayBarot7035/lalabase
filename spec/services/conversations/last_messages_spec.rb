@@ -124,6 +124,23 @@ RSpec.describe Conversations::LastMessages, :ci_guard do
     conversations.each { |conversation| expect(answer.fetch(conversation.id).text).to eq("#{'a' * keep}…") }
   end
 
+  # Two numbers for a list that says "2 Dateien"; the name of a file is no part of a line.
+  it 'hands out how many files the newest message has and how many were taken back' do
+    conversation = conversation_with(author, reader)
+    earlier = write(conversation, author, 'Mit drei Dateien')
+    Prosopite.pause { ActsAsTenant.with_tenant(organisation) { earlier.update_columns(files_count: 3) } }
+    expect(lines([conversation]).fetch(conversation.id)).to have_attributes(files_count: 3, withdrawn_files_count: 0)
+
+    newest = write(conversation, author, 'Eine zurueckgenommen')
+    expect(lines([conversation]).fetch(conversation.id)).to have_attributes(files_count: 0, withdrawn_files_count: 0)
+
+    Prosopite.pause do
+      ActsAsTenant.with_tenant(organisation) { newest.update_columns(files_count: 2, withdrawn_files_count: 1) }
+    end
+    expect(lines([conversation]).fetch(conversation.id)).to have_attributes(files_count: 2, withdrawn_files_count: 1)
+    expect(described_class::Line.members).to eq(%i[text author own created_at files_count withdrawn_files_count])
+  end
+
   # The newest message is the one with the highest position, whatever its clock says.
   it 'takes the newest message by its position, not by its time' do
     conversation = conversation_with(author, reader)

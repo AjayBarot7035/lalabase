@@ -965,6 +965,7 @@ jobs:
           spec/requests/organisations/conversation_destroy_spec.rb
           spec/requests/organisations/conversation_post_files_spec.rb
           spec/requests/organisations/conversation_post_file_preview_spec.rb
+          spec/requests/organisations/conversation_files_display_spec.rb
           spec/requests/organisations/conversation_participants_spec.rb
           spec/system/conversations_spec.rb
           spec/system/conversation_list_live_spec.rb

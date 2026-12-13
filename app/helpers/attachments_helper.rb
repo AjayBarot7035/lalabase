@@ -60,6 +60,31 @@ module AttachmentsHelper
     FILE_KIND_ICONS.fetch(attachment_file_kind(file))
   end
 
+  # A file of a message of a conversation: the address of the file itself and of the
+  # small picture of an image (Organisations::ConversationPostFilesController). Plain
+  # ids below the message, no signature and no name, so the address of a file is the
+  # same on every page and a browser that kept the file finds it again.
+  def conversation_file_path(post, file, preview: false)
+    ids = [post.organisation_id, post.conversation_id, post.id, file.id]
+    preview ? preview_organisation_conversation_post_file_path(*ids) : organisation_conversation_post_file_path(*ids)
+  end
+
+  # Whether a browser shows the file when it is opened, or downloads it whatever the
+  # link says: the answer of Active Storage, which the door of the file keeps to.
+  def conversation_file_opens?(file)
+    file.file.blob.forced_disposition_for_serving.nil?
+  end
+
+  # Files of one message that carry the same name, told apart by their place among
+  # them: { file id => "1 von 2" }, nothing for a name that stands once.
+  def conversation_file_marks(files)
+    files.group_by { |file| file.file.filename.to_s }.values.select(&:many?).each_with_object({}) do |same, marks|
+      same.each.with_index(1) do |file, number|
+        marks[file.id] = t('views.organisations.conversations.show.files.same_name', number: number, count: same.size)
+      end
+    end
+  end
+
   # "PDF", "Bild", "Tabelle": the kind as a word (views.shared.file_kinds).
   def attachment_file_kind_word(file)
     t("views.shared.file_kinds.#{attachment_file_kind(file)}")

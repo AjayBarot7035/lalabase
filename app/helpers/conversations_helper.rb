@@ -272,15 +272,24 @@ module ConversationsHelper
   end
 
   # "Du: ..." or "<name>: ...": the newest message of a conversation as a list names it
-  # under the conversation, nil without a text. One wording for every list that does
-  # (today the list of the conversations; the line itself is read by
+  # under the conversation, nil without a text and without a file. One wording for every
+  # list that does (today the list of the conversations; the line itself is read by
   # Conversations::LastMessages). An author whose account was erased is no longer
   # loaded: viewer_display_name names them as unknown, as the conversation's page does.
-  def conversation_last_line(text:, author:, own:, organisation_id:)
+  def conversation_last_line(text:, author:, own:, organisation_id:, files_count: 0, withdrawn_files_count: 0)
+    text = text.presence || conversation_files_words(files_count, withdrawn_files_count)
     return if text.blank?
 
     who = own ? t('views.organisations.conversations.shared.you') : conversation_person_name(author, organisation_id)
     t('views.organisations.notifications.item.conversation_last_line', author: who, text: text)
+  end
+
+  # What a list says of a message without a text: how many files it has, or that they
+  # were taken back once none is left. Never the name of one.
+  def conversation_files_words(count, withdrawn)
+    return t('views.organisations.conversations.shared.files', count: count) if count.positive?
+
+    t('views.organisations.conversations.shared.withdrawn_files', count: withdrawn) if withdrawn.positive?
   end
 
   # A project in the form of the label: its name, and that it is archived where it

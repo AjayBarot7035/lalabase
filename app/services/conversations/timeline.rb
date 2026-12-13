@@ -19,7 +19,9 @@
 # ConversationPost.visible_to, so somebody who does not read the conversation
 # gets an empty page. Whoever reads a conversation reads all of its posts,
 # also those written while their membership was not active. The author and the
-# text of each post are loaded with the page.
+# text of each post are loaded with the page, and with `files: true` its files
+# (ConversationPost.with_files): for a page that shows them. Without it nothing
+# of them is read.
 #
 # Runs under the tenant of the conversation's organisation.
 #
@@ -56,13 +58,14 @@ module Conversations
       def newer? = newer.present?
     end
 
-    def self.call(conversation:, user:, before: nil, after: nil, limit: nil)
-      new(conversation: conversation, user: user, before: before, after: after, limit: limit).call
+    def self.call(conversation:, user:, before: nil, after: nil, limit: nil, files: false)
+      new(conversation: conversation, user: user, before: before, after: after, limit: limit, files: files).call
     end
 
-    def initialize(conversation:, user:, before: nil, after: nil, limit: nil)
+    def initialize(conversation:, user:, before: nil, after: nil, limit: nil, files: false)
       @conversation = conversation
       @user = user
+      @files = files
       @before = cursor(before)
       @after = cursor(after)
       raise InvalidCursor, 'before and after exclude each other' if @before && @after
@@ -89,8 +92,9 @@ module Conversations
     end
 
     def readable
-      ConversationPost.visible_to(@user).where(conversation_id: @conversation.id)
-                      .with_rich_text_content.includes(:subject_user, :second_user, user: { avatar_attachment: :blob })
+      posts = ConversationPost.visible_to(@user).where(conversation_id: @conversation.id)
+                              .with_rich_text_content.includes(:subject_user, :second_user, user: { avatar_attachment: :blob })
+      @files ? posts.with_files : posts
     end
 
     # nil for none; a whole number from 0 on, as a number or as digits.
