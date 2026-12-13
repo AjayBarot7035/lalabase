@@ -92,11 +92,23 @@ RSpec.describe 'The files of a message on the page', :ci_guard, type: :request d
       expect(image.to_h).to include('loading' => 'lazy', 'width' => '160', 'height' => '128', 'alt' => '')
       expect(tile.css('a').map { |link| link.to_h.slice('href', 'target', 'rel', 'download', 'aria-label') }).to eq(
         [{ 'href' => address.call(picture), 'target' => '_blank', 'rel' => 'noopener', 'aria-label' => 'bild.png in einem neuen Tab öffnen' },
-         { 'href' => address.call(picture), 'download' => 'true', 'aria-label' => 'bild.png herunterladen' }]
+         { 'href' => address.call(picture), 'download' => 'bild.png', 'aria-label' => 'bild.png herunterladen' }]
       )
       # A browser downloads a text file whatever the link says: one link, and it says so.
       expect(line.css('a').map { |link| link.to_h.slice('href', 'target', 'download', 'aria-label') })
-        .to eq([{ 'href' => address.call(note), 'download' => 'true', 'aria-label' => 'notiz.txt herunterladen' }])
+        .to eq([{ 'href' => address.call(note), 'download' => 'notiz.txt', 'aria-label' => 'notiz.txt herunterladen' }])
+    end
+
+    # A photo of a phone: the instance makes a picture of it, a browser downloads it.
+    it 'offers the picture of a file no browser opens as a download' do
+      heic = "\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic".b + ("\0" * 100)
+      post = send_files(io_file(heic, 'foto.heic', 'image/heic'))
+      as(reader).open_page
+
+      tile = drawn(post).first
+      expect(tile['data-conversation-file']).to eq('picture')
+      expect(tile.css('a').map { |link| link.to_h.slice('target', 'download', 'aria-label') })
+        .to eq([{ 'download' => 'foto.heic', 'aria-label' => 'foto.heic herunterladen' }] * 2)
     end
 
     it 'names no address and no key of the storage, and makes no picture' do
@@ -220,18 +232,34 @@ RSpec.describe 'The files of a message on the page', :ci_guard, type: :request d
       expect(response.body).not_to include('fremd.txt')
     end
 
-    it 'reads the files of a page in a fixed number of statements' do
+    it 'reads the files of a page in a fixed number of statements, whichever answer brings them' do
+      first = write(conversation, body: 'Anfang')
+      last = -> { in_org(north) { conversation.conversation_posts.maximum(:position) } }
+      answers = {
+        page: -> { open_page },
+        older: -> { get timeline_organisation_conversation_path(north, conversation, before: last.call + 1), headers: stream_headers },
+        newer: -> { get timeline_organisation_conversation_path(north, conversation, after: first.position), headers: stream_headers },
+        live: -> { get timeline_organisation_conversation_path(north, conversation, after: first.position, live: 1), headers: stream_headers },
+        reply: lambda do
+          post organisation_conversation_posts_path(north, conversation), params: { post: { body: 'Danke.' }, after: first.position },
+                                                                          headers: stream_headers
+        end
+      }
       counted = lambda do
-        open_page
-        capture_sql { open_page }.grep(/active_storage|conversation_post_files/).size
+        answers.transform_values do |ask|
+          ask.call
+          statements = capture_sql { ask.call }.grep(/active_storage|conversation_post_files/).size
+          expect(page.css('[data-conversation-file]')).to be_present
+          statements
+        end
       end
       as(reader)
       2.times { |n| send_files(io_file(png, "bild-#{n}.png", 'image/png')) }
       few = counted.call
-      12.times { |n| send_files(io_file(png, "mehr-#{n}.png", 'image/png'), io_file('x', "mehr-#{n}.txt")) }
+      8.times { |n| send_files(io_file(png, "mehr-#{n}.png", 'image/png'), io_file('x', "mehr-#{n}.txt")) }
 
       expect(counted.call).to eq(few)
-      expect(few).to be_between(3, 6)
+      expect(few.values).to all(be_between(3, 6))
     end
   end
 

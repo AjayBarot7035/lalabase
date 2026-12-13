@@ -16,7 +16,7 @@ require 'tmpdir'
 # * on a phone nothing is wider than the page, also with a name without a break;
 # * every link is reached with the keyboard, in the order of the files.
 # Every text, name and picture here is invented.
-RSpec.describe 'The files of a message in the browser', type: :system do
+RSpec.describe 'The files of a message in the browser', :ci_guard, type: :system do
   include ConversationFiles
 
   let(:organisation) { create(:organisation, name: 'Nord GmbH', ai_enabled: true) }

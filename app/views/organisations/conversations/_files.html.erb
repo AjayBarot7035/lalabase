@@ -31,10 +31,11 @@
         <% size = number_to_human_size(file.file.byte_size, strip_insignificant_zeros: true) %>
         <% original = conversation_file_path(post, file) %>
         <% download = t('views.organisations.conversations.show.files.download', name: called) %>
+        <% opens = conversation_file_opens?(file) %>
         <% if file.picture? %>
           <li class="w-40" data-conversation-file="picture">
-            <%= link_to original, target: '_blank', rel: 'noopener', title: name, class: "block #{focus}",
-                                  aria: { label: t('views.organisations.conversations.show.files.open', name: called) } do %>
+            <%= link_to original, **(opens ? { target: '_blank', rel: 'noopener' } : { download: name }), title: name, class: "block #{focus}",
+                                  aria: { label: opens ? t('views.organisations.conversations.show.files.open', name: called) : download } do %>
               <%= image_tag conversation_file_path(post, file, preview: true), alt: '', width: 160, height: 128, loading: 'lazy', decoding: 'async',
                                                                                class: 'block h-32 w-40 rounded-sm border border-cream-200 bg-cream-100 object-cover' %>
             <% end %>
@@ -43,7 +44,7 @@
                 <bdi class="line-clamp-2 text-heading [overflow-wrap:anywhere]" title="<%= name %>"><%= name %></bdi>
                 <span class="text-muted"><%= [mark, size].compact.join(' · ') %></span>
               </span>
-              <%= link_to original, download: true, class: icon_link, title: download, aria: { label: download } do %>
+              <%= link_to original, download: name, class: icon_link, title: download, aria: { label: download } do %>
                 <i class="bi bi-download" aria-hidden="true"></i>
               <% end %>
             </div>
@@ -53,7 +54,7 @@
           <li class="w-full" data-conversation-file="row">
             <div class="flex max-w-md items-start gap-2 rounded-sm border border-cream-200 px-2 py-1.5 text-sm">
               <i class="bi <%= attachment_file_icon(file.file) %> mt-0.5 shrink-0 text-cream-600" aria-hidden="true"></i>
-              <% if conversation_file_opens?(file) %>
+              <% if opens %>
                 <span class="min-w-0 flex-1">
                   <%= link_to original, target: '_blank', rel: 'noopener', class: "text-heading hover:underline [overflow-wrap:anywhere] #{focus}",
                                         aria: { label: t('views.organisations.conversations.show.files.open', name: called) } do %>
@@ -61,11 +62,11 @@
                   <% end %>
                   <span class="block text-xs text-muted"><%= [mark, size].compact.join(' · ') %></span>
                 </span>
-                <%= link_to original, download: true, class: icon_link, title: download, aria: { label: download } do %>
+                <%= link_to original, download: name, class: icon_link, title: download, aria: { label: download } do %>
                   <i class="bi bi-download" aria-hidden="true"></i>
                 <% end %>
               <% else %>
-                <%= link_to original, download: true, class: "group flex min-w-0 flex-1 items-start gap-2 #{focus}", aria: { label: download } do %>
+                <%= link_to original, download: name, class: "group flex min-w-0 flex-1 items-start gap-2 #{focus}", aria: { label: download } do %>
                   <span class="min-w-0 flex-1">
                     <bdi class="text-heading group-hover:underline [overflow-wrap:anywhere]"><%= name %></bdi>
                     <span class="block text-xs text-muted"><%= [mark, size].compact.join(' · ') %></span>
