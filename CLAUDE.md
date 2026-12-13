@@ -1104,8 +1104,12 @@ guard stood before the first reader did.
       (`conversation_stream_target`), nothing else of the page: the reply field and its draft
       stay. Another open page keeps its tile until it is drawn again; its addresses answer the
       404 from the moment of the commit. What was downloaded before stays where it is.
-    * The link is no submitter Turbo can disable, so `conversation_file_withdraw_controller.js`
-      swallows a click while its own DELETE runs.
+    * `conversation_file_withdraw_controller.js` keeps three things of Turbo away from the link:
+      it takes no click while any form of the page sends (Turbo stops a submission in flight
+      before it asks the question, so a click cancelled a reply that uploaded, also on "no"),
+      none while its own DELETE runs (the link is no submitter Turbo can disable), and it draws
+      no refusing answer (the 404 of a file another tab took back would replace the page and its
+      draft; the link leaves instead).
     Guards: `spec/requests/organisations/conversation_post_file_withdrawal_spec.rb`,
     `spec/services/actors/withdraw_conversation_post_file_concurrency_spec.rb` (two
     connections; both `:ci_guard`), `spec/services/actors/withdraw_conversation_post_file_spec.rb`,

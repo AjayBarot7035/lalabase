@@ -5,12 +5,12 @@
 # (`conversation[files][]`), in the same multipart request as the text.
 #
 # What reaches the writer is a list of uploaded files of the request and
-# nothing else. No field is no file (a browser sends no part for an empty file
-# field). Anything else that was sent (a string, a signed id, a hash, a single
-# file outside a list, a list that mixes files with other values) is handed on
-# as an entry Conversations::MessageFiles refuses, so the whole message is
-# refused as `invalid_file`: nothing is filtered away until a text alone is
-# left to send. The check of the files themselves (their number, their size,
+# nothing else. No field is no file (an empty file field sends a part without a
+# file name, which Rack drops). Anything else that was sent (a string, a signed
+# id, a hash, a single file outside a list, a list that mixes files with other
+# values) is handed on as an entry Conversations::MessageFiles refuses, so the
+# whole message is refused as `invalid_file`: nothing is filtered away until a
+# text alone is left to send. The check of the files themselves (their number, their size,
 # their names) is the writer's.
 #
 # A refused form keeps its files where the browser holds them: the field that

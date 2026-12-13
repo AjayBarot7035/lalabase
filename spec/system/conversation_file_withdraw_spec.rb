@@ -73,6 +73,14 @@ RSpec.describe 'Taking a file of a message back', type: :system do
   end
 
   def counters = ActsAsTenant.with_tenant(north) { ConversationPost.where(id: message.id).pick(:files_count, :withdrawn_files_count) }
+
+  def counters_of_first
+    ActsAsTenant.with_tenant(north) do
+      ConversationPost.where(conversation_id: conversation.id, user_id: ada.id).order(:position).first
+                      .then { |post| [post.files_count, post.withdrawn_files_count] }
+    end
+  end
+
   # Found also at rest: a link hidden by its opacity counts as invisible to the driver.
   def withdraw_link(name) = find("a[data-conversation-file-withdraw][aria-label*='#{name}']", visible: :all)
   def opacity(element) = element.evaluate_script('getComputedStyle(this).opacity')
@@ -174,6 +182,50 @@ RSpec.describe 'Taking a file of a message back', type: :system do
     find(selector, visible: :all).click # no question opens: an unexpected one fails the next step
     expect(counters).to eq([2, 0])
     expect(page).to have_css('[data-conversation-file]', count: 2)
+  end
+
+  # Turbo stops a submission in flight before it asks the question of the next one: without
+  # the guard, a click on the bin while a reply uploaded cancelled the reply, also on "no".
+  it 'takes no click while a reply is on its way, and the reply arrives once and empties the field' do
+    open_conversation(ada)
+    send_two_files
+    held = Queue.new
+    allow_any_instance_of(Organisations::ConversationPostsController).to receive(:create).and_wrap_original do |original, *args|
+      held.pop(timeout: 10)
+      original.call(*args)
+    end
+
+    find_by_id('conversation_reply').set('Noch eine Datei')
+    find("input[name='post[files][]']", visible: :all).set([file('dritte.txt')])
+    find('#conversation_composer button[type="submit"]').click
+    expect(page).to have_css('#conversation_composer form[aria-busy="true"]')
+
+    withdraw_link('notiz.txt').click # no question opens: an unexpected one fails the next step
+    expect(page).to have_css('#conversation_composer form[aria-busy="true"]')
+    held << true
+
+    expect(page).to have_no_css('#conversation_composer [data-message-file]', wait: 10)
+    expect(find_by_id('conversation_reply').value).to eq('')
+    replies = ActsAsTenant.with_tenant(north) { ConversationPost.where(conversation_id: conversation.id, user_id: ada.id).count }
+    expect(replies).to eq(2)
+    expect(page).to have_text('Noch eine Datei', count: 1)
+    expect(counters_of_first).to eq([2, 0])
+  end
+
+  it 'leaves the page and its draft alone when the file was taken back elsewhere' do
+    open_conversation(ada)
+    send_two_files
+    ActsAsTenant.with_tenant(north) do
+      Actors::WithdrawConversationPostFile.call(file: message.conversation_post_files.order(:position).first, current_user: ada)
+    end
+    find_by_id('conversation_reply').set('Mein Entwurf')
+
+    accept_confirm(question) { withdraw_link('notiz.txt').click }
+
+    expect(page).to have_no_css("a[data-conversation-file-withdraw][aria-label*='notiz.txt']", visible: :all)
+    expect(find_by_id('conversation_reply').value).to eq('Mein Entwurf')
+    expect(page).to have_css("#conversation_post_#{message.id}")
+    expect(counters).to eq([1, 1])
   end
 
   it 'shows the link on a phone without hovering and takes the file there too' do

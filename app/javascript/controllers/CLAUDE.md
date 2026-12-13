@@ -236,9 +236,11 @@ Conventions:
   counts them as a draft, `conversation_compose` drops them when "In" changes (`moved`). Browser
   guard: `spec/system/conversation_message_files_spec.rb`.
 * `conversation_file_withdraw` (2026-12-13): on the link that takes one's own file of a message
-  back. Turbo makes a hidden form of its own from a `data-turbo-method` link, so there is no
-  submitter to disable: the controller watches `turbo:submit-start`/`-end` of the document for its
-  address and swallows clicks while its DELETE runs. Node test of the same name; browser guard:
+  back. Turbo makes a hidden form of its own from a `data-turbo-method` link and stops the
+  submission in flight before it asks the question: the controller swallows a click while any form
+  of the page is `aria-busy` (a reply that uploads) or its own DELETE runs (watching
+  `turbo:submit-start`/`-end` for its address), and keeps a refusing answer from being drawn as a
+  page (`turbo:before-fetch-response`, the link leaves). Node test of the same name; browser guard:
   `spec/system/conversation_file_withdraw_spec.rb`.
 * `inbox_lane_head` (S3, 14 November 2026) and `pane_mark_read_delay` with `followAddress`: the header and
   5-second timer of the lane above the organisations write the PAGE's list state into their URL on submit
