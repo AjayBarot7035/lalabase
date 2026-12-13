@@ -391,6 +391,8 @@ jobs:
           spec/requests/api/auth/v1/body_limit_spec.rb
           spec/requests/upload_body_limit_spec.rb
           spec/requests/conversation_upload_body_limit_spec.rb
+          spec/requests/organisations/conversation_message_files_spec.rb
+          spec/system/conversation_message_files_spec.rb
           spec/lib/lalabase/upload_body_limit_spec.rb
           spec/requests/upload_batch_spec.rb
           spec/services/file_uploads/batch_spec.rb

@@ -55,7 +55,10 @@ function build({ value = '', chosen = [], invited = [] } = {}) {
     hasRecipientsTarget: true,
     hasSubmitTarget: true,
     hasHintTarget: true,
-    hasReasonTarget: true
+    hasReasonTarget: true,
+    // Stimulus' dispatch, recorded: the events the form hears (conversation-compose:moved).
+    dispatched: [],
+    dispatch(name, options = {}) { this.dispatched.push([name, options.detail]) }
   })
   controller.connect()
   return { controller, select, frame }
@@ -186,4 +189,23 @@ test('shows the sentence about invitations while the form holds one', () => {
   select.value = ''
   controller.choose()
   assert.equal(controller.inviteNoteTarget.classList.has('hidden'), true)
+})
+
+test('says which organisation the files of the message were chosen for when "In" changes', () => {
+  const { controller, select } = build()
+
+  select.value = 'north'
+  controller.choose()
+  // The first choice: no organisation was shown before, so nothing was chosen for another one.
+  assert.equal(JSON.stringify(controller.dispatched.at(-1)), JSON.stringify(['moved', { from: null, to: 'north' }]))
+
+  controller.recipientsTarget.src = '/org/north/conversations/recipients'
+  controller.loaded({ target: controller.recipientsTarget })
+  select.value = 'south'
+  controller.choose()
+  assert.equal(JSON.stringify(controller.dispatched.at(-1)), JSON.stringify(['moved', { from: 'north', to: 'south' }]))
+
+  select.value = ''
+  controller.choose()
+  assert.equal(JSON.stringify(controller.dispatched.at(-1)), JSON.stringify(['moved', { from: 'north', to: null }]))
 })

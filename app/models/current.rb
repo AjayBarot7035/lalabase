@@ -14,6 +14,9 @@ class Current < ActiveSupport::CurrentAttributes
   attribute :object_link_targets_memo
   # ConversationGuestsHelper: who is a guest in which organisation, read once per request.
   attribute :conversation_guest_ids_memo
+  # ConversationMessageFiles: the file field a refused form keeps (scope, key, reselect),
+  # read by ConversationsHelper#message_files_key while the answer is drawn.
+  attribute :kept_message_files
 
   # Request-scoped memo for ProjectPolicy. The dashboard render builds ~9-15 policies per page
   # (every widget's #should_render? plus available_widgets_for), each of which hits the DB. Reuse

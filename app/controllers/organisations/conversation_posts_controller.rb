@@ -15,6 +15,7 @@ module Organisations
   # order of the conversation, and a fresh reply field (#shown_after_reply).
   class ConversationPostsController < BaseController
     include ViewportSwitchable
+    include ConversationMessageFiles
 
     # On the answer to a reply: the id of the post it wrote. The answer is one
     # page of posts (Conversations::Timeline), and after a long gap it stops
@@ -34,7 +35,8 @@ module Organisations
     def create
       authorize @conversation, :create_post?
       result = Actors::PostToConversation.call(conversation: @conversation, params: { body: body },
-                                               current_user: current_user, seen_up_to: params[:seen_up_to].presence)
+                                               current_user: current_user, seen_up_to: params[:seen_up_to].presence,
+                                               files: message_files(:post))
       return refused(result) unless result.success?
 
       after = shown_position(result.resource)
@@ -81,14 +83,19 @@ module Organisations
       seen.is_a?(String) ? seen.presence : nil
     end
 
-    # The text stays in the field and the reason stands beside it.
+    # The text stays in the field and the reason stands beside it; the files
+    # stay in the field the page holds (ConversationMessageFiles). Without a
+    # script the page is drawn anew and cannot keep them: the alert says so.
     def refused(result)
       @error = result.errors.to_sentence
       @body = body.to_s
+      kept = keep_message_files(:post)
       respond_to do |format|
         format.turbo_stream { render :refused, status: :unprocessable_content }
         format.html do
-          redirect_to organisation_conversation_path(current_organisation, @conversation), alert: @error, status: :see_other
+          alert = [@error, (t('views.organisations.conversations.files.reselect') if kept[:reselect])]
+          redirect_to organisation_conversation_path(current_organisation, @conversation),
+                      alert: alert.compact.join(' '), status: :see_other
         end
       end
     end

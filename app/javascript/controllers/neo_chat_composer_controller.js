@@ -7,8 +7,8 @@ import { Controller } from "@hotwired/stimulus"
 //
 // The textarea starts single-line (rows=1) and grows with its content via
 // `autogrow` up to MAX_HEIGHT_PX; beyond that it scrolls internally. The
-// icon-only send button inside the field is shown only while there is content
-// (`syncSend`). A fresh composer arrives via turbo_stream replace after each
+// icon-only send button inside the field is shown only while there is content,
+// a text or a file (`syncSend`, again whenever the files change). A fresh composer arrives via turbo_stream replace after each
 // sent message, so field height and button visibility reset on their own.
 const MAX_HEIGHT_PX = 200
 
@@ -49,7 +49,14 @@ export default class extends Controller {
     this.sendTarget.classList.toggle("hidden", this.empty())
   }
 
+  // Empty: no text (whitespace is none) and no file. A field of the form that holds
+  // files says how many (data-draft-count, the paperclip of message_files_controller).
   empty() {
-    return !this.hasFieldTarget || this.fieldTarget.value.trim() === ""
+    const noText = !this.hasFieldTarget || this.fieldTarget.value.trim() === ""
+    return noText && this.fileCount() === 0
+  }
+
+  fileCount() {
+    return Number(this.element.querySelector("[data-draft-count]")?.dataset.draftCount || 0)
   }
 }

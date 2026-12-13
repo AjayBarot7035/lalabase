@@ -34,7 +34,7 @@ function build({ answer = false, drafts = [], otherOwner = false, location = 'ht
   const setTimeout = (callback) => { timers.push(callback); return timers.length }
   const clearTimeout = () => {}
   const Controller = runInNewContext(`${source}\nLaneDraftGuardController`, {
-    Controller: class {}, window, document, setTimeout, clearTimeout, Boolean, Array, String, escapeOwned
+    Controller: class {}, window, document, setTimeout, clearTimeout, Boolean, Array, String, Number, CustomEvent, escapeOwned
   })
   const fields = drafts.map((value) => ({ value }))
   const lane = { querySelectorAll: (selector) => (selector === '[data-lane-draft]' ? fields : []) }
@@ -373,4 +373,22 @@ test('keeps the lane and its draft when an answer has no lane, and visits the an
     assert.equal(missing.prevented, false)
     assert.deepEqual(visited, [])
   }
+})
+
+test('chosen files are a draft as well, and discarding asks their field to drop them', () => {
+  const { Controller } = build()
+  const events = []
+  const files = { dataset: { draftCount: '2' }, dispatchEvent(event) { events.push(event.type) } }
+  const empty = { dataset: { draftCount: '0' }, dispatchEvent(event) { events.push(event.type) } }
+  const text = { value: 'Hallo' }
+
+  assert.equal(Controller.hasDraft([empty]), false)
+  assert.equal(Controller.hasDraft([empty, files]), true)
+  assert.equal(Controller.hasDraft([{ value: '' }, empty]), false)
+
+  Controller.discard([text, files])
+  assert.equal(text.value, '')
+  assert.deepEqual(events, ['lane-draft:discard'])
+  // The field of files is no text field: nothing writes a value into it.
+  assert.equal(files.value, undefined)
 })

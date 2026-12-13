@@ -20,6 +20,21 @@ module ConversationsHelper
     READ_AFTER_MS
   end
 
+  # The key of the file field a form of this scope (:post, :conversation) draws
+  # (organisations/conversations/_message_files_button): the one a refused form
+  # sent back (ConversationMessageFiles#keep_message_files), else a new one.
+  def message_files_key(scope)
+    kept = Current.kept_message_files
+    (kept[:key] if kept && kept[:scope] == scope) || SecureRandom.hex(16)
+  end
+
+  # Whether the form of this scope was refused with files the page could not
+  # keep for it: the line that asks to choose them again.
+  def message_files_reselect?(scope)
+    kept = Current.kept_message_files
+    kept.present? && kept[:scope] == scope && kept[:reselect] == true
+  end
+
   # The question before a member is removed (organisations/memberships, in the row and
   # in the panel). It asks to hand the member's conversations over first, with the name
   # the question uses: for every member alike and without a number, so it tells nobody

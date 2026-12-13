@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { escapeOwned } from "escape_owner"
 
-// The question before typed text is lost in the lane beside the list of the conversations
+// The question before typed text (or chosen files) is lost in the lane beside the list of the conversations
 // (and in the lane of an inbox, which holds no such field since conversations are shown in
 // their own list). A field of the lane marked [data-lane-draft] (the message and the title of
 // the form that starts a conversation, the reply field of a conversation) holding text that
@@ -214,13 +214,23 @@ export default class extends Controller {
     return Boolean(form?.matches?.('[data-controller~="auto-submit"]'))
   }
 
-  // Whether one of the fields holds text. Pure, for node:test.
+  // Whether one of the fields holds text, or files (a field that holds files says how
+  // many in data-draft-count: the paperclip of a message, message_files_controller).
+  // Pure, for node:test.
   static hasDraft(fields) {
-    return Array.from(fields).some((field) => String(field.value ?? "").trim() !== "")
+    return Array.from(fields).some((field) =>
+      String(field.value ?? "").trim() !== "" || Number(field.dataset?.draftCount || 0) > 0)
   }
 
+  // A field of files is emptied by its own controller (lane-draft:discard).
   static discard(fields) {
-    for (const field of fields) field.value = ""
+    for (const field of fields) {
+      if (field.dataset?.draftCount !== undefined) {
+        field.dispatchEvent(new CustomEvent("lane-draft:discard", { bubbles: true }))
+      } else {
+        field.value = ""
+      }
+    }
   }
 
   // A visit of the address the page stands on: a reload, not a way away from the lane.

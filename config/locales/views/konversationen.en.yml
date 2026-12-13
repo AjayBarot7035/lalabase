@@ -131,6 +131,17 @@ en:
           hint_enter: Enter sends · Shift+Enter for a new line
           hint_button: Enter starts a new line
           not_sent: Not sent.
+        files:
+          attach: Attach files
+          list: Chosen files
+          remove: "Remove %{name}"
+          too_many: "At most %{count} files per message. %{name} was not added."
+          too_large: "%{name} is larger than %{mb} MB and was not added."
+          too_large_together: "Together the files would be larger than %{mb} MB. %{name} was not added."
+          empty_file_list: "This browser cannot add to the selection. Choose all files at once."
+          reselect: The files were not sent. Please choose them again.
+          moved: The organisation was changed. The chosen files were removed, please choose them again.
+          not_sent_too_large: "Not sent: the message is too large with its files. The files stay chosen."
         alone:
           nobody: Nobody else reads here at the moment.
           add_someone: Add someone so the conversation can go on.
