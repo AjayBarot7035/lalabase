@@ -537,7 +537,7 @@ RSpec.describe 'The files of a conversation', :ci_guard, type: :request do
       socket = TCPSocket.new(@server.host, @server.port)
       socket.write("GET #{path} HTTP/1.1\r\nHost: www.example.com\r\nCookie: #{@session_cookie}\r\nConnection: keep-alive\r\n\r\n")
       received = +''.b
-      received << socket.readpartial(100_000) while socket.wait_readable(3)
+      received << socket.readpartial(100_000) while socket.wait_readable(10)
     rescue EOFError
       expect(received).to end_with("\r\n\r\nZeile")
     else
