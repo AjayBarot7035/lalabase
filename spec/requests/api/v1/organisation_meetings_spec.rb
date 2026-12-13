@@ -737,27 +737,35 @@ RSpec.describe 'REST meetings of an organisation', :ci_guard, type: :request do
       expect(statements.grep(/FROM "meetings"/).grep(/COUNT/i).size).to eq(1)
       expect(statements.grep(/FROM "meeting_participants"/).size).to eq(1)
       expect(statements.grep(/SELECT "projects"\."id", "projects"\."name" FROM "projects"/).size).to eq(1)
-      expect(statements.grep(/FROM "users" WHERE "users"\."id" IN/).size).to be <= 2
-      # No creator is loaded for a row of its own: the three rows have three creators.
-      creators = statements.grep(/FROM "users" WHERE "users"\."id" = /)
-      expect(creators.size).to be <= 1 # the owner of the token, once
+      # The three rows have three creators: read in one go, none for a row of its own. The
+      # one account read by its id is the owner of the token.
+      users = statements.grep(/FROM "users"/)
+      expect(users.grep(/"users"\."id" IN \(/).size).to be_between(1, 2)
+      expect(users.grep(/"users"\."id" = /).size).to eq(1)
+      expect(users.size).to be <= 3
     end
 
     it 'names the organisation in every statement that reads meetings, participants or projects' do
       takes_part(meeting, user: reader, display_name: 'Rita Reader')
-      token
+      requests = { token => '?mine=1&q=sprint', token_for(account_admin) => '',
+                   token_for(reader, project_scopes: { organisation => [project] }) => '?q=sprint' }
 
-      statements = statements_of { list('?mine=1&q=sprint') }
+      # Three requests in one example: the same statements again are no N+1.
+      Prosopite.pause do
+        requests.each do |pat, query|
+          statements = statements_of { list(query, pat: pat) }
 
-      expect(ids.size).to eq(1)
-      %w[meetings meeting_participants projects].each do |table|
-        reads = statements.select { |sql, _| sql.match?(/FROM "#{table}"/) }
-        expect(reads).not_to be_empty, "no statement read #{table}"
-        reads.each do |sql, values|
-          place = sql[/"#{table}"\."organisation_id" = (\$\d+|'[^']+')/, 1]
-          expect(place).to be_present, "without the organisation: #{sql}"
-          named = place.start_with?('$') ? values[place.delete('$').to_i - 1] : place.delete("'")
-          expect(named).to eq(organisation.id), "another organisation: #{sql}"
+          expect(ids.size).to eq(1)
+          %w[meetings meeting_participants projects].each do |table|
+            reads = statements.select { |sql, _| sql.match?(/FROM "#{table}"/) }
+            expect(reads).not_to be_empty, "no statement read #{table}"
+            reads.each do |sql, values|
+              place = sql[/"#{table}"\."organisation_id" = (\$\d+|'[^']+')/, 1]
+              expect(place).to be_present, "without the organisation: #{sql}"
+              named = place.start_with?('$') ? values[place.delete('$').to_i - 1] : place.delete("'")
+              expect(named).to eq(organisation.id), "another organisation: #{sql}"
+            end
+          end
         end
       end
     end
