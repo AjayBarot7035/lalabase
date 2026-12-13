@@ -11,11 +11,9 @@
 # matches inside transcripts (Meetings::ListQuery, Meeting.search_by_content); the order is
 # the query's, one order over all projects.
 #
-# "Own" is one rule in two forms, a condition of the list and a question about a row: the
-# reader created the meeting, or takes part in it with their account
-# (meeting_participants.user_id). A participant who is a contact (person_id) or a name alone
-# is nobody's account, whatever the name says. The condition is a subquery, not a join, so a
-# meeting its reader created and takes part in is one row.
+# "Own" is one rule in two forms: the condition of the list is Meeting.own_by (the reader
+# created the meeting, or takes part in it with their account; a subquery, so each meeting is
+# one row), and #own? asks the same of a row from what the query preloaded.
 #
 # Called inside the organisation's tenant: the participants and the projects are read there.
 # Beside the rows it asks a fixed number of statements, whatever the number of projects and
@@ -46,31 +44,18 @@ module Meetings
 
     def call
       readable = Meetings::Readable.relation(user: @reader, token: @token)
-      rows = Meetings::ListQuery.call(scope: @own_only ? own(readable) : readable, search: @search)
+      rows = Meetings::ListQuery.call(scope: @own_only ? readable.own_by(@reader) : readable, search: @search)
       total = rows.count(:all)
-      meetings = page_of(rows, total)
+      meetings = ListPaging.rows_of(rows, page: @page, per_page: @per_page, total: total)
       Page.new(meetings: meetings, total: total, project_names: project_names(meetings),
                own_ids: meetings.select { |meeting| own?(meeting) }.to_set(&:id))
     end
 
     private
 
-    def own(scope)
-      taking_part = MeetingParticipant.where(user_id: @reader.id).select(:meeting_id)
-      scope.where(creator_id: @reader.id).or(scope.where(id: taking_part))
-    end
-
-    # The same rule for a row of the page, from what the query preloaded.
+    # Meeting.own_by for a row of the page, from what the query preloaded.
     def own?(meeting)
       meeting.creator_id == @reader.id || meeting.meeting_participants.any? { |participant| participant.user_id == @reader.id }
-    end
-
-    # A page beyond the total reads no rows.
-    def page_of(rows, total)
-      offset = (@page - 1) * @per_page
-      return [] if offset >= total
-
-      rows.limit(@per_page).offset(offset).to_a
     end
 
     # Only of the projects on the page, and only what a row names of them. Each is a project
