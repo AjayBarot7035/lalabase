@@ -359,7 +359,7 @@ guard stood before the first reader did.
   (a namespace) and `ConversationPolicy` are not models.
 * The allow list `OWNERS` (a file and its reason) only shrinks; an entry without a finding or
   for a missing file is red. It has one entry, `app/services/user_data_exports/registry.rb`: the
-  personal data export lists a person's own rows by `user_id`, dates only, and on purpose not
+  personal data export lists a person's own rows by `user_id`, dates and the number of files, and on purpose not
   through the rule, so what somebody wrote stays theirs to ask for after they left a
   conversation or were deactivated. (Like the whole export it covers only organisations the
   person still has a membership row in.)

@@ -105,7 +105,7 @@ module Conversations
       self
     end
 
-    delegate :empty?, :size, to: :@files
+    delegate :empty?, to: :@files
 
     # => self, unless a message was written with these files already.
     def for_one_message
@@ -130,7 +130,7 @@ module Conversations
 
       sources = []
       @files.each { |file| sources << source_of(file) }
-      FileUploads::Batch.call(context: CONTEXT, files: sources.map { |source| source.slice(*ENTRY_KEYS) })
+      FileUploads::Batch.call(context: CONTEXT, files: sources)
       @blobs = sources.map { |source| stored_blob(source) }
     ensure
       sources&.each { |source| source[:spool]&.close! }

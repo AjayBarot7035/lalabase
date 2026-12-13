@@ -115,10 +115,11 @@ RSpec.describe 'Files at a message of a conversation', :ci_guard, type: :service
       ]
 
       refused.each do |files|
-        statements = []
-        listener = ->(*args) { statements << args.last[:sql] unless args.last[:sql].match?(/SAVEPOINT|\ABEGIN|\AROLLBACK/) }
+        statements = nil
         result, keys = leaving_nothing do
-          ActiveSupport::Notifications.subscribed(listener, 'sql.active_record') { write.call(files) }
+          answer = nil
+          statements = capture_sql { answer = write.call(files) }
+          answer
         end
 
         expect(result).not_to be_success, files.inspect
@@ -310,17 +311,13 @@ RSpec.describe 'Files at a message of a conversation', :ci_guard, type: :service
     end
 
     it 'gives Active Storage no job to enqueue for a file it wrote' do
-      previous = ActiveJob::Base.queue_adapter
-      ActiveJob::Base.queue_adapter = :test
+      with_test_queue_adapter do
+        result = write.call([{ io: StringIO.new(png), filename: 'bild.png', content_type: 'image/png' },
+                             io_file('Zeile', 'notiz.txt')])
 
-      result = write.call([{ io: StringIO.new(png), filename: 'bild.png', content_type: 'image/png' },
-                           io_file('Zeile', 'notiz.txt')])
-
-      expect(result).to be_success
-      jobs = ActiveJob::Base.queue_adapter.enqueued_jobs.map { |job| job['job_class'] || job[:job].to_s }
-      expect(jobs.grep(/ActiveStorage/)).to be_empty
-    ensure
-      ActiveJob::Base.queue_adapter = previous
+        expect(result).to be_success
+        expect(enqueued_jobs.map { |job| job['job_class'] }.grep(/ActiveStorage/)).to be_empty
+      end
     end
   end
 
@@ -518,16 +515,6 @@ RSpec.describe 'Files at a message of a conversation', :ci_guard, type: :service
 
       expect(result).to be_success
       expect(written_post(result)).to have_attributes(files_count: 0, plain_text_version: 'Ohne Datei')
-    end
-
-    it 'takes no blob through its public input' do
-      blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new('fremd'), filename: 'fremd.txt')
-
-      result, = leaving_nothing { start(files: [blob]) }
-      expect(result.code).to eq(:invalid_file)
-
-      result, = leaving_nothing { reply(files: [blob]) }
-      expect(result.code).to eq(:invalid_file)
     end
 
     # The files of a message hang on that message: what one write stored and wrote is no

@@ -250,7 +250,7 @@ class ConversationPost < ApplicationRecord
   # A message with neither is refused by the rules below; saved past them it is
   # mirrored as every carrier of a text is.
   def without_text?
-    system? || (!text? && conversation_post_files.any?)
+    system? || (conversation_post_files.any? && !text?)
   end
 
   def drop_blank_text

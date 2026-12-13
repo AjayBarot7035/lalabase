@@ -2,8 +2,8 @@
 
 require 'rails_helper'
 
-# What: one entry of a conversation. A message has a text and no system_event; a system
-#   entry has a system_event and no text. Kind and origin come from two lists. The entry
+# What: one entry of a conversation. A message has a text or at least one file and no
+#   system_event; a system entry has a system_event, no text and no file. Kind and origin come from two lists. The entry
 #   stands in the organisation of its conversation, and so does an invitation it names.
 # Why: a system entry holds a key and ids, never a name or a sentence, so nothing
 #   personal stays in it. And a post that could name a conversation of another

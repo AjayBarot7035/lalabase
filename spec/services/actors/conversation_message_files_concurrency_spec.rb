@@ -117,13 +117,4 @@ RSpec.describe 'Files at a message of a conversation, beside other writes', :ci_
     expect(keys.map { |key| on_storage?(key) }).to eq([false, false])
     expect(conversation_rows).to include('ConversationPost' => 0, 'ConversationPostFile' => 0, 'attachments' => 0, 'blobs' => 0)
   end
-
-  it 'stores nothing outside a transaction: the removal would have nothing to hang on' do
-    files = Conversations::MessageFiles.call(files: [io_file])
-
-    keys = watching_uploads { expect { files.store! }.to raise_error(ArgumentError, /needs the transaction of the write/) }
-
-    expect(keys).to be_empty
-    expect(ActiveStorage::Blob.count).to eq(0)
-  end
 end

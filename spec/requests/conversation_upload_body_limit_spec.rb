@@ -18,6 +18,7 @@ require 'rails_helper'
 # small one. Where the boundary lies: spec/lib/lalabase/upload_body_limit_spec.rb.
 RSpec.describe 'Upload body limit of the conversation doors', :ci_guard, type: :request do
   include UploadFiles
+  include ConversationFiles
 
   let(:limit) { Lalabase::UploadLimits::MAX_REQUEST_BYTES }
   let(:organisation) { create(:organisation) }
@@ -67,10 +68,6 @@ RSpec.describe 'Upload body limit of the conversation doors', :ci_guard, type: :
       'first message' => [organisation_conversations_path(organisation),
                           { conversation: { title: 'Neu', body: 'Ein Anfang', recipient_ids: [ben.id], files: [upload] } }]
     }
-  end
-
-  def conversation_rows
-    [Conversation, ConversationPost, ConversationPostFile, ActiveStorage::Blob].index_with(&:count)
   end
 
   it 'finds both doors in the routes, by the names the limit lists' do

@@ -171,7 +171,7 @@ module ConversationVisibilityGuard
   # so does an entry for a file that is gone.
   OWNERS = {
     'app/services/user_data_exports/registry.rb' =>
-      "the personal data export lists a person's own rows by user_id, dates only, " \
+      "the personal data export lists a person's own rows by user_id, dates and the number of files, " \
       'inside the tenant of each of their organisations'
   }.freeze
 

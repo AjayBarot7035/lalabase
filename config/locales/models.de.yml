@@ -2,14 +2,14 @@
 de:
   activerecord:
     attributes:
-      # The file of a ticket, a comment and a document version: the subject of
-      # their refusals ("Datei ist zu groß ...").
       # The files of a message of a conversation: the subject of their refusals.
       conversation_post:
         conversation_post_files: "Dateien"
       conversation_post_file:
         conversation_post: "Nachricht"
         file: "Datei"
+      # The file of a ticket, a comment and a document version: the subject of
+      # their refusals ("Datei ist zu groß ...").
       document_version:
         document_version_file: "Datei"
       post_document:

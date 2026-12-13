@@ -94,8 +94,6 @@ RSpec.describe AttachmentDeletionRecorder, :ci_guard do
     end
   end
 
-  # Rails allows several attachments to share a blob; only the last one going
-  # away actually removes the file.
   # The file of a message of a conversation: recorded like every file, without its
   # name. The register is read in the admin area, where no word of a conversation
   # is shown.
@@ -158,6 +156,8 @@ RSpec.describe AttachmentDeletionRecorder, :ci_guard do
     end
   end
 
+  # Rails allows several attachments to share a blob; only the last one going
+  # away actually removes the file.
   describe 'when a second attachment holds the same blob' do
     it 'records nothing for the first one' do
       first = document

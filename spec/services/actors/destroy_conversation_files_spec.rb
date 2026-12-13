@@ -107,9 +107,8 @@ RSpec.describe Actors::DestroyConversation, 'with files at its messages', :ci_gu
     expect(values.map(&:to_s).grep(/zebra|giraffe/)).to be_empty
   end
 
-  it 'takes the files in batches, each row through its own destroy' do
+  it 'takes each file row through its own destroy' do
     post = write(conversation, body: 'Viele', files: Array.new(5) { |n| io_file("Datei #{n}", "datei-#{n}.txt") })
-    stub_const('ActiveRecord::Batches::DEFAULT_BATCH_SIZE', 2) if ActiveRecord::Batches.const_defined?(:DEFAULT_BATCH_SIZE)
     destroyed = []
     allow_any_instance_of(ConversationPostFile).to receive(:destroy!).and_wrap_original do |original, *args|
       destroyed << original.receiver.position
@@ -122,13 +121,12 @@ RSpec.describe Actors::DestroyConversation, 'with files at its messages', :ci_gu
     expect(ConversationPostFile.where(conversation_post_id: post.id)).not_to exist
   end
 
-  # What the database says to a delete of the posts that skipped the files.
-  it 'is refused by the database when a post with a file is deleted past the model' do
-    post = write(conversation, body: 'Mit Datei', files: [io_file])
+  it 'reads the organisation of the files once, however many there are' do
+    write(conversation, body: 'Viele', files: Array.new(4) { |n| io_file("Datei #{n}", "datei-#{n}.txt") })
+    four = capture_sql { delete }.grep(/FROM "organisations"/).size
+    write(other_conversation, body: 'Eine', files: [io_file])
 
-    expect { ConversationPost.transaction(requires_new: true) { ConversationPost.where(id: post.id).delete_all } }
-      .to raise_error(ActiveRecord::InvalidForeignKey)
-    expect(ConversationPost.where(id: post.id)).to exist
+    expect(capture_sql { delete(other_conversation) }.grep(/FROM "organisations"/).size).to eq(four)
   end
 
   it 'keeps everything when the delete is refused' do

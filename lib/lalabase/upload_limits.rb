@@ -27,7 +27,7 @@ module Lalabase
   #
   # The numbers are a first setting, not a measurement of what people store. Check them
   # once against the sizes of the stored files (ActiveStorage::Blob byte_size of the
-  # three carriers); every refusal is logged with its numbers for the same reason.
+  # four carriers); every refusal is logged with its numbers for the same reason.
   #
   # Guards: spec/lib/lalabase/upload_limits_spec.rb (the numbers as decided),
   # spec/architecture/upload_limits_single_owner_spec.rb (nobody else spells them).

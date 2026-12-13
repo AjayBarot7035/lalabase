@@ -31,7 +31,6 @@ RSpec.describe Conversations::MessageFiles, :ci_guard, type: :service do
     keys = uploaded_keys do
       files = described_class.call(files: [io_file, text_upload(2)])
 
-      expect(files.size).to eq(2)
       expect(files).not_to be_empty
       expect(described_class.call(files: [])).to be_empty
       expect { files.blobs }.to raise_error(ArgumentError, /before #store!/)

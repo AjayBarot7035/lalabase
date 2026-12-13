@@ -423,7 +423,7 @@ class Conversation < ApplicationRecord
   # (no cascade on the foreign key), instead of leaving the files behind.
   def destroy_files_of(posts)
     ConversationPostFile.where(conversation_post_id: posts.select(:id))
-                        .includes(file_attachment: :blob).find_each(&:destroy!)
+                        .includes(:organisation, file_attachment: :blob).find_each(&:destroy!)
   end
 
   # The invitations this conversation sends, noted while their link rows still
