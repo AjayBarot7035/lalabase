@@ -75,7 +75,7 @@ RSpec.describe 'API V1 a new conversation', :ci_guard, type: :request do
       expect(created['people']).to contain_exactly({ 'id' => reader.id, 'name' => 'Lea Leserin', 'picture' => nil },
                                                    { 'id' => author.id, 'name' => 'Ada Autorin', 'picture' => nil })
       expect(created['last_message']).to eq('text' => "Guten Morgen.\nBis bald.", 'author' => { 'id' => reader.id, 'name' => 'Lea Leserin', 'picture' => nil },
-                                            'own' => true)
+                                            'own' => true, 'files_count' => 0)
       expect(posts_of(started).map(&:origin)).to eq(['token'])
 
       get "/api/v1/conversations/#{created['id']}", headers: bearer

@@ -425,6 +425,7 @@ jobs:
           spec/requests/api/v1/conversations_spec.rb
           spec/requests/api/v1/conversation_posts_spec.rb
           spec/requests/api/v1/conversation_posts_concurrency_spec.rb
+          spec/requests/api/v1/conversation_posts_files_spec.rb
           spec/requests/api/v1/conversation_post_files_spec.rb
           spec/requests/api/v1/conversation_recipients_spec.rb
           spec/requests/api/v1/conversations_create_spec.rb
