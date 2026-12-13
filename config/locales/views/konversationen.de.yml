@@ -119,6 +119,7 @@ de:
             open: "%{name} in einem neuen Tab öffnen"
             download: "%{name} herunterladen"
             same_name: "%{number} von %{count}"
+            withdraw: "%{name} zurückziehen"
             withdrawn:
               one: Eine Datei wurde entfernt.
               other: "%{count} Dateien wurden entfernt."
@@ -131,6 +132,17 @@ de:
           hint_enter: Enter sendet · Shift+Enter neue Zeile
           hint_button: Enter macht eine neue Zeile
           not_sent: Nicht gesendet.
+        files:
+          attach: Dateien anhängen
+          list: Gewählte Dateien
+          remove: "%{name} entfernen"
+          too_many: "Höchstens %{count} Dateien je Nachricht. %{name} wurde nicht hinzugefügt."
+          too_large: "%{name} ist größer als %{mb} MB und wurde nicht hinzugefügt."
+          too_large_together: "Zusammen wären die Dateien größer als %{mb} MB. %{name} wurde nicht hinzugefügt."
+          empty_file_list: "Dieser Browser kann der Auswahl nichts hinzufügen. Wähle alle Dateien auf einmal aus."
+          reselect: Die Dateien wurden nicht gesendet. Bitte wähle sie erneut aus.
+          moved: Die Organisation wurde gewechselt. Die gewählten Dateien wurden entfernt, bitte wähle sie neu aus.
+          not_sent_too_large: "Nicht gesendet: Die Nachricht ist mit ihren Dateien zu groß. Die Dateien bleiben ausgewählt."
         alone:
           nobody: Gerade liest hier sonst niemand mit.
           add_someone: Füge jemanden hinzu, damit es weitergeht.

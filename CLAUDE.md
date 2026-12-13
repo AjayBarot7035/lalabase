@@ -967,14 +967,14 @@ guard stood before the first reader did.
   through `destroy`. `file.purge` and `file.detach` delete the attachment past the model: the
   row stays without a file, the counters stay, and the deletion register gets no entry. Never
   call them on a row.
-  A reader of the message sees its files, opens and downloads them (below).
-  ⚠️ **No door takes a file yet.** No controller hands `files:` to a writer and no form has a
-  field for one: the argument is called by specs alone. Nothing takes a file back either.
+  A reader of the message sees its files, opens and downloads them (below). The two web forms
+  send them, and the sender alone takes one back (both below). The token API, MCP and the mail
+  take and show no file.
   * **A message has a text or at least one file** (`ConversationPost`). A text of blanks alone
     is no text. A message of files alone has no rich text record and no plain text mirror, as
     a system entry has none; a system entry takes no file. `files_count` is the number of files the
     message still has, `withdrawn_files_count` the number taken back; a reader shows each as it
-    stands and never subtracts one from the other. The second stays 0: nothing writes it yet.
+    stands and never subtracts one from the other. Only a withdrawal writes the second (below).
     Both are rules of the message, which the writers go through: a row created by itself for a
     post that is saved is asked neither (no writer does that).
   * **Whoever reads the message reads its files**: the rows are read through their post,
@@ -982,7 +982,8 @@ guard stood before the first reader did.
     number of statements). The model is the sixth of the guard above: no reader outside the
     models names it past the rule or preloads `conversation_post_files` itself. The row is held
     to the organisation of its post, also where no tenant is set.
-  * **Two addresses hand a file out, and no other** (since 2026-12-13, both GET):
+  * **Two addresses hand a file out, and no other** (since 2026-12-13, both GET; a DELETE on the
+    first takes a file back, "Taking a file back" below):
     `/org/:organisation_id/conversations/:conversation_id/posts/:post_id/files/:id` (the file)
     and the same with `/preview` (a small picture of an image)
     (`Organisations::ConversationPostFilesController`). Each request walks the whole chain:
@@ -994,8 +995,8 @@ guard stood before the first reader did.
     the storage, the same at every draw. The files of a message are not among the kinds of
     `FileDownloadsController` and get no address of Active Storage anywhere.
     * `ConversationPostFilePolicy` is read by the guard above like `ConversationPolicy`
-      (`RULE_FILES`). `destroy?` (whoever sent the file, while they read the conversation) stands
-      there without a door that asks it.
+      (`RULE_FILES`). `destroy?` (whoever sent the file, while they read the conversation) is
+      asked by the DELETE door and again by its actor under the lock.
     * **The streaming is shared with `FileDownloadsController`** (`FileStreaming`): the stream, a
       byte range, the sign-in asked in the streaming thread, one 404. It decides nothing about
       rights. A type Rails does not serve inline (HTML, SVG) is a download there, whatever type
@@ -1059,6 +1060,61 @@ guard stood before the first reader did.
     again.
     ⚠️ An empty string in the list is `invalid_file` as well, where `Batch` alone would drop it:
     a door that takes the files of a form field removes the empty entry of that field itself.
+  * **The two web forms send files** (since 2026-12-13): the reply field (`post[files][]`) and
+    the form that starts a conversation (`conversation[files][]`), in the request of the text,
+    read by `ConversationMessageFiles#message_files` (a list of uploaded files and nothing else:
+    any other value is handed on as an entry the writer refuses, so the whole message is
+    `invalid_file`). A message of files alone is sent like a text (the button, Enter on the
+    desk). The paperclip and the list of what was chosen are `message_files_controller.js`
+    with its rules in `lib/message_file_selection.js` (picks add up, a drop and a pasted picture
+    join, a cross takes one out, the limits of the server are checked before anything is sent).
+    * **A refused message keeps its files in the page**: the paperclip carries a key, new with
+      every form drawn, the form sends it back (`message_files_key`), and the answer to a refusal
+      draws the paperclip with that key (`Current.kept_message_files`,
+      `ConversationsHelper#message_files_key`), so the page keeps the field it holds, with its
+      files. Without a script the answer asks to choose the files again. A message that was sent,
+      a draft thrown away and a change of "In" (another organisation) leave no file chosen.
+    * ⚠️ **A file name stands in no flash and no log line**: the refusal of a no-script answer
+      names no file, and the key `files` is filtered from the parameter log
+      (`config/initializers/filter_parameter_logging.rb`).
+    * A form sends once: a second submit while the first is on its way, and a key held down,
+      send nothing more.
+    Guards: `spec/requests/organisations/conversation_message_files_spec.rb` (`:ci_guard`),
+    `spec/system/conversation_message_files_spec.rb`,
+    `spec/javascript/lib/message_file_selection.test.js`.
+  * **Taking a file back** (since 2026-12-13): beside each file of one's own message stands a
+    link (`AttachmentsHelper#conversation_file_withdraw_link`, a bin icon; with a mouse it shows
+    on the file or with the keyboard in it, on a touch screen always) that asks first and sends
+    `DELETE /org/:organisation_id/conversations/:conversation_id/posts/:post_id/files/:id` with
+    the opening of the page (`conversation_view`).
+    * **The sender alone, while they read the conversation, and at any time later**
+      (`ConversationPostFilePolicy#destroy?`): not whoever started the conversation, not another
+      participant, not an account admin. The door finds the file as its GET does and asks
+      `destroy?`; every refusal is the 404 of a file that does not exist, never a 403.
+    * `Actors::WithdrawConversationPostFile` locks the conversation row and asks `show?` there
+      (`ConversationWrite#under_conversation_lock`), reads the message and the row again inside
+      that conversation, locks the row, asks `destroy?` again, destroys the row through the model
+      (its purge job and the register entry without a name, as for a deleted conversation) and
+      moves both counters in one statement. A withdrawal that waited for another one finds the
+      file gone (`file_gone`), one that waited for the end of the participation is refused
+      (`forbidden`): both are the 404. The message stays, its text and its other files too, also
+      when its last file goes and it had no text: it then shows only the sentence.
+    * **Nobody is told**: no system entry, no notification, no live signal, no mail. The answer
+      draws the files of that message again in the opening that asked
+      (`conversation_stream_target`), nothing else of the page: the reply field and its draft
+      stay. Another open page keeps its tile until it is drawn again; its addresses answer the
+      404 from the moment of the commit. What was downloaded before stays where it is.
+    * `conversation_file_withdraw_controller.js` keeps three things of Turbo away from the link:
+      it takes no click while any form of the page sends (Turbo stops a submission in flight
+      before it asks the question, so a click cancelled a reply that uploaded, also on "no"),
+      none while its own DELETE runs (the link is no submitter Turbo can disable), and it draws
+      no refusing answer (the 404 of a file another tab took back would replace the page and its
+      draft; the link leaves instead).
+    Guards: `spec/requests/organisations/conversation_post_file_withdrawal_spec.rb`,
+    `spec/services/actors/withdraw_conversation_post_file_concurrency_spec.rb` (two
+    connections; both `:ci_guard`), `spec/services/actors/withdraw_conversation_post_file_spec.rb`,
+    `spec/system/conversation_file_withdraw_spec.rb` (two browsers),
+    `spec/javascript/controllers/conversation_file_withdraw_controller.test.js`.
   * ⚠️ **The bytes are stored before the first lock** (`Conversations::MessageFiles`, the one
     step of both writers). Active Storage copies a file after the commit of its record: a
     storage that takes nothing then would answer a written message as "not sent", which nothing
@@ -1148,7 +1204,9 @@ guard stood before the first reader did.
   through `Organisations::ConversationSuccessorProposalsController`, "A successor, proposed and
   agreed to" above), which writes the row and the entry as "+ Person" does. And the delete
   (`Actors::DestroyConversation`, "Deleting a conversation" above), which takes the conversation
-  and what hangs on it.
+  and what hangs on it. And the withdrawal of a file (`Actors::WithdrawConversationPostFile`,
+  through `Organisations::ConversationPostFilesController`, "Taking a file back" above), which
+  takes one file row of a message and moves its counters.
   * **What the actors of a conversation share** is `Actors::ConversationWrite` (a module they
     include, since 2026-12-12): `under_conversation_lock(question)` takes the row lock and asks
     `ConversationPolicy` that question under it, `signal_open_pages(position)` sends the live
@@ -1519,9 +1577,9 @@ version, 16 MB for the rest of a form, and from these 116 MB per request (two fi
 and the rest). Three layers ask it, each at its own point.
 
 A fourth record carries files since 2026-12-12: a message of a conversation
-(`ConversationPostFile`, 20 files per message, context `conversation_post`). No form sends one
-yet; its two doors are bounded already, and its writers ask the same layers ("The files of a
-message" in the section of the conversations).
+(`ConversationPostFile`, 20 files per message, context `conversation_post`). The two web forms
+of a conversation send them; its two doors are bounded, and its writers ask the same layers
+("The files of a message" in the section of the conversations).
 
 | Layer | When | What it does |
 |---|---|---|

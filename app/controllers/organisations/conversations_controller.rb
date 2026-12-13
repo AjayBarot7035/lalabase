@@ -36,6 +36,7 @@ module Organisations
     include ViewportSwitchable
     include InboxLane
     include ConversationHead
+    include ConversationMessageFiles
 
     # On a live answer: more posts stand behind the page it brings
     # (conversation_live_controller asks again).
@@ -144,11 +145,12 @@ module Organisations
     def create
       authorize Conversation, :create?
       result = Actors::StartConversation.call(organisation: current_organisation, params: conversation_params,
-                                              current_user: current_user)
+                                              current_user: current_user, files: message_files(:conversation))
       if result.success?
         redirect_to after_start_path(result.resource), status: :see_other
       else
         @form_error = result.errors.to_sentence
+        keep_message_files(:conversation)
         prepare_form
         return render_compose_in_list if compose_lane == InboxLane::MESSAGES_LANE
         return render_compose_lane if compose_lane

@@ -57,6 +57,8 @@ pin 'translate_draft', to: 'lib/translate_draft.js'
 # What the page does with the translation of a message somebody else wrote
 # (conversation_translate_controller): text into paragraphs, what a click does. Pure, node:test.
 pin 'message_translation', to: 'lib/message_translation.js'
+# The files chosen for a message of a conversation (message_files_controller).
+pin 'message_file_selection', to: 'lib/message_file_selection.js'
 # When the open list of the conversations asks for its rows again (conversation_list_live_controller):
 # on another number of unread conversations, on a tab looked at again, which answer to draw, the
 # pause after a failure. Pure, node:test.
@@ -200,6 +202,7 @@ else
   pin 'controllers/conversation_after_send_controller', to: 'controllers/conversation_after_send_controller.js'
   pin 'controllers/conversation_compose_controller', to: 'controllers/conversation_compose_controller.js'
   pin 'controllers/conversation_days_controller', to: 'controllers/conversation_days_controller.js'
+  pin 'controllers/conversation_file_withdraw_controller', to: 'controllers/conversation_file_withdraw_controller.js'
   pin 'controllers/conversation_head_controller', to: 'controllers/conversation_head_controller.js'
   pin 'controllers/conversation_list_live_controller', to: 'controllers/conversation_list_live_controller.js'
   pin 'controllers/conversation_live_controller', to: 'controllers/conversation_live_controller.js'
@@ -245,6 +248,7 @@ else
   pin 'controllers/meeting_section_sync_controller', to: 'controllers/meeting_section_sync_controller.js'
   pin 'controllers/member_picker_controller', to: 'controllers/member_picker_controller.js'
   pin 'controllers/membership_workspace_controller', to: 'controllers/membership_workspace_controller.js'
+  pin 'controllers/message_files_controller', to: 'controllers/message_files_controller.js'
   pin 'controllers/mobile_filter_drawer_controller', to: 'controllers/mobile_filter_drawer_controller.js'
   pin 'controllers/mobile_project_search_controller', to: 'controllers/mobile_project_search_controller.js'
   pin 'controllers/mobile_shell_controller', to: 'controllers/mobile_shell_controller.js'

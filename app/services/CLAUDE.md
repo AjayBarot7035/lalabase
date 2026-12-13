@@ -1,4 +1,4 @@
-# Map: app/services (as of 2026-12-12)
+# Map: app/services (as of 2026-12-13)
 
 **Entry-point convention for NEW services: `Klass.call(**kwargs)`** (class method; an
 instance `#call` implementation behind it is allowed). Required: at least 1 comment line
@@ -150,8 +150,11 @@ Directory overview (selection):
   with a source snapshot and unique answer key to prevent duplicate saves; no new
   AI generation. Conversations: `start_conversation`, `post_to_conversation` (both take `files:`
   since 2026-12-12; `conversations/message_files.rb` checks the entries and stores their bytes
-  before the first lock, and a write that does not commit leaves none; called by specs alone so
-  far, no form hands a file on: root `CLAUDE.md`, "The files of a message"),
+  before the first lock, and a write that does not commit leaves none; since 2026-12-13 the two
+  web forms hand files on: root `CLAUDE.md`, "The files of a message"),
+  `withdraw_conversation_post_file` (since 2026-12-13: the sender takes one file of a message
+  back, under the conversation lock, the policy asked again, the row destroyed through the model,
+  both counters in one statement),
   `mark_conversation_read`, and since 2026-12-08 `change_conversation_head` (title and label, the
   label by `conversations/label.rb`), `add_conversation_participant`,
   `remove_conversation_participant` (through `conversations/end_participation.rb`, the one step

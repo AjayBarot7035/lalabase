@@ -18,7 +18,9 @@ import { Controller } from "@hotwired/stimulus"
 //   the frame still holds the people and the projects of the organisation chosen before,
 //   and a quick "Senden" would send them to the new organisation's route.
 //
-// The message typed so far stays where it is: it is not part of the frame. Nothing is
+// The message typed so far stays where it is: it is not part of the frame. Its files do
+// not: a change from one organisation to another says so (conversation-compose:moved),
+// and they are dropped with a sentence; the first choice is no change. Nothing is
 // guessed: without a choice the form has no address and "Senden" stays off.
 //
 // The sentence above "Senden" that says an invitation makes a membership (inviteNote)
@@ -31,6 +33,7 @@ export default class extends Controller {
   // the last answer of its `recipients` route that was the one asked for).
   connect() {
     this.shown = this.hasOrganisationTarget ? this.organisationTarget.value || null : null
+    this.chosen = this.shown
   }
 
   choose() {
@@ -40,6 +43,12 @@ export default class extends Controller {
 
     this.element.action = chosen ? chosen.dataset.createUrl : ""
     this.loading = null
+    // The files of the message were chosen while the organisation chosen before stood
+    // in "In", whether or not its part of the form had arrived (message_files_controller
+    // drops them when that one is left).
+    const left = this.chosen
+    this.chosen = chosen ? chosen.value : null
+    this.dispatch("moved", { detail: { from: left, to: this.chosen } })
     if (this.hasSubmitTarget) this.submitTarget.disabled = !chosen || this.hasRecipientsTarget
     if (this.hasHintTarget) this.hintTarget.classList.toggle("hidden", Boolean(chosen))
     if (this.hasReasonTarget) this.reasonTarget.classList.toggle("hidden", Boolean(chosen))

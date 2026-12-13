@@ -548,8 +548,9 @@ Rails.application.routes.draw do
         resource :translation, only: :create, controller: 'conversation_post_translations'
         # A file of a message, and the small picture a page shows of one. Under
         # its message and its conversation: the read rule of the conversation
-        # opens it, and no other address does.
-        resources :files, only: :show, controller: 'conversation_post_files' do
+        # opens it, and no other address does. DELETE takes it back
+        # (Actors::WithdrawConversationPostFile, the sender alone).
+        resources :files, only: %i[show destroy], controller: 'conversation_post_files' do
           get :preview, on: :member
         end
       end

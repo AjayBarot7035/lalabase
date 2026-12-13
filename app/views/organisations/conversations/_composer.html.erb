@@ -2,8 +2,11 @@
 <%# The reply field at the foot of a conversation. On a desk Enter sends and
     Shift+Enter is a new line (never while a character is being composed); on
     a phone Enter is a new line and the button sends. The button shows once
-    there is text. A reply that was refused comes back with its text and the
-    reason beside it.
+    there is text or a file. A reply may carry files (the paperclip and the list
+    of what was chosen, message_files_controller.js), or be files alone. A reply
+    that was refused comes back with its text and the reason beside it, and
+    keeps its files: the answer draws the paperclip with the key the form sent,
+    and the page keeps the one it holds (ConversationMessageFiles).
 
     Under the field stands the translate button (Neo::Translate::*, the form's
     second controller): the control in the row of "Senden", its line beside
@@ -25,8 +28,13 @@
 <% alone = conversation.alone_for?(current_user) if alone.nil? %>
 <div id="conversation_composer">
   <%= form_with url: organisation_conversation_posts_path(current_organisation, conversation), scope: :post,
-                class: 'people-form',
-                data: { controller: 'neo-chat-composer neo-translate', action: 'submit->neo-translate#holdSubmit' } do |form| %>
+                class: 'people-form', multipart: true,
+                data: { controller: 'neo-chat-composer neo-translate message-files',
+                        action: ['submit->neo-translate#holdSubmit', 'submit->message-files#submit',
+                                 'turbo:submit-end->message-files#submitted', 'dragover->message-files#dragover',
+                                 'drop->message-files#drop', 'paste->message-files#paste',
+                                 'lane-draft:discard->message-files#discard',
+                                 'message-files:changed->neo-chat-composer#syncSend'].join(' ') } do |form| %>
   <fieldset class="group flex min-w-0 flex-col gap-3.5" data-conversation-head-target="field" <%= 'disabled' if alone %>>
     <%= render 'organisations/conversations/shown', seen_up_to: seen_up_to, after: after %>
     <%= hidden_field_tag :viewport, viewport_mode, id: nil %>
@@ -48,8 +56,12 @@
                                 data: { neo_chat_composer_target: 'field', neo_translate_target: 'field',
                                         action: actions.join(' '), lane_draft: true } %>
     </div>
+    <%= render 'organisations/conversations/message_files_list', scope: :post %>
     <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-      <%= render Neo::Translate::ControlComponent.new(user: current_user) %>
+      <div class="flex flex-wrap items-center gap-2">
+        <%= render Neo::Translate::ControlComponent.new(user: current_user) %>
+        <%= render 'organisations/conversations/message_files_button', scope: :post %>
+      </div>
       <%= render Neo::Buttons::ButtonComponent.new(variant: :primary, size: :medium, tag: :button, type: 'submit',
                                                     data: { neo_chat_composer_target: 'send' }) do %>
         <%= t('views.organisations.conversations.composer.submit') %>

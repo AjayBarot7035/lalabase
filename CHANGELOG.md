@@ -18,6 +18,22 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
 
 ## [Unreleased]
 
+### Added
+
+- Messages can carry files. The reply field and the form that starts a conversation take
+  several files at once, by the paperclip, by dropping them on the form or by pasting a
+  picture; a message may consist of files alone. A message takes at most 20 files, each at
+  most 50 MB, and everything sent with it, files and text, may be at most 116 MB, the limits
+  of tickets and comments. A message that is refused keeps its chosen
+  files in the form, so nobody has to pick them again. The files show below the text of the
+  message for everybody who reads the conversation.
+- The person who sent a file can take it back later, one file at a time, after a question.
+  The file is gone for everybody in the conversation; the message, its text and its other
+  files stay, and the message says that a file was removed, without its name. Nobody is
+  notified. A copy somebody downloaded before stays with them.
+- Files of messages are shown in the web only. The token API, MCP and the mail about new
+  messages stay as they were and neither take nor show files.
+
 ### Changed
 
 - Tickets, comments and documents take files up to a limit; before, they had none of their

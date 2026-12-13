@@ -11,8 +11,8 @@ require 'rails_helper'
 #        carrier of files.
 # Why:   The files of a message travel in the body of the request. Rack writes every file
 #        part of a body to a temporary file before a controller sees it, so the bound has
-#        to stand in front of the parser, and it stands there before the first door hands
-#        a file on: neither door takes a file yet, and the control shows that too.
+#        to stand in front of the parser. Under the limit both doors take the files of the
+#        form with the message, and the control shows that each file arrives whole.
 #
 # A refused body is never read, so the examples claim its size (Content-Length) and carry a
 # small one. Where the boundary lies: spec/lib/lalabase/upload_body_limit_spec.rb.
@@ -150,9 +150,10 @@ RSpec.describe 'Upload body limit of the conversation doors', :ci_guard, type: :
                             method: 'POST', path: path }])
   end
 
-  # The control. The file part is read by Rack and dropped by the door: no door of a
-  # conversation hands a file on yet, so the message is written with its text alone.
-  it 'lets a body under the limit through as before: the message is written, and no file with it' do
+  # The control. The file part is read by Rack and handed on by the door: each door writes
+  # its message with the file, whole, and the text beside it.
+  it 'lets a body under the limit through: each door writes its message with the file it carried' do
+    sent = File.binread(file_fixture('test_file.txt'))
     watching_the_parser do |parsed|
       expect do
         doors.each do |door, (path, params)|
@@ -165,7 +166,14 @@ RSpec.describe 'Upload body limit of the conversation doors', :ci_guard, type: :
 
       expect(parsed.size).to eq(2)
     end
-    expect(ConversationPostFile.count).to eq(0)
-    expect(ConversationPost.where.not(files_count: 0)).to be_empty
+    reply = conversation.conversation_posts.where(kind: 'message').order(:position).last
+    first = (Conversation.order(:created_at).to_a - [conversation]).sole.conversation_posts.find_by!(kind: 'message')
+    { 'reply' => [reply, 'Eine Antwort'], 'first message' => [first, 'Ein Anfang'] }.each do |door, (message, text)|
+      expect(message.user).to eq(ada), door
+      expect(message.content.to_plain_text).to eq(text), door
+      expect([message.files_count, message.withdrawn_files_count]).to eq([1, 0]), door
+      row = message.conversation_post_files.sole
+      expect([row.position, row.file.filename.to_s, row.file.download]).to eq([1, 'test_file.txt', sent]), door
+    end
   end
 end

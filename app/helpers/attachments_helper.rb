@@ -69,6 +69,33 @@ module AttachmentsHelper
     preview ? preview_organisation_conversation_post_file_path(*ids) : organisation_conversation_post_file_path(*ids)
   end
 
+  # The link that takes a file of one's own message back: DELETE on the address of
+  # the file (Actors::WithdrawConversationPostFile), after a question, for the
+  # opening it stands in (conversation_view), so the answer redraws the files of
+  # this message there and nowhere else. Drawn only beside a file the reader sent:
+  # the page came through the read rule, so the author id is the rest of
+  # ConversationPostFilePolicy#destroy?, which the door asks again. Never inside
+  # another link or a form: Turbo makes a form of its own from it.
+  #
+  # With a mouse it shows while the pointer is on the file or the keyboard is in
+  # it (the group `file` of the partial); a touch screen shows it always.
+  def conversation_file_withdraw_link(post, file, called)
+    label = t('views.organisations.conversations.show.files.withdraw', name: called)
+    link_to organisation_conversation_post_file_path(post.organisation_id, post.conversation_id, post.id, file.id,
+                                                     conversation_view: conversation_view_token),
+            class: 'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm text-cream-600 hover:text-red-700 ' \
+                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ' \
+                   'can-hover:opacity-0 group-hover/file:opacity-100 group-focus-within/file:opacity-100 ' \
+                   'aria-disabled:opacity-50 aria-disabled:cursor-wait ' \
+                   '[@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9',
+            title: label, aria: { label: label },
+            data: { turbo_method: :delete, turbo_confirm: t('views.confirm.withdraw_conversation_file', name: called),
+                    controller: 'conversation-file-withdraw', action: 'click->conversation-file-withdraw#click',
+                    conversation_file_withdraw: true } do
+      tag.i(class: 'bi bi-trash3', aria: { hidden: true })
+    end
+  end
+
   # Pictures Active Storage lets open in the browser and most browsers download.
   UNOPENED_PICTURES = %w[image/tiff image/vnd.adobe.photoshop].freeze
 

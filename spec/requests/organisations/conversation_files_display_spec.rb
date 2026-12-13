@@ -33,13 +33,15 @@ RSpec.describe 'The files of a message on the page', :ci_guard, type: :request d
     end
   end
 
-  # What a file that is taken back leaves: no row, and both counters moved. Nothing in the
-  # application does it yet.
+  # The sender takes the last `count` files of a message back, as the bin beside a file
+  # does (Actors::WithdrawConversationPostFile): no row is left, and both counters moved.
   def take_back(post, count)
     in_org(post.organisation) do
-      post = ConversationPost.find(post.id)
-      post.conversation_post_files.last(count).each(&:destroy!)
-      post.update_columns(files_count: post.files_count - count, withdrawn_files_count: post.withdrawn_files_count + count)
+      sender = User.find(post.user_id)
+      ConversationPostFile.where(conversation_post_id: post.id).order(:position).last(count).each do |file|
+        result = Actors::WithdrawConversationPostFile.call(file: file, current_user: sender)
+        raise result.errors.to_s unless result.success?
+      end
     end
   end
 

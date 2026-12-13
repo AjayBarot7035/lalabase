@@ -113,9 +113,10 @@ RSpec.describe 'A page that names a variant decodes nothing', type: :view do
   end
 
   describe 'a file of a message of a conversation' do
-    let(:door) { %r{\A/org/[\h-]+/conversations/[\h-]+/posts/[\h-]+/files/[\h-]+(/preview)?\z} }
+    let(:door) { %r{\A/org/[\h-]+/conversations/[\h-]+/posts/[\h-]+/files/[\h-]+(/preview|\?conversation_view=\h{32})?\z} }
 
-    # An image, a PDF and a file nobody previews, on rows whose bytes cannot be read.
+    # An image, a PDF and a file nobody previews, on rows whose bytes cannot be read. Read by
+    # their sender, so the links that take a file back are drawn as well.
     it 'names the two addresses of the conversation, and reads no file' do
       post = create(:conversation_post)
       pdf = Rails.root.join('spec/fixtures/files/test_document.pdf').binread
@@ -127,11 +128,13 @@ RSpec.describe 'A page that names a variant decodes nothing', type: :view do
       end
       post.update_columns(files_count: 3)
       allow(ActiveStorage::Previewer::PopplerPDFPreviewer).to receive(:accept?).and_return(true)
+      allow(view).to receive(:current_user).and_return(post.user)
 
       render partial: 'organisations/conversations/files', locals: { post: ConversationPost.with_files.find(post.id) }
 
       expect(image_sources(rendered)).to contain_exactly(match(door).and(end_with('/preview')))
       expect(Nokogiri::HTML.fragment(rendered).css('a').pluck('href')).to all(match(door))
+      expect(Nokogiri::HTML.fragment(rendered).css('a[data-conversation-file-withdraw]').size).to eq(3)
       expect(rendered).not_to include('active_storage')
       expect(ActiveStorage::VariantRecord.count).to eq(0)
     end

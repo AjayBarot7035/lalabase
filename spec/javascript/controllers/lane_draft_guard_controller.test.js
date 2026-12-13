@@ -34,7 +34,7 @@ function build({ answer = false, drafts = [], otherOwner = false, location = 'ht
   const setTimeout = (callback) => { timers.push(callback); return timers.length }
   const clearTimeout = () => {}
   const Controller = runInNewContext(`${source}\nLaneDraftGuardController`, {
-    Controller: class {}, window, document, setTimeout, clearTimeout, Boolean, Array, String, escapeOwned
+    Controller: class {}, window, document, setTimeout, clearTimeout, Boolean, Array, String, Number, CustomEvent, escapeOwned
   })
   const fields = drafts.map((value) => ({ value }))
   const lane = { querySelectorAll: (selector) => (selector === '[data-lane-draft]' ? fields : []) }
@@ -66,6 +66,12 @@ function event(extra = {}) {
     stopImmediatePropagation() { this.stopped = true },
     ...extra
   }
+}
+
+// The answer to a form sent from the lane, as Turbo hands it out before anybody else
+// (turbo:before-fetch-response): the page it leads to, after a redirect.
+function answer(target, response = { succeeded: true, redirected: true }) {
+  return { target, detail: { fetchResponse: response } }
 }
 
 function click(matches) {
@@ -140,17 +146,22 @@ test('leaves Escape to another owner (a menu, the search, the assistant)', () =>
 })
 
 test('does not ask about the visit a form sent from the lane proposes, and asks again once the lane loaded it', () => {
-  const { controller, asked, timers } = build({ drafts: ['Text'] })
-  controller.submitStart({ target: { matches: (selector) => selector.includes('advance') } })
-  controller.visit(event())
-  assert.deepEqual(asked, [])
+  const advance = { matches: (selector) => selector.includes('advance') }
+  const visited = build({ drafts: ['Text'] })
+  visited.controller.submitStart({ target: advance })
+  visited.controller.answered(answer(advance))
+  visited.controller.visit(event())
+  assert.deepEqual(visited.asked, [])
 
-  const before = timers.length
-  controller.frameLoad({ target: { id: 'ticket_pane' } })
-  assert.equal(timers.length, before + 1)
-  timers[before]()
-  controller.visit(event())
-  assert.equal(asked.length, 1)
+  const loaded = build({ drafts: ['Text'] })
+  loaded.controller.submitStart({ target: advance })
+  loaded.controller.answered(answer(advance))
+  const before = loaded.timers.length
+  loaded.controller.frameLoad({ target: { id: 'ticket_pane' } })
+  assert.equal(loaded.timers.length, before + 1)
+  loaded.timers[before]()
+  loaded.controller.visit(event())
+  assert.equal(loaded.asked.length, 1)
 })
 
 test('asks before a link leaves past Turbo (target="_top", the way to the full view)', () => {
@@ -297,17 +308,79 @@ test('asks again at once when the form sent from the lane failed or found no lan
 
   const sent = build({ drafts: ['Text'] })
   sent.controller.submitStart({ target: advance })
+  sent.controller.answered(answer(advance))
   sent.controller.submitEnd({ target: advance, detail: { success: true } })
   sent.controller.visit(event())
   assert.deepEqual(sent.asked, [])
 
   const reply = build({ drafts: ['Text'] })
   reply.controller.submitStart({ target: advance })
+  reply.controller.answered(answer(advance))
   reply.controller.submitEnd({ target: { matches: () => false }, detail: { success: false } })
   reply.controller.visit(event())
   assert.deepEqual(reply.asked, [])
 })
 
+// Review of PR 452: a message with files can take far longer to send than any pause, and
+// the page of its answer can take long to arrive after its headers. The visit Turbo
+// proposes for the answer is no loss, whenever it comes and whether turbo:submit-end came
+// first or not: it is let pass once, and nothing ends that pass by the clock. A visit while
+// the form is still on its way is somebody leaving and is asked about: it would stop the
+// send. An answer that leads nowhere (no redirect) lets nothing pass, and a reload uses up
+// nothing.
+test('asks about a visit while a form sent from the lane is on its way', () => {
+  const advance = { matches: (selector) => selector.includes('advance') }
+  const { controller, asked, timers } = build({ drafts: ['Text'] })
+  controller.submitStart({ target: advance })
+  assert.equal(timers.length, 0) // no pause: the send may take as long as it takes
+  const away = event()
+  controller.visit(away)
+  assert.equal(asked.length, 1)
+  assert.equal(away.prevented, true)
+})
+
+test('lets the visit of the answer pass once, before or after turbo:submit-end, and asks about the next', () => {
+  const advance = { matches: (selector) => selector.includes('advance') }
+
+  const early = build({ drafts: ['Text'] })
+  early.controller.submitStart({ target: advance })
+  early.controller.answered(answer(advance))
+  early.controller.visit(event())
+  early.controller.submitEnd({ target: advance, detail: { success: true } })
+  assert.deepEqual(early.asked, [])
+  early.controller.visit(event())
+  assert.equal(early.asked.length, 1)
+
+  const late = build({ drafts: ['Text'] })
+  late.controller.submitStart({ target: advance })
+  late.controller.answered(answer(advance))
+  late.controller.submitEnd({ target: advance, detail: { success: true } })
+  late.controller.visit(event({ detail: { url: 'http://x.test/org/o/inbox?notification=n1' } })) // a reload
+  assert.equal(late.timers.length, 0) // nothing ends the pass by the clock
+  late.controller.visit(event())
+  assert.deepEqual(late.asked, [])
+})
+
+test('lets nothing pass for an answer that is no redirect, or for the answer of another form', () => {
+  const advance = { matches: (selector) => selector.includes('advance') }
+
+  const stream = build({ drafts: ['Text'] })
+  stream.controller.submitStart({ target: advance })
+  stream.controller.answered(answer(advance, { succeeded: true, redirected: false }))
+  stream.controller.visit(event())
+  assert.equal(stream.asked.length, 1)
+
+  const refused = build({ drafts: ['Text'] })
+  refused.controller.submitStart({ target: advance })
+  refused.controller.answered(answer(advance, { succeeded: false, redirected: true }))
+  refused.controller.visit(event())
+  assert.equal(refused.asked.length, 1)
+
+  const reply = build({ drafts: ['Text'] })
+  reply.controller.answered(answer({ matches: () => false }))
+  reply.controller.visit(event())
+  assert.equal(reply.asked.length, 1)
+})
 
 test('captures outside clicks and form submissions on document and cleans both listeners up', () => {
   const f = build({ drafts: ['Text'] })
@@ -373,4 +446,22 @@ test('keeps the lane and its draft when an answer has no lane, and visits the an
     assert.equal(missing.prevented, false)
     assert.deepEqual(visited, [])
   }
+})
+
+test('chosen files are a draft as well, and discarding asks their field to drop them', () => {
+  const { Controller } = build()
+  const events = []
+  const files = { dataset: { draftCount: '2' }, dispatchEvent(event) { events.push(event.type) } }
+  const empty = { dataset: { draftCount: '0' }, dispatchEvent(event) { events.push(event.type) } }
+  const text = { value: 'Hallo' }
+
+  assert.equal(Controller.hasDraft([empty]), false)
+  assert.equal(Controller.hasDraft([empty, files]), true)
+  assert.equal(Controller.hasDraft([{ value: '' }, empty]), false)
+
+  Controller.discard([text, files])
+  assert.equal(text.value, '')
+  assert.deepEqual(events, ['lane-draft:discard'])
+  // The field of files is no text field: nothing writes a value into it.
+  assert.equal(files.value, undefined)
 })

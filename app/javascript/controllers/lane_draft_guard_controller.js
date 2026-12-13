@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { escapeOwned } from "escape_owner"
 
-// The question before typed text is lost in the lane beside the list of the conversations
+// The question before typed text (or chosen files) is lost in the lane beside the list of the conversations
 // (and in the lane of an inbox, which holds no such field since conversations are shown in
 // their own list). A field of the lane marked [data-lane-draft] (the message and the title of
 // the form that starts a conversation, the reply field of a conversation) holding text that
@@ -28,10 +28,12 @@ import { escapeOwned } from "escape_owner"
 //   (a menu, a dialog, the search, the assistant) takes Escape first.
 //
 // Discarding empties the fields: the ✕ only hides the lane, and a hidden draft would ask
-// again at the next click. A form sent from the lane is no loss: the address it leads to
-// (the form's answer is a visit, turbo-action advance) is not asked about, until the lane
-// has loaded that answer, or the send failed (refused, an error of the server, the
-// network, an answer without the lane): the text is still in the form then.
+// again at the next click. A form sent from the lane is no loss: the address its answer
+// leads to (the form's answer is a visit, turbo-action advance) is not asked about, however
+// long the send took, until that visit came or the lane has loaded the answer. A visit
+// while the form is still on its way is asked about (it would stop the send), and so is
+// every visit after a send that failed (refused, an error of the server, the network, an
+// answer without the lane): the text is still in the form then.
 //
 // An answer without the lane (the organisation picker of a membership that ended, the
 // sign-in of a session that timed out, a page of the server's error), to the form that
@@ -55,14 +57,12 @@ export default class extends Controller {
     'a[data-turbo="false"]', '[data-turbo="false"] a[href]'
   ].join(", ")
 
-  // How long a form sent from the lane may take before its visit is asked about again.
-  static SENT_FOR_MS = 10000
-
   connect() {
     this.onVisit = this.visit.bind(this)
     this.onKeydown = this.escape.bind(this)
     this.onSubmitStart = this.submitStart.bind(this)
     this.onSubmitEnd = this.submitEnd.bind(this)
+    this.onAnswered = this.answered.bind(this)
     this.onFrameLoad = this.frameLoad.bind(this)
     this.onFrameMissing = this.frameMissing.bind(this)
     this.onSubmit = this.submit.bind(this)
@@ -71,6 +71,7 @@ export default class extends Controller {
     window.addEventListener("keydown", this.onKeydown, true)
     this.element.addEventListener("turbo:submit-start", this.onSubmitStart)
     this.element.addEventListener("turbo:submit-end", this.onSubmitEnd)
+    this.element.addEventListener("turbo:before-fetch-response", this.onAnswered)
     this.element.addEventListener("turbo:frame-load", this.onFrameLoad)
     this.element.addEventListener("turbo:frame-missing", this.onFrameMissing)
     document.addEventListener("submit", this.onSubmit, true)
@@ -82,20 +83,33 @@ export default class extends Controller {
     window.removeEventListener("keydown", this.onKeydown, true)
     this.element.removeEventListener("turbo:submit-start", this.onSubmitStart)
     this.element.removeEventListener("turbo:submit-end", this.onSubmitEnd)
+    this.element.removeEventListener("turbo:before-fetch-response", this.onAnswered)
     this.element.removeEventListener("turbo:frame-load", this.onFrameLoad)
     this.element.removeEventListener("turbo:frame-missing", this.onFrameMissing)
     document.removeEventListener("submit", this.onSubmit, true)
     document.removeEventListener("click", this.onClick, true)
-    clearTimeout(this.sentTimer)
   }
 
-  // A form of the lane whose answer is a visit was sent (the form that starts a
-  // conversation): that answer, and the visit it proposes, are no loss.
+  // A form of the lane whose answer is a visit (the form that starts a conversation) is on
+  // its way. It can take long (a message with files): a visit meanwhile is somebody
+  // leaving, asked about like any other, since it would stop the send. A pass left from an
+  // earlier send goes.
   submitStart(event) {
     if (!this.constructor.sentFromLane(event.target)) return
-    this.sent = true
-    clearTimeout(this.sentTimer)
-    this.sentTimer = setTimeout(() => { this.sent = false }, this.constructor.SENT_FOR_MS)
+    this.unsent()
+  }
+
+  // That form was answered with the page it leads to (a redirect): the visit Turbo proposes
+  // for this answer is no loss, and is let pass once (visit), whenever it comes. Heard as
+  // turbo:before-fetch-response, which Turbo sends before it hands the answer on, so before
+  // that visit; turbo:submit-end promises no such order. Nothing ends the pass by the clock:
+  // the page of the answer can take long after its headers. Until 2026-12-13 a pause of ten
+  // seconds from the send bounded it, and the visit of a slow upload was asked about as a
+  // lost draft, its "no" leaving a written conversation ready to be sent again.
+  answered(event) {
+    if (!this.constructor.sentFromLane(event.target)) return
+    const response = event.detail?.fetchResponse
+    this.sent = Boolean(response?.succeeded && response?.redirected)
   }
 
   // The send failed (refused, an error of the server, the network): the text is still in
@@ -127,7 +141,6 @@ export default class extends Controller {
 
   unsent() {
     this.sent = false
-    clearTimeout(this.sentTimer)
   }
 
   guard(event) {
@@ -151,8 +164,14 @@ export default class extends Controller {
     if (this.stopUnlessDiscarded(event) && this.constructor.sendsItself(form)) form.reset()
   }
 
+  // The first visit after a form of the lane was answered is the one its answer proposes:
+  // let pass once. A reload is never asked about and leaves that pass where it is.
   visit(event) {
-    if (this.sent || this.constructor.isReload(event.detail?.url, window.location.href)) return
+    if (this.constructor.isReload(event.detail?.url, window.location.href)) return
+    if (this.sent) {
+      this.sent = false
+      return
+    }
     this.stopUnlessDiscarded(event)
   }
 
@@ -214,13 +233,23 @@ export default class extends Controller {
     return Boolean(form?.matches?.('[data-controller~="auto-submit"]'))
   }
 
-  // Whether one of the fields holds text. Pure, for node:test.
+  // Whether one of the fields holds text, or files (a field that holds files says how
+  // many in data-draft-count: the paperclip of a message, message_files_controller).
+  // Pure, for node:test.
   static hasDraft(fields) {
-    return Array.from(fields).some((field) => String(field.value ?? "").trim() !== "")
+    return Array.from(fields).some((field) =>
+      String(field.value ?? "").trim() !== "" || Number(field.dataset?.draftCount || 0) > 0)
   }
 
+  // A field of files is emptied by its own controller (lane-draft:discard).
   static discard(fields) {
-    for (const field of fields) field.value = ""
+    for (const field of fields) {
+      if (field.dataset?.draftCount !== undefined) {
+        field.dispatchEvent(new CustomEvent("lane-draft:discard", { bubbles: true }))
+      } else {
+        field.value = ""
+      }
+    }
   }
 
   // A visit of the address the page stands on: a reload, not a way away from the lane.

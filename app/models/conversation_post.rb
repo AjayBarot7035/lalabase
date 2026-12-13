@@ -31,7 +31,7 @@
 # alone has no rich text record and no plain text mirror, as a system entry
 # has none. files_count is how many files the message has: the rows written
 # with it, less those taken back since. withdrawn_files_count is how many were
-# taken back (nothing takes one back yet). A page says both and subtracts
+# taken back (Actors::WithdrawConversationPostFile). A page says both and subtracts
 # neither from the other. Whoever reads the message reads its files: they are
 # read through it (.with_files behind .visible_to), never by a reader of
 # their own, and fetched one by one through the door that asks the same rule

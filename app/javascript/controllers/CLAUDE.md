@@ -1,4 +1,4 @@
-# Map: app/javascript/controllers (as of 2026-12-11)
+# Map: app/javascript/controllers (as of 2026-12-13)
 
 ~109 Stimulus controllers, deliberately kept FLAT: subdirectories would change every identifier through
 `eagerLoadControllersFrom` (`meetings/row_controller.js` →
@@ -13,7 +13,9 @@ Conventions:
   some mounts are built by joining Ruby arrays — a literal grep may falsely report “unused”.
 * **After every creation/deletion/rename: run `rails importmap:auto_pin` and commit**
   (otherwise production precompilation breaks). NEVER run `rails stimulus:manifest:update` directly —
-  see the root `CLAUDE.md`, “Critical Bug Fixes”.
+  see the root `CLAUDE.md`, “Critical Bug Fixes”. A controller file without its pin is red in
+  `spec/architecture/stimulus_controllers_pinned_spec.rb` (since 2026-12-13): it ran in development
+  only, and nothing else noticed.
 * Guard: `spec/architecture/stimulus_controller_wiring_spec.rb` (no mount without a controller file,
   no action targeting a controller that no template mounts). ⚠️ When replacing a popup, lane or
   form, update its trigger too: Stimulus binds an action only beneath a
@@ -104,9 +106,13 @@ Conventions:
   After "no" a form that sends itself (`auto-submit`, the select that narrows a list) is put back to
   what the page shows (`form.reset()`, `sendsItself`); a search the person typed keeps its words.
   Not Back, a reload (a visit of the current address, also `leave()` of an ended
-  conversation) or closing the tab. The visit a form sent from the lane proposes is not asked about,
-  until the lane loaded its answer or the send failed (`turbo:submit-end` without success,
-  `turbo:frame-missing`). An answer without the lane or the conversation's frame (the organisation
+  conversation) or closing the tab. The visit the answer of a form sent from the lane proposes is not
+  asked about, however long the send took: once that answer redirected
+  (`turbo:before-fetch-response`, which comes before the visit; `turbo:submit-end` promises no
+  order), the first visit passes, with no pause (until 2026-12-13 a pause of ten seconds from the
+  send asked about the answer of a slow upload). A visit while the form is still on its way is
+  asked about (it would stop the send), and so is every visit after a send that failed
+  (`turbo:submit-end` without success, `turbo:frame-missing`). An answer without the lane or the conversation's frame (the organisation
   picker, the sign-in, an error page) keeps the frame and its draft while one stands
   (`turbo:frame-missing` prevented), and the answer is visited as a page, which asks: Turbo's
   default wrote "Content missing" and dropped the typed text. ⚠️ Since 2026-12-04 an inbox holds no
@@ -225,6 +231,21 @@ Conventions:
   `announcer`, standing from the first draw), never through the line: a line that arrives with
   its words inside a Turbo answer is not announced. A line is said once, the first draw after
   connect says nothing. Browser guard: `spec/system/conversation_after_send_spec.rb`.
+* `message_files` (2026-12-13): the paperclip and the list of chosen files of both forms of a
+  conversation (the reply, the form that starts one); the rules are `lib/message_file_selection.js`
+  (pinned by hand, Node tests). The files live on the paperclip, never in a snapshot: the input is
+  filled as the form is sent and emptied once the answer came. A refused form keeps them, because
+  the answer draws the paperclip with the key the form sent (`data-turbo-permanent`; in a Turbo
+  Stream the controller moves the old one in, where Turbo would only copy it). `lane_draft_guard`
+  counts them as a draft, `conversation_compose` drops them when "In" changes (`moved`). Browser
+  guard: `spec/system/conversation_message_files_spec.rb`.
+* `conversation_file_withdraw` (2026-12-13): on the link that takes one's own file of a message
+  back. Turbo makes a hidden form of its own from a `data-turbo-method` link and stops the
+  submission in flight before it asks the question: the controller swallows a click while any form
+  of the page is `aria-busy` (a reply that uploads) or its own DELETE runs (watching
+  `turbo:submit-start`/`-end` for its address), and keeps a refusing answer from being drawn as a
+  page (`turbo:before-fetch-response`, the link leaves). Node test of the same name; browser guard:
+  `spec/system/conversation_file_withdraw_spec.rb`.
 * `inbox_lane_head` (S3, 14 November 2026) and `pane_mark_read_delay` with `followAddress`: the header and
   5-second timer of the lane above the organisations write the PAGE's list state into their URL on submit
   (`listActionAddress` from `lib/inbox_live.js`, including infinite-scroll pages), but retain
