@@ -11,7 +11,9 @@
 # So no shape here can name a conversation the reader does not read.
 #
 # Texts are plain: the last message is the line of Conversations::LastMessages,
-# a post is its plain mirror (plain_text_version). No HTML leaves here.
+# a post is its plain mirror (plain_text_version). No HTML leaves here. A file is
+# named by its row, its name, type and size (API 1.29); its bytes leave through
+# Api::V1::ConversationPostFilesController alone.
 #
 # A person is named through the answer's Api::V1::PersonRef: id, name and
 # picture (API 1.27.0). The caller loads the pictures with the people
@@ -46,9 +48,20 @@ module Api
                  read_position: read_position, last_post_position: conversation.last_post_position, state: state)
       end
 
-      # One post. A system entry has a key and no text; a message has a text and no key.
+      # One post. A system entry has a key and no text; a message has a text and no key,
+      # or no text (null) and at least one file.
       #
-      # @param post [ConversationPost]
+      # `files` are the files the message still has, in their order (API 1.29): the
+      # id of the file row (the address of the file and of its preview below the
+      # post), its name, type and size, and `preview`, whether it is an image of
+      # the kind the instance makes a small picture of (ConversationPostFile#picture?,
+      # read from the row of the file, never from its bytes: a request for the
+      # picture may still answer 404, where the bytes are gone or the image is not
+      # decoded). `withdrawn_files` is how many were taken back, a number and never
+      # a name. No address of the storage, no key and no id of a blob.
+      #
+      # @param post [ConversationPost] loaded with its files (ConversationPost.with_files)
+      #   where it has any (ConversationPost#shown_files)
       def self.post(post, person_ref:)
         {
           id: post.id,
@@ -58,7 +71,9 @@ module Api
           author: person(post.user, person_ref),
           created_at: post.created_at.iso8601,
           text: post.system? ? nil : post.plain_text_version,
-          origin: post.origin
+          origin: post.origin,
+          files: post.shown_files.map { |file| file_entry(file) },
+          withdrawn_files: post.withdrawn_files_count
         }
       end
 
@@ -70,11 +85,18 @@ module Api
           people: people.map { |user| person(user, person_ref) },
           last_post_at: last_post_at.iso8601,
           last_message: last_message && { text: last_message.text, author: person(last_message.author, person_ref),
-                                          own: last_message.own },
+                                          own: last_message.own, files_count: last_message.files_count },
           unread: unread
         }
       end
       private_class_method :summary
+
+      def self.file_entry(file)
+        blob = file.file.blob
+        { id: file.id, filename: blob.filename.to_s, content_type: blob.content_type, byte_size: blob.byte_size,
+          preview: file.picture? }
+      end
+      private_class_method :file_entry
 
       # An account as its id, name and picture; nil once the account was erased.
       def self.person(user, person_ref)

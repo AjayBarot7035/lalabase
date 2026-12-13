@@ -1,4 +1,4 @@
-# Map: app/controllers/concerns (as of 2026-12-12)
+# Map: app/controllers/concerns (as of 2026-12-13)
 
 > For the ticket **domain** (attribute system, Kanban, actors, pitfalls), also consult
 > `docs/architektur/tickets_lesepfad.md`. This map describes only the **stack**.
@@ -326,6 +326,13 @@ all frames that responds with a redirect counts only from the next click (Turbo 
 Stream-Accept); accepting an invitation (`AcceptInvitationsController#update`) therefore also lands
 in the new organisation without changing the session until the first page there. The rule determines only where a return path leads,
 never a permission. Guard: `spec/requests/session_organisation_follows_pages_spec.rb`.
+
+`ConversationFileDelivery` (since 2026-12-13) is what the page door and the token door of a
+message's files share on top of `FileStreaming`: the bytes must still be stored (`stored!`), the
+validator and `private, max-age=0, must-revalidate` (`send_revalidated`), the whole length or a
+broken connection (`WholeFile`), `no-store` for an answer without a file (`forget_the_file`). It
+decides nothing about rights: each door walks the read rule itself
+(`Organisations::ConversationPostFilesController`, `Api::V1::ConversationPostFilesController`).
 
 `Api::TokenAuthenticatable` (`api/token_authenticatable.rb`, `/api/v1` and `/api/mcp`): authentication
 through an access token. A token works only while its owner is allowed to sign in; otherwise,

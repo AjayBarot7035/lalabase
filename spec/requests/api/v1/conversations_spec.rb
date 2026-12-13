@@ -33,7 +33,8 @@ RSpec.describe 'API V1 conversations', :ci_guard, type: :request do
         'id' => offer.id, 'title' => 'Angebot Musterprojekt',
         'organisation' => { 'id' => north.id, 'name' => 'Nordwerk Beispiel' },
         'last_post_at' => in_org(north) { Conversation.find(offer.id).last_post_at.iso8601 },
-        'last_message' => { 'text' => 'Zweite Nachricht.', 'author' => { 'id' => author.id, 'name' => 'Ada Autorin', 'picture' => nil }, 'own' => false },
+        'last_message' => { 'text' => 'Zweite Nachricht.', 'author' => { 'id' => author.id, 'name' => 'Ada Autorin', 'picture' => nil }, 'own' => false,
+                            'files_count' => 0 },
         'unread' => 2
       )
       expect(data.first['people']).to contain_exactly({ 'id' => author.id, 'name' => 'Ada Autorin', 'picture' => nil },
@@ -75,7 +76,7 @@ RSpec.describe 'API V1 conversations', :ci_guard, type: :request do
 
       list
 
-      expect(data.first['last_message']).to eq('text' => 'Meine Antwort.', 'own' => true,
+      expect(data.first['last_message']).to eq('text' => 'Meine Antwort.', 'own' => true, 'files_count' => 0,
                                                'author' => { 'id' => reader.id, 'name' => 'Lea Leserin', 'picture' => nil })
     end
 
@@ -357,7 +358,8 @@ RSpec.describe 'API V1 conversations', :ci_guard, type: :request do
         'id' => offer.id, 'title' => 'Angebot Musterprojekt',
         'organisation' => { 'id' => north.id, 'name' => 'Nordwerk Beispiel' },
         'last_post_at' => in_org(north) { Conversation.find(offer.id).last_post_at.iso8601 },
-        'last_message' => { 'text' => 'Zweite Nachricht.', 'author' => { 'id' => author.id, 'name' => 'Ada Autorin', 'picture' => nil }, 'own' => false },
+        'last_message' => { 'text' => 'Zweite Nachricht.', 'author' => { 'id' => author.id, 'name' => 'Ada Autorin', 'picture' => nil }, 'own' => false,
+                            'files_count' => 0 },
         'unread' => 2, 'project' => { 'id' => project.id, 'name' => 'Kiefernweg' },
         'read_position' => 0, 'last_post_position' => 2, 'state' => 'open'
       )

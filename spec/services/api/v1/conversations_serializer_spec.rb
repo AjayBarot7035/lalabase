@@ -34,7 +34,8 @@ RSpec.describe Api::V1::ConversationsSerializer do
         'people' => [{ 'id' => ada.id, 'name' => 'Ada Autorin', 'picture' => nil },
                      { 'id' => lea.id, 'name' => 'Lea Leserin', 'picture' => nil }],
         'last_post_at' => '2026-11-03T09:30:15Z',
-        'last_message' => { 'text' => 'Bis morgen.', 'author' => { 'id' => ada.id, 'name' => 'Ada Autorin', 'picture' => nil }, 'own' => false },
+        'last_message' => { 'text' => 'Bis morgen.', 'author' => { 'id' => ada.id, 'name' => 'Ada Autorin', 'picture' => nil }, 'own' => false,
+                            'files_count' => 0 },
         'unread' => 2
       )
     end
@@ -48,7 +49,7 @@ RSpec.describe Api::V1::ConversationsSerializer do
     it 'answers null for the author of a last message whose account was erased' do
       erased = row.with(last_message: last_message.with(author: nil))
 
-      expect(described_class.row(erased, person_ref: person_ref)[:last_message]).to eq(text: 'Bis morgen.', author: nil, own: false)
+      expect(described_class.row(erased, person_ref: person_ref)[:last_message]).to eq(text: 'Bis morgen.', author: nil, own: false, files_count: 0)
     end
   end
 
@@ -71,7 +72,8 @@ RSpec.describe Api::V1::ConversationsSerializer do
         'people' => [{ 'id' => ada.id, 'name' => 'Ada Autorin', 'picture' => nil },
                      { 'id' => lea.id, 'name' => 'Lea Leserin', 'picture' => nil }],
         'last_post_at' => '2026-11-03T09:30:15Z',
-        'last_message' => { 'text' => 'Bis morgen.', 'author' => { 'id' => ada.id, 'name' => 'Ada Autorin', 'picture' => nil }, 'own' => false },
+        'last_message' => { 'text' => 'Bis morgen.', 'author' => { 'id' => ada.id, 'name' => 'Ada Autorin', 'picture' => nil }, 'own' => false,
+                            'files_count' => 0 },
         'unread' => 3, 'project' => { 'id' => project.id, 'name' => 'Kiefernweg' },
         'read_position' => 4, 'last_post_position' => 7, 'state' => 'open'
       )
@@ -92,14 +94,15 @@ RSpec.describe Api::V1::ConversationsSerializer do
   describe '.post' do
     def post_double(**attributes)
       instance_double(ConversationPost, id: 'p-1', position: 5, kind: 'message', system_event: nil, user: ada, created_at: at,
-                                        system?: false, plain_text_version: 'Preis < 5 & fest.', origin: 'token', **attributes)
+                                        system?: false, plain_text_version: 'Preis < 5 & fest.', origin: 'token', shown_files: [],
+                                        withdrawn_files_count: 0, **attributes)
     end
 
     it 'names a message with its plain text and without a key' do
       expect(stringified(described_class.post(post_double, person_ref: person_ref))).to eq(
         'id' => 'p-1', 'position' => 5, 'kind' => 'message', 'system_event' => nil,
         'author' => { 'id' => ada.id, 'name' => 'Ada Autorin', 'picture' => nil }, 'created_at' => '2026-11-03T09:30:15Z',
-        'text' => 'Preis < 5 & fest.', 'origin' => 'token'
+        'text' => 'Preis < 5 & fest.', 'origin' => 'token', 'files' => [], 'withdrawn_files' => 0
       )
     end
 

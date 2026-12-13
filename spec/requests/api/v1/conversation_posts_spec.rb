@@ -50,10 +50,10 @@ RSpec.describe 'API V1 conversation posts', :ci_guard, type: :request do
         [
           { 'id' => first.id, 'position' => 1, 'kind' => 'message', 'system_event' => nil,
             'author' => { 'id' => author.id, 'name' => 'Ada Autorin', 'picture' => nil }, 'created_at' => first.created_at.iso8601,
-            'text' => 'Erste.', 'origin' => 'web' },
+            'text' => 'Erste.', 'origin' => 'web', 'files' => [], 'withdrawn_files' => 0 },
           { 'id' => second.id, 'position' => 2, 'kind' => 'message', 'system_event' => nil,
             'author' => { 'id' => reader.id, 'name' => 'Lea Leserin', 'picture' => nil }, 'created_at' => second.created_at.iso8601,
-            'text' => 'Preis < 5 & "fest".', 'origin' => 'web' }
+            'text' => 'Preis < 5 & "fest".', 'origin' => 'web', 'files' => [], 'withdrawn_files' => 0 }
         ]
       )
       expect(meta).to eq('older' => false, 'newer' => false)
@@ -229,7 +229,7 @@ RSpec.describe 'API V1 conversation posts', :ci_guard, type: :request do
       expect(data).to eq(
         'id' => written.id, 'position' => 2, 'kind' => 'message', 'system_event' => nil,
         'author' => { 'id' => reader.id, 'name' => 'Lea Leserin', 'picture' => nil }, 'created_at' => written.created_at.iso8601,
-        'text' => written.plain_text_version, 'origin' => 'token'
+        'text' => written.plain_text_version, 'origin' => 'token', 'files' => [], 'withdrawn_files' => 0
       )
       expect(data['text']).to include('Passt.').and(include('Bis morgen < 9 Uhr.'))
     end

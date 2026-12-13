@@ -114,7 +114,16 @@ module Api
       # and `mine` on each, q and pages as there, and mine=1 for the meetings the
       # token's owner created or takes part in with the account. It holds the
       # meetings meetings.show opens for the same token.
-      API_VERSION = '1.28.0'
+      # 1.29.0 names the files of a message: `files` on every post of
+      # conversations.posts and conversations.post (id, filename, content_type,
+      # byte_size, preview), `withdrawn_files` (a count) and
+      # `last_message.files_count`; and two reads, conversations.file (the file,
+      # with byte ranges and a validator) and conversations.file_preview (the
+      # small picture of an image). `preview` says the instance makes such a
+      # picture of the file's kind; the request may still answer 404 (bytes gone,
+      # an image it does not decode). One 404 for every refusal, a read-only
+      # token reads. No file is written over a token.
+      API_VERSION = '1.29.0'
 
       # name => [verb, path as the router spells it]
       ENDPOINTS = {
@@ -160,6 +169,8 @@ module Api
         'conversations.post' => ['POST', '/api/v1/conversations/:conversation_id/posts'],
         'conversations.recipients' => ['GET', '/api/v1/organisations/:organisation_id/conversation_recipients'],
         'conversations.create' => ['POST', '/api/v1/organisations/:organisation_id/conversations'],
+        'conversations.file' => ['GET', '/api/v1/conversations/:conversation_id/posts/:post_id/files/:id'],
+        'conversations.file_preview' => ['GET', '/api/v1/conversations/:conversation_id/posts/:post_id/files/:id/preview'],
         'all_people.list' => ['GET', '/api/v1/people'],
         'all_people.show' => ['GET', '/api/v1/people/:id']
       }.freeze

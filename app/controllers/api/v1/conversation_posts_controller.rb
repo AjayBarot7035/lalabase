@@ -35,7 +35,7 @@ module Api
           limit = ListPaging.strict_number(params[:per_page], name: :per_page, default: Conversations::Timeline::DEFAULT_LIMIT,
                                                               max: Conversations::Timeline::MAX_LIMIT)
           page = Conversations::Timeline.call(conversation: conversation, user: current_user,
-                                              before: params[:before], after: params[:after], limit: limit)
+                                              before: params[:before], after: params[:after], limit: limit, files: true)
 
           render json: { data: page.items.map { |post| ConversationsSerializer.post(post, person_ref: person_ref) },
                          meta: { older: page.older, newer: page.newer } }

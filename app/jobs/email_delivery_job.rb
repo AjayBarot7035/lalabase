@@ -30,6 +30,12 @@ class EmailDeliveryJob < ApplicationJob
   # Don't retry permanent failures
   discard_on ActiveRecord::RecordNotFound
 
+  # What a mail without kept content raises in place of its error (#raise_failure):
+  # the class of the error, never its message. A timeout stays a timeout, so
+  # both rules of retry_on hold as before.
+  class RedactedFailure < StandardError; end
+  class RedactedTimeout < Timeout::Error; end
+
   def perform(notification_id)
     # Tenant-less loading DELIBERATELY via without_tenant instead of Model.unscoped:
     # unscoped discards ALL default scopes (including future ones like soft-delete),
@@ -108,14 +114,14 @@ class EmailDeliveryJob < ApplicationJob
         Rails.logger.info "Successfully sent email notification #{notification_id}"
       rescue StandardError => e
         # Log the error and mark as failed
-        error_message = "Email delivery failed: #{e.message}"
+        error_message = "Email delivery failed: #{failure_detail(notification, e)}"
         Rails.logger.error "#{error_message} for notification #{notification_id}"
 
         notification.mark_failed!
         email_log.update!(status: :failed, metadata: email_log.metadata.merge('error' => error_message))
 
         # Re-raise to trigger retry mechanism
-        raise
+        raise_failure(notification, e)
       end
     end
   end
@@ -147,6 +153,31 @@ class EmailDeliveryJob < ApplicationJob
 
   def deliverable_to_recipient?(notification)
     self.class.readable_by_recipient?(notification)
+  end
+
+  # What a failure says of itself in the log row (metadata 'error', read in the
+  # admin area) and in the log file. A mail whose content the row does not keep
+  # (Notifications::DeliveryRules: the messages of a conversation and the names
+  # of their files) keeps no message of its error either: a provider that
+  # refuses a mail, or a template that fails, may quote it. Its class says what
+  # failed.
+  def failure_detail(notification, error)
+    return error.message if Notifications::DeliveryRules.for(notification).keeps_content?
+
+    error.class.name
+  end
+
+  # Raises the error of a failed delivery again, for retry_on. For a mail
+  # without kept content an error that says its class alone, without the
+  # original as its cause: what is raised here reaches ActiveJob's log line
+  # once the retries end and the failed execution Solid Queue stores, which the
+  # admin area shows. A missing row stays what it is, for discard_on.
+  def raise_failure(notification, error)
+    raise error if error.is_a?(ActiveRecord::RecordNotFound) || Notifications::DeliveryRules.for(notification).keeps_content?
+
+    redacted = (error.is_a?(Timeout::Error) ? RedactedTimeout : RedactedFailure).new(error.class.name)
+    redacted.set_backtrace(error.backtrace)
+    raise redacted, cause: nil
   end
 
   # What the log row keeps of the mail, by the rule of its type
@@ -220,7 +251,7 @@ class EmailDeliveryJob < ApplicationJob
     deliver_email_safely(mail, notification)
     mail
   rescue StandardError => e
-    Rails.logger.error "Failed to send notification email #{notification.id}: #{e.message}"
+    Rails.logger.error "Failed to send notification email #{notification.id}: #{failure_detail(notification, e)}"
     raise
   end
 
@@ -270,20 +301,20 @@ class EmailDeliveryJob < ApplicationJob
 
   def deliver_email_safely(mail, notification)
     # Simple delivery with basic error handling
-    attempt_delivery(mail, 'primary')
+    attempt_delivery(mail, 'primary', notification)
   rescue StandardError => e
     # Log the error and re-raise for retry mechanism
-    Rails.logger.error "Email delivery failed for notification #{notification.id}: #{e.class}: #{e.message}"
+    Rails.logger.error "Email delivery failed for notification #{notification.id}: #{[e.class.name, failure_detail(notification, e)].uniq.join(': ')}"
     Rails.logger.error "Current delivery method: #{Rails.application.config.action_mailer.delivery_method}"
     raise e
   end
 
-  def attempt_delivery(mail, strategy_name)
+  def attempt_delivery(mail, strategy_name, notification)
     Rails.logger.debug "Delivering email to: #{mail.to&.join(', ')} subject: #{mail.subject}"
     mail.deliver_now
     true
   rescue StandardError => e
-    Rails.logger.warn "#{strategy_name} delivery failed: #{e.message}"
+    Rails.logger.warn "#{strategy_name} delivery failed: #{failure_detail(notification, e)}"
     raise e
   end
 

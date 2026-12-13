@@ -673,6 +673,13 @@ de:
         one: "Die älteste davon steht nur in Lalabase."
         other: "Die %{count} ältesten davon stehen nur in Lalabase."
       no_reply: "Eine Antwort auf diese E-Mail erreicht niemanden. Antworte in Lalabase."
+      # The files of a message by name, never the file itself: they open in Lalabase.
+      files:
+        one: "1 Datei, in Lalabase zu öffnen:"
+        other: "%{count} Dateien, in Lalabase zu öffnen:"
+      withdrawn_files:
+        one: "Eine Datei wurde entfernt."
+        other: "%{count} Dateien wurden entfernt."
       footer:
         footer_reason: "Du erhältst diese Mail, weil in einer deiner Unterhaltungen Nachrichten ungelesen sind."
         unsubscribe_type: "Neue Nachrichten nicht mehr per Mail erhalten"

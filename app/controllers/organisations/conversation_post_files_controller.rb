@@ -26,55 +26,10 @@ module Organisations
   # end there. The validator is read after the right and after the file was
   # found, so a 304 is never an answer about a file that is closed or gone.
   class ConversationPostFilesController < BaseController
-    include FileStreaming
+    # The stream, its length, HTTP/1.0 and the validator, shared with the door
+    # of a token (Api::V1::ConversationPostFilesController).
+    include ConversationFileDelivery
     include MediaRefusalResponse
-
-    REVALIDATE = { public: false, must_revalidate: true }.freeze
-
-    # The stream of a file, which says how long the file is and never ends well
-    # without it. Rails drops the length of a streamed answer, and closes the
-    # stream of one that failed after its first bytes like a complete one: a
-    # browser would keep the half file and have it confirmed by its validator
-    # from then on. Raised where the web server reads, the connection is dropped
-    # before the promised length, and a browser throws such an answer away.
-    # ⚠️ An EOFError: Puma ends the connection for it without a word (as for any
-    # IOError or SystemCallError out of the body). For an error it does not
-    # know it writes an answer of its own behind the bytes that are out, and
-    # these would fill the file up to its length.
-    module WholeFile
-      def promise(length)
-        @length = length
-        @written = 0
-      end
-
-      def write(string)
-        unless @response.committed?
-          @response.headers['Content-Length'] = @length.to_s
-          @response.commit!
-        end
-        @written += string.bytesize
-        super
-      end
-
-      def each(&)
-        super.tap { break_off unless @written == @length }
-      end
-
-      private
-
-      def break_off
-        Rails.logger.error("A file of #{@length} bytes ended after #{@written}")
-        raise EOFError, 'the file ended before its length'
-      end
-    end
-
-    # Rails streams to HTTP/1.1 alone, and that answer comes without the headers
-    # every other one has (nosniff among them). Asked in HTTP/1.0, as a proxy in
-    # front may do, a file of several pieces ended after the first. One kind of
-    # answer for both: with its length a file needs nothing of the newer version.
-    def self.make_response!(request)
-      ActionController::Live::Response.create.tap { |response| response.request = request }
-    end
 
     # The login first, ahead of the language: choosing the language loads the
     # user, and a session that has timed out is thrown right there. The thread
@@ -98,14 +53,14 @@ module Organisations
     rescue_from ActiveRecord::InvalidForeignKey, with: :not_found
 
     def show
-      send_revalidated @file.file.blob
+      send_revalidated @file, @file.file.blob
     end
 
     # An image only. Everything else has no picture, and its original is opened.
     def preview
       raise ActiveRecord::RecordNotFound unless @file.picture?
 
-      send_revalidated stored!(@file.preview_blob)
+      send_revalidated @file, stored!(@file.preview_blob)
     end
 
     # Takes the file back. The answer draws the files of its message again in
@@ -157,36 +112,10 @@ module Organisations
       !result.success? && %i[forbidden file_gone].include?(result.code)
     end
 
-    # A row can outlive its bytes. Asked before the validator, or the answer for
-    # a file that is gone would be "unchanged".
-    def stored!(blob)
-      raise ActiveRecord::RecordNotFound unless blob&.service&.exist?(blob.key)
-
-      blob
-    end
-
-    # Not stale?: what it adds to a validator reads the flash of the session,
-    # and a picture that loads beside a page would use that message up.
-    def send_revalidated(blob)
-      expires_in 0, **REVALIDATE
-      response.strong_etag = [@file.id, blob.id, blob.checksum]
-      return head(:not_modified) if request.fresh?(response)
-
-      # A part is asked for by somebody who holds the rest: of another file than
-      # this one it is no use, and the whole file is the answer.
-      held = request.headers['If-Range']
-      request.delete_header('HTTP_RANGE') if held.present? && held != response.etag
-      response.stream.extend(WholeFile).promise(blob.byte_size)
-      send_file_bytes(blob)
-    end
-
     # An answer without a file (404, 416, an error before the first byte) says
     # nothing about one, and nobody keeps it.
     def head(status, options = nil)
-      unless status == :not_modified
-        no_store
-        %w[ETag Content-Disposition Accept-Ranges].each { |name| response.delete_header(name) }
-      end
+      forget_the_file unless status == :not_modified
       super
     end
 

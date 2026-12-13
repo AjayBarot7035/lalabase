@@ -425,6 +425,8 @@ jobs:
           spec/requests/api/v1/conversations_spec.rb
           spec/requests/api/v1/conversation_posts_spec.rb
           spec/requests/api/v1/conversation_posts_concurrency_spec.rb
+          spec/requests/api/v1/conversation_posts_files_spec.rb
+          spec/requests/api/v1/conversation_post_files_spec.rb
           spec/requests/api/v1/conversation_recipients_spec.rb
           spec/requests/api/v1/conversations_create_spec.rb
           spec/requests/api/v1/conversations_create_concurrency_spec.rb
@@ -1004,6 +1006,8 @@ jobs:
           spec/requests/organisations/conversation_post_translations_spec.rb
           spec/system/conversation_message_translate_spec.rb
           spec/jobs/conversations/mail_job_spec.rb
+          spec/jobs/conversations/mail_files_delivery_spec.rb
+          spec/requests/conversation_files_end_to_end_spec.rb
           spec/services/conversations/mail_gate_spec.rb
           spec/jobs/conversations/mail_sweep_job_spec.rb
           spec/jobs/conversations/alone_sweep_job_spec.rb
