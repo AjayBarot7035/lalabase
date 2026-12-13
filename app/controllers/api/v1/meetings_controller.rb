@@ -8,6 +8,9 @@ module Api
     # meeting then lands in the inbox. The rule is Meetings::Intake, shared with
     # the MCP tool create_meeting; the write is Actors::SaveMeeting.
     #
+    # GET on that path, the meetings of the organisation across its projects, is
+    # OrganisationMeetingsController's (API 1.28.0).
+    #
     # GET /api/v1/projects/:project_id/meetings and GET /api/v1/meetings/:id (REST R8)
     # read through the web list's Meetings::ListQuery and Meetings::Readable (the gate shared
     # with the MCP tool get_meeting); the

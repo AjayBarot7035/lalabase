@@ -2822,6 +2822,28 @@ ticket, a meeting never answers 403. An archived project is the web's: closed to
 to an account admin. Guard:
 `spec/requests/api/v1/meetings_read_spec.rb`.
 
+`GET /api/v1/organisations/:organisation_id/meetings` (2026-12-13, API 1.28.0, capability
+`organisation_meetings.list`; no MCP tool) lists the meetings of one organisation across its
+projects, what the web's "Alle Meetings" lists, in `Api::V1::OrganisationMeetingsController`:
+`POST` on the same path stays `MeetingsController#create`. **The list holds the meetings
+`GET /api/v1/meetings/:id` opens for the same token, and no other**: the organisation of the
+path through `with_organisation_scope` (an active membership), inside its tenant
+`policy_scope(Meeting)`, narrowed to the projects of the token's reach. An organisation the
+token does not open is the one 404 (missing, malformed, not named by the token, a deactivated
+or removed member); one it opens without a readable meeting answers 200 with an empty list.
+`Meetings::OrganisationList` only narrows the relation it is handed: `mine=1` (the token's
+owner created the meeting or takes part in it with the account, `meeting_participants.user_id`;
+a contact or a name alone counts for nobody; a subquery, so each meeting is one row), the
+search (`Meetings::ListQuery`, inside transcripts as well), the total and the page, in one order
+over all projects. A row is the row of the project list plus `project` (`id`, `name`) and
+`mine`; the list of a project and the single read carry neither. `q`, `page` and `per_page` by
+the strict rule of the project list, `mine` empty or `1`, anything else (a list too) a 422
+`invalid_input` before the organisation is looked up. ⚠️ The list reads through the policy
+scope and asks no `show?` per row: the scope and `show?` agree on every grant, and the guard
+compares, per organisation, the rows of all pages with the single reads of the same token, for
+a token of two organisations as well. A change to either rule keeps that comparison green.
+Guard: `spec/requests/api/v1/organisation_meetings_spec.rb` (`:ci_guard`).
+
 `GET /api/v1/organisations/:organisation_id/people` and `.../people/:id` (People S3b) read
 the people directory through `People::Lookup`, the object the assistant's `find_people` /
 `get_person` and their MCP twins read as well: one rights question (the people right, 403

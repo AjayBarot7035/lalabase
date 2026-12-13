@@ -189,6 +189,11 @@ en:
     # them) and the knowledge and meetings lists.
     list_paging:
       invalid_number: "invalid %{name}%{shown} (expected a whole number from 1 to %{max})"
+    # mine on GET /api/v1/organisations/:organisation_id/meetings (API 1.28) that is
+    # neither 1 nor empty: Api::V1::OrganisationMeetingsController#own_only?. %{shown} is
+    # the start of a text, in quotes, behind a space; empty for a list or an object.
+    organisation_meetings:
+      invalid_mine: "invalid mine%{shown} (expected 1 or no value)"
     # include_embeds on GET /api/v1/tickets/:id/attachments (API 1.21) that is neither
     # true nor false: Api::V1::TicketsController#embeds_switch_refusal. %{shown} is the
     # start of a text or a number, in quotes; a list or an object is named by its kind.

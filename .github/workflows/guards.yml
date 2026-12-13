@@ -454,6 +454,7 @@ jobs:
           spec/services/api/v1/all_people_serializer_spec.rb
           spec/requests/api/v1/meetings_spec.rb
           spec/requests/api/v1/meetings_read_spec.rb
+          spec/requests/api/v1/organisation_meetings_spec.rb
           spec/requests/api/people_parity_spec.rb
           spec/requests/api/glossary_parity_spec.rb
           spec/requests/api/v1/post_comment_format_spec.rb

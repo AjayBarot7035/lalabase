@@ -16,7 +16,7 @@
 # are foreign text for whoever shows them. A leading metadata block is left off notes and
 # transcript as on the web (Meeting.strip_frontmatter); the stored value stays.
 #
-# Entry point: summary, full
+# Entry point: summary, organisation_row, full
 module Meetings
   module Serializer
     def self.summary(meeting, person_ref:)
@@ -28,6 +28,16 @@ module Meetings
         duration_minutes: meeting.duration_minutes,
         creator: person_ref.call(meeting.creator, id: meeting.creator_id)
       }
+    end
+
+    # A row of the list of one organisation (API 1.28.0): the row of the project list, the
+    # project by name, since the rows come from several, and whether the meeting is the
+    # reader's own. The caller decides both (Meetings::OrganisationList).
+    def self.organisation_row(meeting, person_ref:, project_name:, mine:)
+      summary(meeting, person_ref: person_ref).merge(
+        project: { id: meeting.project_id, name: project_name },
+        mine: mine
+      )
     end
 
     # The caller preloads creator, meeting_participants and term_applications. sort_by,

@@ -1117,6 +1117,9 @@ Rails.application.routes.draw do
         # A meeting, under the organisation because the project may be missing
         # (it then lands in the organisation's inbox project).
         resources :meetings, only: %i[create]
+        # API 1.28: the meetings of the organisation across its projects, read only.
+        # A controller of its own, beside the write above.
+        resources :meetings, only: %i[index], controller: 'organisation_meetings'
         # K4c: the glossary of one organisation (its working terms), read only.
         resources :terms, only: %i[index]
         # API 1.20: whom the token's owner may write to, and a new conversation,
