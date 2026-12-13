@@ -50,15 +50,24 @@ class ConversationPostFile
       raise
     end
 
-    # Past the callbacks: no file was ever there, so nothing is purged and the
-    # register of deletions gets no entry. UnattachedBlobPurgeJob takes the blob.
+    # Past the callbacks: no whole file was ever there, so nothing is purged and
+    # the register of deletions gets no entry. UnattachedBlobPurgeJob takes the
+    # blob, and with it a part a full disk kept.
     def forget_unstored
-      return if record.nil? || (image.attached? && image.service.exist?(image.key))
+      return if record.nil? || stored?
 
       record.class.transaction do
         ActiveStorage::Attachment.where(record: record).delete_all
         record.delete
       end
+    end
+
+    # Stored means every byte, as its checksum says: a disk that ran full in the
+    # middle keeps a part under the key, and that part is no picture.
+    def stored?
+      image.attached? && image.blob.open { true }
+    rescue ActiveStorage::Error
+      false
     end
   end
 end

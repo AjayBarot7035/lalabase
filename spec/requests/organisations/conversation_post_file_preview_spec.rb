@@ -198,6 +198,39 @@ RSpec.describe 'The preview of a file of a conversation', :ci_guard, type: :requ
       expect([response.status, response.media_type, made_of(file).count]).to eq([200, 'image/png', 1])
     end
 
+    # What the disk service does on a full disk: a part of the picture is written,
+    # then the copy raises, and nothing takes the part away.
+    it 'makes the picture again after the storage took only a part of it' do
+      file = send_file(Vips::Image.gaussnoise(900, 600).cast(:uchar).write_to_buffer('.png'), 'bild.png', 'image/png')
+      path = address(file)
+      allow(IO).to receive(:copy_stream).and_wrap_original do |copy, from, to, *rest|
+        next copy.call(from, to, *rest) unless to.to_s.start_with?(ActiveStorage::Blob.service.root.to_s)
+
+        File.binwrite(to, from.read(2_000))
+        raise Errno::ENOSPC
+      end
+      expect { get path }.to raise_error(Errno::ENOSPC)
+      expect([made_of(file).count, ActiveStorage::Attachment.where(record_type: 'ActiveStorage::VariantRecord').count,
+              AttachmentDeletionRecord.count]).to eq([0, 0, 0])
+
+      allow(IO).to receive(:copy_stream).and_call_original
+      enter reader
+      get path
+      blob = made_of(file).sole.image.blob
+      expect([response.status, response.body.bytesize]).to eq([200, blob.byte_size])
+      expect(ActiveStorage::Blob.service.download(blob.key).bytesize).to eq(blob.byte_size)
+    end
+
+    # An error that is no error of the storage, after the picture was made.
+    it 'forgets a picture whose bytes were never stored, whatever stopped them' do
+      file = send_file(eight_by_eight, 'bild.png', 'image/png')
+      path = address(file)
+      allow(ActiveStorage::Blob.service).to receive(:upload).and_raise('broken')
+      expect { get path }.to raise_error('broken')
+      expect([made_of(file).count, ActiveStorage::Attachment.where(record_type: 'ActiveStorage::VariantRecord').count])
+        .to eq([0, 0])
+    end
+
     it 'keeps an error before the picture is made an error, when it is none of the picture' do
       file = send_file(eight_by_eight, 'bild.png', 'image/png')
       path = address(file)
