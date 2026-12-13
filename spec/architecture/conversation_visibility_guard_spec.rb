@@ -45,7 +45,8 @@ require 'tmpdir'
 #      arrays and hashes, on any receiver. A preloaded association holds every row, whatever the rule
 #      says.
 #   3. The words `project` and `account_admin` do not stand in the rule: not in
-#      the bodies RULE_FILES names in the two models, and nowhere in the policy.
+#      the bodies RULE_FILES names in the two models, and nowhere in the two policies
+#      (the conversation's and that of a file of a message).
 #      Comments are left out; everything else is text, in any case and inside a
 #      longer name (`project_id`, `Project`, a SQL string). A file or a body that
 #      is not found is red: a renamed method must not empty the check.
@@ -129,7 +130,7 @@ module ConversationVisibilityGuard
   ASSOCIATIONS = %w[conversations conversation_posts conversation_participants conversation_invitations
                     conversation_successor_proposals conversation_post_files].freeze
 
-  # Where the rule is kept, not read: the models and the policy.
+  # Where the rule is kept, not read: the models and the policies.
   KEEPER_DIRECTORIES = %w[app/models app/policies].freeze
 
   # Where readers live today. Refusals 1 and 2 read every other directory under
@@ -180,7 +181,8 @@ module ConversationVisibilityGuard
   RULE_FILES = {
     'app/models/conversation.rb' => { scopes: %i[visible_to], methods: %i[visible_to? visible_participants] },
     'app/models/conversation_post.rb' => { scopes: %i[visible_to] },
-    'app/policies/conversation_policy.rb' => { whole: true }
+    'app/policies/conversation_policy.rb' => { whole: true },
+    'app/policies/conversation_post_file_policy.rb' => { whole: true }
   }.freeze
 
   # The whole name around a forbidden word, so the finding says project_id

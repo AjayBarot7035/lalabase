@@ -62,6 +62,21 @@ class ConversationPostFile < ApplicationRecord
   validate :same_organisation_references
   validate :file_stays, on: :update
 
+  # Whether the file is shown as a picture: a raster image the image library of
+  # this instance makes a small picture of (the list of Active Storage). An SVG,
+  # a PDF and a video are files like any other. Asks the row of the blob, never
+  # the bytes; the view and the door of the preview ask the same question.
+  def picture?
+    file.attached? && file.blob.variable?
+  end
+
+  # The stored blob of the small picture, made when it is asked for the first
+  # time. Raises MediaLimits::Refused for an image that is not decoded.
+  # ⚠️ Reads the bytes: never while a page is built.
+  def preview_blob
+    Preview.of(file.blob).processed.image.blob
+  end
+
   private
 
   # The attachment went with the row and is still held here, with its blob.
