@@ -94,6 +94,18 @@ test("reads the limits from the paperclip", () => {
   assert.deepEqual(limitsOf(undefined), { maxFiles: 0, maxFileBytes: 0, maxTotalBytes: 0 })
 })
 
+// A number the page cannot read is no limit of 0 by accident but on purpose: read as NaN,
+// every comparison with it is false, and the paperclip would take any number of files of
+// any size, which the server then refuses only after the upload.
+test("limits it cannot read take no file, rather than every file", () => {
+  const limits = limitsOf({ maxFiles: "zwanzig", maxFileBytes: "", maxTotalBytes: "viel" })
+  assert.deepEqual(limits, { maxFiles: 0, maxFileBytes: 0, maxTotalBytes: 0 })
+
+  const result = addFiles([], [{ name: "a.txt", size: 1 }], limits)
+  assert.deepEqual(result.files, [])
+  assert.deepEqual(result.refusal, { kind: "too_many", name: "a.txt" })
+})
+
 test("a 413 nobody explained is plain text; a stream or a page speaks for itself", () => {
   assert.equal(silentTooLarge(413, "text/plain"), true)
   assert.equal(silentTooLarge(413, null), true)

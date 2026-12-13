@@ -193,6 +193,22 @@ RSpec.describe 'Taking a file of a message back', :ci_guard, type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
+    # In production an unexpected error of the actor is a failure carrying the exception's
+    # own text (BaseActor#handle_unexpected_error, code :internal_error). Only a refusal is
+    # the 404 of a file that does not exist; anything else is a 500 that names nothing.
+    it 'answers a failure that is no refusal with a 500 without its text, never with the 404' do
+      sign_in author
+      failure = Actors::BaseActor::Result.new(success: false, code: :internal_error,
+                                              errors: ['PG::ConnectionBad: notiz.txt'])
+      allow(Actors::WithdrawConversationPostFile).to receive(:call).and_return(failure)
+
+      withdraw(note)
+
+      expect(response).to have_http_status(:internal_server_error)
+      expect(response.body).not_to include('notiz')
+      expect(response.body).not_to include('PG::')
+    end
+
     it 'sends the login to a request without one' do
       withdraw(note, headers: {})
       expect(response).to have_http_status(:found).or have_http_status(:unauthorized)

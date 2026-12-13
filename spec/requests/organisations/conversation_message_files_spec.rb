@@ -214,6 +214,24 @@ RSpec.describe 'Files of a message sent from the web forms', :ci_guard, type: :r
       expect(template.at_css('[data-message-files-reselect]')).to be_nil
     end
 
+    # A key is exactly 32 hex digits, a string: one digit short or over, or a list, is
+    # another value, answered with a new key instead of an id built from what was sent.
+    {
+      'one digit short' => ->(key) { key[0, 31] },
+      'one digit over' => ->(key) { "#{key}a" },
+      'a key behind a line break' => ->(key) { "x\n#{key}" },
+      'a list' => ->(key) { [key] }
+    }.each do |label, sent|
+      it "draws a new key for #{label}" do
+        reply(post: { body: '' }, message_files_key: sent.call(key))
+
+        expect(response).to have_http_status(:unprocessable_content)
+        id = Nokogiri::HTML(html.at_css('turbo-stream template').inner_html).at_css('label[data-turbo-permanent]')['id']
+        expect(id).to match(/\Amessage_files_\h{32}\z/)
+        expect(id).not_to eq("message_files_#{key}")
+      end
+    end
+
     it 'says in the alert of a page without a script that refused files have to be chosen again' do
       reply({ post: { body: 'Ohne Skript', files: ['kaputt'] } }, headers: { 'Accept' => 'text/html' })
 
