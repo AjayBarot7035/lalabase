@@ -15,7 +15,7 @@ module FileStreaming
 
   included do
     # Missing access, unknown kind and foreign/tampered IDs all respond UNIFORMLY
-    # with 404 — so the response does not reveal the existence of foreign files (no 403/404 leak).
+    # with 404, so the response does not reveal the existence of foreign files (no 403/404 leak).
     rescue_from Pundit::NotAuthorizedError, with: :not_found
     rescue_from ActiveRecord::RecordNotFound, with: :not_found
     # A record whose file is gone from the service answers like a record that
@@ -32,7 +32,7 @@ module FileStreaming
   # files (PDF, images) open in the browser instead of force-downloading.
   # Rails keeps the final say on safety: send_blob_stream applies
   # blob.forced_disposition_for_serving, which overrides us back to :attachment
-  # for every type NOT in ActiveStorage.content_types_allowed_inline — i.e.
+  # for every type NOT in ActiveStorage.content_types_allowed_inline, i.e.
   # script-capable uploads (text/html, image/svg+xml, xml, ...) are ALWAYS
   # downloaded, never rendered inline from our origin. So this restores preview
   # UX without re-opening the stored-XSS hole this proxy was built to close.
