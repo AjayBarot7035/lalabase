@@ -2,7 +2,7 @@
 
 module Api
   module V1
-    # A file of a message of a conversation over a token (API 1.28): the file
+    # A file of a message of a conversation over a token (API 1.29): the file
     # itself (show) and the small picture the web shows of an image (preview).
     # Read only, a read-only token included; no token writes or takes back a file.
     #

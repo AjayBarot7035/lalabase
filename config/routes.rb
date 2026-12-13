@@ -1160,7 +1160,7 @@ Rails.application.routes.draw do
           post :read
         end
         resources :posts, only: %i[index create], controller: 'conversation_posts' do
-          # API 1.28: a file of a message and the small picture of an image, read
+          # API 1.29: a file of a message and the small picture of an image, read
           # only, behind the read rule of the conversation.
           resources :files, only: :show, controller: 'conversation_post_files' do
             get :preview, on: :member

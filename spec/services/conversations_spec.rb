@@ -85,7 +85,7 @@ RSpec.describe Conversations, :ci_guard do
   # Since a token starts conversations (API 1.20.0) a third controller lists whom to
   # write to, and the list's controller starts one; both open the organisation of
   # the address through the door's with_conversation_organisation, one of the
-  # organisations of the token (conversation_organisations). Since API 1.28.0 a
+  # organisations of the token (conversation_organisations). Since API 1.29.0 a
   # fourth reads the files of a message (the file and its small picture), each
   # action through with_conversation as well.
   it 'opens every controller of the conversations of a token through their door' do

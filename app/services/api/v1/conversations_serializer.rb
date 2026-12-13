@@ -12,7 +12,7 @@
 #
 # Texts are plain: the last message is the line of Conversations::LastMessages,
 # a post is its plain mirror (plain_text_version). No HTML leaves here. A file is
-# named by its row, its name, type and size (API 1.28); its bytes leave through
+# named by its row, its name, type and size (API 1.29); its bytes leave through
 # Api::V1::ConversationPostFilesController alone.
 #
 # A person is named through the answer's Api::V1::PersonRef: id, name and
@@ -51,7 +51,7 @@ module Api
       # One post. A system entry has a key and no text; a message has a text and no key,
       # or no text (null) and at least one file.
       #
-      # `files` are the files the message still has, in their order (API 1.28): the
+      # `files` are the files the message still has, in their order (API 1.29): the
       # id of the file row (the address of the file and of its preview below the
       # post), its name, type and size, and `preview`, whether it is an image of
       # the kind the instance makes a small picture of (ConversationPostFile#picture?,

@@ -3,7 +3,7 @@
 require 'rails_helper'
 require 'socket'
 
-# What:  the two reads of a file of a message over a token (API 1.28),
+# What:  the two reads of a file of a message over a token (API 1.29),
 #        GET /api/v1/conversations/:conversation_id/posts/:post_id/files/:id and the same
 #        with /preview (Api::V1::ConversationPostFilesController).
 # Why:   a file of a conversation is correspondence. Pinned here:

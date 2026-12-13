@@ -2,7 +2,7 @@
 
 require 'rails_helper'
 
-# What:  the files of a message in the JSON of the conversations over a token (API 1.28):
+# What:  the files of a message in the JSON of the conversations over a token (API 1.29):
 #        `files` and `withdrawn_files` on every post (conversations.posts, conversations.post)
 #        and `last_message.files_count` on the list and on one conversation.
 # Why:   a client shows a message as the web shows it: its files by name, type and size,
