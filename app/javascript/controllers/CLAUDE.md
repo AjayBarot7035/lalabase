@@ -107,7 +107,9 @@ Conventions:
   what the page shows (`form.reset()`, `sendsItself`); a search the person typed keeps its words.
   Not Back, a reload (a visit of the current address, also `leave()` of an ended
   conversation) or closing the tab. The visit a form sent from the lane proposes is not asked about,
-  until the lane loaded its answer or the send failed (`turbo:submit-end` without success,
+  however long the send takes (the first visit after it passes once, no pause: until 2026-12-13
+  a pause of ten seconds asked about the answer of a slow upload), until the lane loaded its
+  answer or the send failed (`turbo:submit-end` without success or without a page,
   `turbo:frame-missing`). An answer without the lane or the conversation's frame (the organisation
   picker, the sign-in, an error page) keeps the frame and its draft while one stands
   (`turbo:frame-missing` prevented), and the answer is visited as a page, which asks: Turbo's

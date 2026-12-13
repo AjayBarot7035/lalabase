@@ -29,11 +29,10 @@ import { escapeOwned } from "escape_owner"
 //
 // Discarding empties the fields: the ✕ only hides the lane, and a hidden draft would ask
 // again at the next click. A form sent from the lane is no loss: the address it leads to
-// (the form's answer is a visit, turbo-action advance) is not asked about once the answer
-// came, until the lane has loaded that answer, or the send failed (refused, an error of
-// the server, the network, an answer without the lane): the text is still in the form
-// then. While the form is still on its way (a message with files uploads for long), a
-// visit is asked about: it would stop the send.
+// (the form's answer is a visit, turbo-action advance) is not asked about, however long the
+// send takes, until that visit came or the lane has loaded the answer, or the send failed
+// (refused, an error of the server, the network, an answer without the lane): the text is
+// still in the form then.
 //
 // An answer without the lane (the organisation picker of a membership that ended, the
 // sign-in of a session that timed out, a page of the server's error), to the form that
@@ -56,10 +55,6 @@ export default class extends Controller {
     'a[data-turbo-frame="ticket_pane"]', "[data-lane-close]", 'a[target="_top"]', 'a[href=""]',
     'a[data-turbo="false"]', '[data-turbo="false"] a[href]'
   ].join(", ")
-
-  // How long after a form sent from the lane was answered its visit is no loss. The visit
-  // follows the answer at once; the pause only bounds one that never comes.
-  static SENT_FOR_MS = 10000
 
   connect() {
     this.onVisit = this.visit.bind(this)
@@ -89,29 +84,26 @@ export default class extends Controller {
     this.element.removeEventListener("turbo:frame-missing", this.onFrameMissing)
     document.removeEventListener("submit", this.onSubmit, true)
     document.removeEventListener("click", this.onClick, true)
-    clearTimeout(this.sentTimer)
   }
 
-  // A form of the lane whose answer is a visit (the form that starts a conversation) is on
-  // its way. It can take long (a message with files): a visit meanwhile is somebody
-  // leaving, asked about like any other, since it would stop the send and lose the draft.
-  // The visit its answer proposes comes only after turbo:submit-end (submitEnd).
+  // A form of the lane whose answer is a visit was sent (the form that starts a
+  // conversation): that answer, and the visit it proposes, are no loss. The first visit
+  // after the send is let pass (visit), whenever it comes: a message with files uploads
+  // for long, and the page of the answer arrives after turbo:submit-end. Until 2026-12-13 a
+  // pause of ten seconds from here bounded it, and the visit of a slow answer was asked
+  // about as a lost draft, its "no" leaving a written conversation ready to be sent again.
   submitStart(event) {
     if (!this.constructor.sentFromLane(event.target)) return
-    this.unsent()
+    this.sent = true
   }
 
-  // The send succeeded: its answer, and the visit it proposes, are no loss. The send failed
-  // (refused, an error of the server, the network): the text is still in the form, so the
-  // next visit asks again at once. A refused form comes back in the lane, and its answer
-  // proposes no visit.
+  // The send failed (refused, an error of the server, the network), or its answer is no
+  // page and proposes no visit: the text is still in the form, so the next visit asks
+  // again at once. A refused form comes back in the lane, and its answer proposes no visit.
   submitEnd(event) {
     if (!this.constructor.sentFromLane(event.target)) return
-    if (!event.detail?.success) return this.unsent()
-
-    this.sent = true
-    clearTimeout(this.sentTimer)
-    this.sentTimer = setTimeout(() => { this.sent = false }, this.constructor.SENT_FOR_MS)
+    if (event.detail?.success && event.detail.fetchResponse?.isHTML) return
+    this.unsent()
   }
 
   // The lane loaded the answer: from the next tick on, a visit is asked about again.
@@ -135,7 +127,6 @@ export default class extends Controller {
 
   unsent() {
     this.sent = false
-    clearTimeout(this.sentTimer)
   }
 
   guard(event) {
@@ -159,8 +150,15 @@ export default class extends Controller {
     if (this.stopUnlessDiscarded(event) && this.constructor.sendsItself(form)) form.reset()
   }
 
+  // The first visit after a form was sent from the lane is the one its answer proposes (or
+  // one that stops the send, as before any question): let pass once. A reload is never
+  // asked about and leaves that pass where it is.
   visit(event) {
-    if (this.sent || this.constructor.isReload(event.detail?.url, window.location.href)) return
+    if (this.constructor.isReload(event.detail?.url, window.location.href)) return
+    if (this.sent) {
+      this.sent = false
+      return
+    }
     this.stopUnlessDiscarded(event)
   }
 

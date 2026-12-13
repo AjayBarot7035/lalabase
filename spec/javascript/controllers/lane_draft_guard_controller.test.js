@@ -140,19 +140,20 @@ test('leaves Escape to another owner (a menu, the search, the assistant)', () =>
 })
 
 test('does not ask about the visit a form sent from the lane proposes, and asks again once the lane loaded it', () => {
-  const { controller, asked, timers } = build({ drafts: ['Text'] })
   const advance = { matches: (selector) => selector.includes('advance') }
-  controller.submitStart({ target: advance })
-  controller.submitEnd({ target: advance, detail: { success: true } })
-  controller.visit(event())
-  assert.deepEqual(asked, [])
+  const visited = build({ drafts: ['Text'] })
+  visited.controller.submitStart({ target: advance })
+  visited.controller.visit(event())
+  assert.deepEqual(visited.asked, [])
 
-  const before = timers.length
-  controller.frameLoad({ target: { id: 'ticket_pane' } })
-  assert.equal(timers.length, before + 1)
-  timers[before]()
-  controller.visit(event())
-  assert.equal(asked.length, 1)
+  const loaded = build({ drafts: ['Text'] })
+  loaded.controller.submitStart({ target: advance })
+  const before = loaded.timers.length
+  loaded.controller.frameLoad({ target: { id: 'ticket_pane' } })
+  assert.equal(loaded.timers.length, before + 1)
+  loaded.timers[before]()
+  loaded.controller.visit(event())
+  assert.equal(loaded.asked.length, 1)
 })
 
 test('asks before a link leaves past Turbo (target="_top", the way to the full view)', () => {
@@ -299,40 +300,49 @@ test('asks again at once when the form sent from the lane failed or found no lan
 
   const sent = build({ drafts: ['Text'] })
   sent.controller.submitStart({ target: advance })
-  sent.controller.submitEnd({ target: advance, detail: { success: true } })
+  sent.controller.submitEnd({ target: advance, detail: { success: true, fetchResponse: { isHTML: true } } })
   sent.controller.visit(event())
   assert.deepEqual(sent.asked, [])
 
   const reply = build({ drafts: ['Text'] })
   reply.controller.submitStart({ target: advance })
-  reply.controller.submitEnd({ target: advance, detail: { success: true } })
   reply.controller.submitEnd({ target: { matches: () => false }, detail: { success: false } })
   reply.controller.visit(event())
   assert.deepEqual(reply.asked, [])
 })
 
-// Review of PR 452: a message with files can take far longer to send than the pause of a
-// send. The visit its answer proposes comes after turbo:submit-end, however long the upload
-// took, and is no loss; a visit while the form is still on its way is somebody leaving, and
-// the upload with the draft would be gone without a word.
-test('asks about a visit while a form sent from the lane is on its way, never about the visit of its answer', () => {
+// Review of PR 452: a message with files can take far longer to send than any pause, and
+// the page of its answer can take long to arrive after its headers. The visit the answer
+// proposes is no loss, whenever it comes and whether turbo:submit-end came first or not;
+// it is let pass once, and the visit after it is asked about again. An answer that is no
+// page proposes no visit: the next one is asked about at once.
+test('lets the visit of a slow answer pass once, whenever it comes, and asks about the next', () => {
   const advance = { matches: (selector) => selector.includes('advance') }
+  const page = { success: true, fetchResponse: { isHTML: true } }
 
-  const slow = build({ drafts: ['Text'] })
-  slow.controller.submitStart({ target: advance })
-  for (const timer of slow.timers.splice(0)) timer() // the upload outlasts every pause
-  slow.controller.submitEnd({ target: advance, detail: { success: true } })
-  slow.controller.visit(event())
-  assert.deepEqual(slow.asked, [])
+  const before = build({ drafts: ['Text'] })
+  before.controller.submitStart({ target: advance })
+  for (const timer of before.timers.splice(0)) timer() // however long the upload takes
+  before.controller.visit(event()) // proposed before turbo:submit-end
+  before.controller.submitEnd({ target: advance, detail: page })
+  assert.deepEqual(before.asked, [])
 
-  const leaving = build({ drafts: ['Text'] })
-  leaving.controller.submitStart({ target: advance })
-  const away = event()
-  leaving.controller.visit(away)
-  assert.equal(leaving.asked.length, 1)
-  assert.equal(away.prevented, true)
+  const after = build({ drafts: ['Text'] })
+  after.controller.submitStart({ target: advance })
+  after.controller.visit(event({ detail: { url: 'http://x.test/org/o/inbox?notification=n1' } })) // a reload
+  after.controller.submitEnd({ target: advance, detail: page })
+  for (const timer of after.timers.splice(0)) timer() // the page of the answer arrives late
+  after.controller.visit(event())
+  assert.deepEqual(after.asked, [])
+  after.controller.visit(event())
+  assert.equal(after.asked.length, 1)
+
+  const stream = build({ drafts: ['Text'] })
+  stream.controller.submitStart({ target: advance })
+  stream.controller.submitEnd({ target: advance, detail: { success: true, fetchResponse: { isHTML: null } } })
+  stream.controller.visit(event())
+  assert.equal(stream.asked.length, 1)
 })
-
 
 test('captures outside clicks and form submissions on document and cleans both listeners up', () => {
   const f = build({ drafts: ['Text'] })
