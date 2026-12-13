@@ -1,9 +1,9 @@
 {
   "header": {
     "regenerate": "RAILS_ENV=test bin/rails mcp:contract",
-    "core_commit": "10204ef86d287c66873d3f9f49e5316f9b64728a",
+    "core_commit": "c5a6400170078cee290c3b93bda4dcb69377c506",
     "core_dirty": true,
-    "contract_sha256": "864376eade3802b005723c2b2f620aeb7064f608d41d715768efbf498c6c01a9"
+    "contract_sha256": "dae37df73571674e69001729119ad1842bae4c1ae3ee347f6a5c02532996192c"
   },
   "contract": {
     "mcp": {
@@ -5427,13 +5427,15 @@
                     "all_projects": true
                   }
                 ],
-                "api_version": "1.28.0",
+                "api_version": "1.29.0",
                 "capabilities": [
                   "all_people.list",
                   "all_people.show",
                   "app_session.revoke",
                   "app_sessions",
                   "conversations.create",
+                  "conversations.file",
+                  "conversations.file_preview",
                   "conversations.list",
                   "conversations.post",
                   "conversations.posts",
@@ -5528,13 +5530,15 @@
                     "all_projects": true
                   }
                 ],
-                "api_version": "1.28.0",
+                "api_version": "1.29.0",
                 "capabilities": [
                   "all_people.list",
                   "all_people.show",
                   "app_session.revoke",
                   "app_sessions",
                   "conversations.create",
+                  "conversations.file",
+                  "conversations.file_preview",
                   "conversations.list",
                   "conversations.post",
                   "conversations.posts",
