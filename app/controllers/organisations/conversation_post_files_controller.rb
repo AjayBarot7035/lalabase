@@ -28,21 +28,48 @@ module Organisations
 
     REVALIDATE = { public: false, must_revalidate: true }.freeze
 
-    # The body of an answer that can end badly. Rails closes the stream of an
-    # answer that failed after its first bytes like one that is complete, and a
+    # The stream of a file, which says how long the file is and never ends well
+    # without it. Rails drops the length of a streamed answer, and closes the
+    # stream of one that failed after its first bytes like a complete one: a
     # browser would keep the half file and have it confirmed by its validator
     # from then on. Raised where the web server reads, the connection is dropped
-    # without the end of the body, and a browser throws such an answer away.
-    module Breakable
-      class CutShort < StandardError; end
+    # before the promised length, and a browser throws such an answer away.
+    # ⚠️ EOFError and no other: Puma ends the connection for it without a word.
+    # For any other error it writes an answer of its own behind the bytes that
+    # are out, and these would fill the file up to its length.
+    module WholeFile
+      def promise(length)
+        @length = length
+        @written = 0
+      end
 
-      def cut_short!
-        @cut_short = true
+      def write(string)
+        unless @response.committed?
+          @response.headers['Content-Length'] = @length.to_s
+          @response.commit!
+        end
+        @written += string.bytesize
+        super
       end
 
       def each(&)
-        super.tap { raise CutShort, 'a file could not be read to its end' if @cut_short }
+        super.tap { break_off unless @written == @length }
       end
+
+      private
+
+      def break_off
+        Rails.logger.error("A file of #{@length} bytes ended after #{@written}")
+        raise EOFError, 'the file ended before its length'
+      end
+    end
+
+    # Rails streams to HTTP/1.1 alone, and that answer comes without the headers
+    # every other one has (nosniff among them). Asked in HTTP/1.0, as a proxy in
+    # front may do, a file of several pieces ended after the first. One kind of
+    # answer for both: with its length a file needs nothing of the newer version.
+    def self.make_response!(request)
+      ActionController::Live::Response.create.tap { |response| response.request = request }
     end
 
     # The login first, ahead of the language: choosing the language loads the
@@ -52,8 +79,7 @@ module Organisations
     prepend_before_action :authenticate_user!
     # A preview is asked for by the page, also by one nobody looks at (a message
     # that arrived). It keeps no session alive and is no sign of the person.
-    # Before the login, which is what moves the clock of the session.
-    prepend_before_action :leave_the_session_clock, only: :preview
+    prepend_before_action :leave_the_session, only: :preview
     skip_before_action :touch_last_seen, only: :preview
     # The organisation is the one of the address, and one the person is not an
     # active member of is not found (set_organisation). The session's
@@ -109,18 +135,8 @@ module Organisations
       # this one it is no use, and the whole file is the answer.
       held = request.headers['If-Range']
       request.delete_header('HTTP_RANGE') if held.present? && held != response.etag
+      response.stream.extend(WholeFile).promise(blob.byte_size)
       send_file_bytes(blob)
-    end
-
-    # Marked before the stream is closed (send_stream closes it on the way out).
-    def send_stream(**)
-      response.stream.extend(Breakable)
-      super do |stream|
-        yield stream
-      rescue StandardError
-        stream.cut_short!
-        raise
-      end
     end
 
     # An answer without a file (404, 416, an error before the first byte) says
@@ -133,8 +149,11 @@ module Organisations
       super
     end
 
-    def leave_the_session_clock
-      request.env['devise.skip_trackable'] = true
+    # Read and never written back, the clock that Devise moves included. The
+    # session is the cookie, and the first picture takes a moment to make: an
+    # answer that arrives late would put back the session it was asked with.
+    def leave_the_session
+      request.session_options[:skip] = true
     end
   end
 end

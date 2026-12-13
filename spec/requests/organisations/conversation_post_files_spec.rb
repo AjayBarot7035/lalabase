@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
-require 'net/http'
+require 'socket'
 
 # What:  the two addresses of a file of a message,
 #        GET /org/:organisation_id/conversations/:conversation_id/posts/:post_id/files/:id and
@@ -60,6 +60,12 @@ RSpec.describe 'The files of a conversation', :ci_guard, type: :request do
   def told_headers
     response.headers.to_h.transform_keys(&:downcase)
             .except('x-request-id', 'x-runtime', 'set-cookie', 'content-security-policy-report-only', 'server-timing')
+  end
+
+  # With a page first, as in a browser: a picture writes no session (a login included).
+  def enter(person)
+    sign_in person
+    get organisation_conversations_path(north)
   end
 
   def answers(file, **ids) = [answer(original(file, **ids)), answer(preview(file, **ids))]
@@ -213,7 +219,7 @@ RSpec.describe 'The files of a conversation', :ci_guard, type: :request do
   end
 
   describe 'a file that is gone' do
-    before { sign_in reader }
+    before { enter reader }
 
     it 'is not found without its attachment' do
       in_org(north) { ActiveStorage::Attachment.where(record: picture).delete_all }
@@ -412,6 +418,19 @@ RSpec.describe 'The files of a conversation', :ci_guard, type: :request do
       expect(response.body).to include('Unterhaltung gelöscht.')
     end
 
+    # The session is the cookie, and making a picture takes a moment: an answer that arrives
+    # late would put back the session it was asked with.
+    it 'is not written back by a picture' do
+      post_with_files
+      sign_in reader
+      get organisation_conversations_path(north)
+
+      get preview(picture)
+      expect([response.status, response.headers['Set-Cookie']]).to eq([200, nil])
+      get preview(picture), headers: { 'If-None-Match' => response.headers['ETag'] }
+      expect([response.status, response.headers['Set-Cookie']]).to eq([304, nil])
+    end
+
     # A preview is a request of the page: pictures that arrive in a page nobody looks at
     # would keep its session open for good. The file itself is opened by a person.
     it 'is kept alive by a file that is opened, never by a picture the page loads' do
@@ -435,8 +454,8 @@ RSpec.describe 'The files of a conversation', :ci_guard, type: :request do
 
     it 'says nothing about the presence of a person when a page loads a picture' do
       post_with_files
+      enter reader
       reader.update_columns(last_seen_at: 2.days.ago)
-      sign_in reader
 
       expect { get preview(picture) }.not_to(change { reader.reload.last_seen_at })
       expect { get original(note) }.to(change { reader.reload.last_seen_at })
@@ -461,26 +480,51 @@ RSpec.describe 'The files of a conversation', :ci_guard, type: :request do
       expect(answer(original(note, id: SecureRandom.uuid))).to eq(not_found)
     end
 
-    # Through the web server: what a browser is told about the end of an answer is its word.
-    # An answer that ended well would be kept, and its validator confirmed from then on.
-    it 'breaks off an answer whose file cannot be read to its end, so no browser keeps the half' do
-      path = original(note)
-      sign_in reader
-      get organisation_conversations_path(north)
-      session_cookie = Array(response.headers['Set-Cookie']).flat_map(&:lines).map { |line| line.split(';').first }.join('; ')
-      server = Capybara::Server.new(Rails.application, host: '127.0.0.1').boot
-      fetch = lambda do
-        Net::HTTP.start(server.host, server.port, max_retries: 0) do |http|
-          http.get(path, 'Host' => 'www.example.com', 'Cookie' => session_cookie, 'Accept-Encoding' => 'identity')
+    # Through the web server, in both versions of the protocol: a proxy in front may speak the
+    # older one. The specs above ask like HTTP/1.0 and never see what a browser is sent.
+    def fetch(path, version: '1.1')
+      @server ||= Capybara::Server.new(Rails.application, host: '127.0.0.1').boot
+      @session_cookie ||= Array(response.headers['Set-Cookie']).flat_map(&:lines).map { |line| line.split(';').first }.join('; ')
+      socket = TCPSocket.new(@server.host, @server.port)
+      socket.write("GET #{path} HTTP/#{version}\r\nHost: www.example.com\r\nCookie: #{@session_cookie}\r\nConnection: close\r\n\r\n")
+      head, body = socket.read.b.split("\r\n\r\n".b, 2)
+      [head.lines.first[/\d{3}/].to_i, head.lines.drop(1).to_h { |line| line.chomp.downcase.split(': ', 2) }, body]
+    ensure
+      socket&.close
+    end
+
+    it 'hands over a file of several pieces whole, with its length and the headers every answer has' do
+      pieces = ['a' * 70_000, 'b' * 70_000, 'c' * 10]
+      file = files_of(send_files(conversation, io_file(pieces.join, 'lang.txt'))).first
+      path = original(file)
+      enter reader
+      allow(ActiveStorage::Blob.service).to receive(:download) do |_key, &block|
+        pieces.each do |piece|
+          block.call(piece)
+          sleep 0.05
         end
       end
-      expect(fetch.call).to have_attributes(code: '200', body: 'Zeile eins')
 
-      allow(ActiveStorage::Blob.service).to receive(:download) do |_key, &block|
-        block.call('Zeile')
-        raise Errno::EIO
+      %w[1.1 1.0].each do |version|
+        status, headers, body = fetch(path, version: version)
+        expect([status, body.bytesize, headers['content-length']]).to eq([200, 140_010, '140010']), "HTTP/#{version}"
+        expect(headers).to include('x-content-type-options' => 'nosniff', 'x-frame-options' => 'sameorigin')
       end
-      expect { fetch.call }.to raise_error(EOFError)
+    end
+
+    # What a browser is told about the length of an answer is its word. An answer that ended
+    # well would be kept, and its validator confirmed from then on.
+    it 'never ends an answer well whose file cannot be read to its end' do
+      path = original(note)
+      enter reader
+      expect(fetch(path)).to match([200, include('content-length' => '10'), 'Zeile eins'])
+
+      broken = { 'an error' => ->(_key, &block) { block.call('Zeile') && raise(Errno::EIO) }, 'a short file' => ->(_key, &block) { block.call('Zeile') } }
+      broken.values.product(%w[1.1 1.0]).each do |download, version|
+        allow(ActiveStorage::Blob.service).to receive(:download, &download)
+        _status, headers, body = fetch(path, version: version)
+        expect([headers['content-length'], body.bytesize]).to eq(['10', 5])
+      end
     end
 
     it 'leads a request without a login, a session that timed out and one signed out elsewhere to the login' do
