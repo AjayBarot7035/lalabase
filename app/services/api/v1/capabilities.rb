@@ -109,7 +109,12 @@ module Api
       # organisation: conversations are on in every one. The field stays, a value
       # that no longer varies, and listed_elsewhere=exclude on notifications.list
       # leaves out the rows about a conversation in every organisation.
-      API_VERSION = '1.27.1'
+      # 1.28.0 adds organisation_meetings.list: the meetings of one organisation
+      # across its projects, the rows of meetings.list with `project` (id, name)
+      # and `mine` on each, q and pages as there, and mine=1 for the meetings the
+      # token's owner created or takes part in with the account. It holds the
+      # meetings meetings.show opens for the same token.
+      API_VERSION = '1.28.0'
 
       # name => [verb, path as the router spells it]
       ENDPOINTS = {
@@ -123,6 +128,7 @@ module Api
         'people.list' => ['GET', '/api/v1/organisations/:organisation_id/people'],
         'people.show' => ['GET', '/api/v1/organisations/:organisation_id/people/:id'],
         'meetings.create' => ['POST', '/api/v1/organisations/:organisation_id/meetings'],
+        'organisation_meetings.list' => ['GET', '/api/v1/organisations/:organisation_id/meetings'],
         'terms.list' => ['GET', '/api/v1/organisations/:organisation_id/terms'],
         'projects.list' => ['GET', '/api/v1/projects'],
         'projects.ticket_attribute_definitions' => ['GET', '/api/v1/projects/:id/ticket_attribute_definitions'],

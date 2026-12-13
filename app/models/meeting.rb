@@ -208,6 +208,24 @@ class Meeting < ApplicationRecord
     Meetings::ParticipantFilter.call(all, [name])
   }
 
+  # The meetings a person counts as their own: they created it, or take part in it with
+  # their account: a participant row with their user_id, or one linked to their own row of
+  # the people list (person_id of a row whose user_id is theirs: the row was linked to the
+  # account after the participant was linked to it, or the participant was linked to the row
+  # while its member was deactivated, and the member came back), as Meetings::AccountParticipants and
+  # People::Contacts count it. A contact of nobody's account or a name alone counts for
+  # nobody, whatever the name says. For an active member of the current tenant, which both
+  # callers have checked: the people rows are read in that tenant. A subquery, not a join,
+  # so a meeting its person created and takes part in stands once. Shared by the overview's
+  # open suggestions (Overview::Today) and `mine` of the organisation list
+  # (Meetings::OrganisationList, which also asks the same of a row it loaded). Only
+  # narrows: the caller composes it onto a policy scope.
+  scope :own_by, lambda { |user|
+    taking_part = MeetingParticipant.where(user_id: user.id)
+                                    .or(MeetingParticipant.where(person_id: Person.where(user_id: user.id).select(:id)))
+    where(creator_id: user.id).or(where(id: taking_part.select(:meeting_id)))
+  }
+
   # Removes a leading YAML frontmatter block (FRONTMATTER_BLOCK) from `text`. Pure
   # function (mirrors MeetingParticipant.normalize_name) so display, the excerpt and
   # summary_source share ONE codepath — the raw value in the DB / edit textarea is

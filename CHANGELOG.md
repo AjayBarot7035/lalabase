@@ -33,6 +33,13 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
   notified. A copy somebody downloaded before stays with them.
 - Files of messages are shown in the web only. The token API, MCP and the mail about new
   messages stay as they were and neither take nor show files.
+- The REST API lists the meetings of one organisation across its projects, as "Alle
+  Meetings" does on the web: `GET /api/v1/organisations/:organisation_id/meetings` with
+  search and pages like the list of a project, and `mine=1` for the meetings the token's
+  owner created or takes part in with their account. Each row names its project (`project`
+  with `id` and `name`) and says whether it is the owner's own (`mine`). The list holds the
+  meetings `GET /api/v1/meetings/:id` opens for the same token. Capability
+  `organisation_meetings.list`, API version 1.28.0.
 
 ### Changed
 

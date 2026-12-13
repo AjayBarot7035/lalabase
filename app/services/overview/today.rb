@@ -153,12 +153,10 @@ module Overview
         project_ids = open_work.project_ids &
                       AccessCheck::ProjectAccessService.accessible_project_ids(user, organisation, action: :write,
                                                                                                    area: :meetings)
-        mine = Meeting.where(creator_id: user.id)
-                      .or(Meeting.where(id: MeetingParticipant.where(user_id: user.id).select(:meeting_id)))
         Meeting.joins(:meeting_ticket_suggestions)
                .merge(MeetingTicketSuggestion.open)
                .where(project_id: project_ids, occurred_at: MEETING_DAYS.days.ago..)
-               .where(id: mine.select(:id))
+               .where(id: Meeting.own_by(user).select(:id))
       end
     end
 

@@ -13,6 +13,9 @@
 #   knowledge and meetings lists (Knowledge::Lookup, strict: true). One rule and one wording
 #   for them all, in the language of the moment (the token owner's on a token request).
 #
+# .rows_of cuts the page out of a relation whose total the caller counted, for the lists that
+# read one relation (the meetings of a project and of an organisation).
+#
 # Three lists keep a rule of their own: the inbox (Notifications::InboxQuery clamps per_page
 # and reads a page below 1 as 1), the posts of a ticket (Tickets::Reading, which may clamp
 # posts_per_page) and the MCP tool list_projects (clamps per_page).
@@ -61,6 +64,15 @@ class ListPaging
 
     shown = value.is_a?(String) || value.is_a?(Numeric) ? " #{value.to_s.truncate(QUOTED_LENGTH).inspect}" : ''
     raise InvalidArgument, I18n.t('services.list_paging.invalid_number', name: name, shown: shown, max: max)
+  end
+
+  # => Array, the rows of one page of a relation whose total the caller has counted. A page
+  # beyond the total reads no rows: the meetings lists of a project and of an organisation.
+  def self.rows_of(rows, page:, per_page:, total:)
+    offset = (page - 1) * per_page
+    return [] if offset >= total
+
+    rows.limit(per_page).offset(offset).to_a
   end
 
   def self.scalar(value, name:)

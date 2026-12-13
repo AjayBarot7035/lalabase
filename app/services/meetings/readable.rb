@@ -19,7 +19,10 @@ module Meetings
   # Each door marks the authorization its own way (the controller's `authorize`, the tool's
   # `authorize!`); this gate has already decided by then.
   #
-  # Entry point: call
+  # A list asks the same thing of many meetings at once (.relation, API 1.28.0): the
+  # meetings of one organisation this gate opens, as a relation a caller may only narrow.
+  #
+  # Entry point: call, relation
   module Readable
     # Yields the meeting inside its organisation's tenant and answers true, or answers false
     # without yielding.
@@ -36,6 +39,24 @@ module Meetings
         yield meeting
         true
       end
+    end
+
+    # What .call opens in the organisation of the current tenant, for a list: the policy
+    # scope, and of it the projects the token reaches (nil from the reach: every project of
+    # the organisation; an organisation outside the reach has no project, so nothing). The
+    # caller has opened the organisation through the token and set its tenant.
+    #
+    # No show? per row: for a meeting the scope and show? are one rule in two forms
+    # (ProjectAccessService: an active member, an account admin everything, anybody else the
+    # projects that are not archived and whose meetings they read). The guard of the list
+    # compares its pages with what .call opens, meeting by meeting.
+    #
+    # `token` is required: without it the reach would not narrow, and a token limited to
+    # some projects would list them all.
+    def self.relation(user:, token:)
+      project_ids = token.reach.project_ids_for(ActsAsTenant.current_tenant&.id)
+      meetings = Pundit.policy_scope!(user, Meeting)
+      project_ids.nil? ? meetings : meetings.where(project_id: project_ids)
     end
 
     def self.read(id, project_id, user:, token:)

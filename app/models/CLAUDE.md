@@ -119,7 +119,9 @@ inferred from the directory layout — this map groups them:
   Since S2a (26 October 2026), `meeting_participant.person_id` (FK, nullified when the
   person is deleted) points to a row; `belongs_to :person` precedes `acts_as_tenant`, and a validation
   keeps the person in the same org. A member still uses `user_id`. Only `People::Contacts`
-  reads a person's meetings and “Last contact” (`app/services/CLAUDE.md`).
+  reads a person's meetings and “Last contact” (`app/services/CLAUDE.md`); `Meeting.own_by`
+  asks the same two keys for one reader's own meetings (the overview's open suggestions and
+  `mine` of the organisation meeting list), a row of the people list only when it is the reader's.
   Since S2b (27 October 2026), only `Actors::LinkMeetingParticipant` sets `person_id` (dialog on
   participant chips, `MeetingParticipantLinksController`): ONE key per participant,
   a member via `user_id`, a contact (including a deactivated member's row)

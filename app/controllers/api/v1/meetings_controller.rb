@@ -8,6 +8,9 @@ module Api
     # meeting then lands in the inbox. The rule is Meetings::Intake, shared with
     # the MCP tool create_meeting; the write is Actors::SaveMeeting.
     #
+    # GET on that path, the meetings of the organisation across its projects, is
+    # OrganisationMeetingsController's (API 1.28.0).
+    #
     # GET /api/v1/projects/:project_id/meetings and GET /api/v1/meetings/:id (REST R8)
     # read through the web list's Meetings::ListQuery and Meetings::Readable (the gate shared
     # with the MCP tool get_meeting); the
@@ -35,7 +38,7 @@ module Api
         ActsAsTenant.with_tenant(project.organisation) do
           rows = Meetings::ListQuery.call(scope: policy_scope(project.meetings), search: options.query)
           total = rows.count(:all)
-          page = page_of(rows, options, total).to_a
+          page = ListPaging.rows_of(rows, page: options.page, per_page: options.per_page, total: total)
           person_ref.preload(page.map(&:creator))
           render json: { data: page.map { |meeting| Meetings::Serializer.summary(meeting, person_ref: person_ref) },
                          meta: { page: options.page, per_page: options.per_page, total: total } }
@@ -68,14 +71,6 @@ module Api
       end
 
       private
-
-      # A page beyond the total reads no rows.
-      def page_of(rows, options, total)
-        offset = (options.page - 1) * options.per_page
-        return [] if offset >= total
-
-        rows.limit(options.per_page).offset(offset)
-      end
 
       def invalid_input(exception)
         render_error(error: 'invalid_input', code: 'invalid_input', message: exception.message,

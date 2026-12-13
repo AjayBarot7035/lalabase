@@ -69,4 +69,47 @@ RSpec.describe ListPaging, :ci_guard do
       end
     end
   end
+
+  # The page cut of the meeting lists of a project and of an organisation. The relation is a
+  # double: whether a page beyond the total asks the database is the rule, not its rows.
+  describe '.rows_of' do
+    def relation_answering(rows)
+      relation = instance_double(ActiveRecord::Relation)
+      allow(relation).to receive(:limit).and_return(relation)
+      allow(relation).to receive(:offset).and_return(relation)
+      allow(relation).to receive(:to_a).and_return(rows)
+      relation
+    end
+
+    it 'reads the page that starts at the last row: offset one below the total' do
+      relation = relation_answering(%w[last])
+
+      expect(described_class.rows_of(relation, page: 3, per_page: 2, total: 5)).to eq(%w[last])
+      expect(relation).to have_received(:limit).with(2)
+      expect(relation).to have_received(:offset).with(4)
+    end
+
+    it 'reads nothing for the page that starts exactly at the total' do
+      relation = relation_answering([])
+
+      expect(described_class.rows_of(relation, page: 3, per_page: 2, total: 4)).to eq([])
+      expect(relation).not_to have_received(:limit)
+      expect(relation).not_to have_received(:to_a)
+    end
+
+    it 'reads nothing for a page further out, nor for an empty list' do
+      relation = relation_answering([])
+
+      expect(described_class.rows_of(relation, page: 4, per_page: 2, total: 5)).to eq([])
+      expect(described_class.rows_of(relation, page: 1, per_page: 10, total: 0)).to eq([])
+      expect(relation).not_to have_received(:to_a)
+    end
+
+    it 'reads the first page from the first row' do
+      relation = relation_answering(%w[a b])
+
+      expect(described_class.rows_of(relation, page: 1, per_page: 2, total: 2)).to eq(%w[a b])
+      expect(relation).to have_received(:offset).with(0)
+    end
+  end
 end
