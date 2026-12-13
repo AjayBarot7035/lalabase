@@ -12,7 +12,7 @@ require 'rails_helper'
 # Why: the list reads across projects and its search matches inside transcripts. It has to
 #   hold exactly the meetings GET /api/v1/meetings/:id shows the same token, organisation by
 #   organisation: in the rows, in the hits of a search and in every total.
-RSpec.describe 'REST meetings of an organisation', :ci_guard, type: :request do
+RSpec.describe 'REST meetings of an organisation', :ci_guard, :real_transactions, type: :request do
   let(:organisation) { create(:organisation) }
   let(:other) { create(:organisation) }
   let(:project) { new_project(name: 'Website') }
@@ -736,6 +736,113 @@ RSpec.describe 'REST meetings of an organisation', :ci_guard, type: :request do
       expect(ids).to eq([created.id, joined.id])
       list('?mine=1&q=budget', owner: other, pat: pat)
       expect(ids).to eq([own_there.id])
+    end
+  end
+
+  describe 'one snapshot per request' do
+    count_sql = /SELECT COUNT\(\*\) FROM "meetings"/
+
+    # sql.active_record fires after the statement, before Rails preloads the next
+    # association. Wait here for the other connection to commit, even on a fast run.
+    def list_with_change_after(statement, query, &change)
+      pat = token
+      reading = Thread.current
+      writer = writer_pid = nil
+      inject = lambda do |*, payload|
+        next if writer || Thread.current != reading || !payload[:sql].match?(statement)
+
+        writer, writer_pid = in_thread(tenant: organisation, &change)
+        expect(writer_pid).not_to eq(backend_pid)
+        values_of(writer)
+      end
+
+      ActiveSupport::Notifications.subscribed(inject, 'sql.active_record') { list(query, pat: pat) }
+      expect(writer).to be_present, "request never ran #{statement.inspect}"
+      expect(response).to have_http_status(:ok)
+    ensure
+      stop([writer], [writer_pid], nil) if writer&.alive?
+    end
+
+    it 'checks membership in the same snapshot as the organisation lookup' do
+      held = meeting
+      membership = within(organisation) { Membership.find_by!(user: reader, organisation: organisation) }
+
+      list_with_change_after(/FROM "organisations" WHERE "organisations"\."id"/, '') { membership.update!(active: false) }
+
+      expect(ids).to eq([held.id])
+      expect(list).to have_http_status(:not_found)
+    end
+
+    # Starting a transaction at the count would pass the second case alone.
+    # The policy already has the project ids in a Ruby array by then.
+    {
+      'the project id lookup' => /SELECT "project_permissions"\."project_id" FROM "project_permissions"/,
+      'the count' => count_sql
+    }.each do |moment, statement|
+      it "excludes new meetings when access is revoked after #{moment}" do
+        author = member
+        grant(author, project, meetings: 'read_write')
+        original = meeting(creator: author)
+        permission = within(organisation) { ProjectPermission.find_by!(user: reader, project: project) }
+        added = nil
+
+        list_with_change_after(statement, '?per_page=1') do
+          # Separate commits. The reader never had access to this newer meeting.
+          permission.update!(meetings_access: 'no_access')
+          added = Meeting.create!(project: original.project, creator: author, title: 'After revocation', occurred_at: Time.current)
+        end
+
+        expect(ids).to eq([original.id])
+        expect(total).to eq(1)
+        expect(read("/api/v1/meetings/#{added.id}")).to have_http_status(:not_found)
+        expect(list).to have_http_status(:ok)
+        expect(total).to eq(0)
+      end
+    end
+
+    {
+      'the count' => count_sql,
+      'the page' => /SELECT "meetings"\."id", .* FROM "meetings".* LIMIT /,
+      'the participant preload' => /SELECT "meeting_participants"\.\* FROM "meeting_participants"/
+    }.each do |moment, statement|
+      it "keeps the count, page and mine flag together when a participant leaves after #{moment}" do
+        held = meeting
+        participant = takes_part(held, user: reader, display_name: 'Rita Reader')
+
+        list_with_change_after(statement, '?mine=1') { participant.destroy! }
+
+        expect(total).to eq(1)
+        expect(rows.pluck('id', 'mine')).to eq([[held.id, true]])
+        expect(list('?mine=1')).to have_http_status(:ok)
+        expect(total).to eq(0)
+      end
+    end
+
+    it 'keeps the mine flag when the linked person disappears just before the people lookup' do
+      person = within(organisation) { create(:person, organisation: organisation, name: 'Rita Reader', user: reader) }
+      held = meeting
+      takes_part(held, person: person, display_name: person.name)
+
+      list_with_change_after(/SELECT "projects"\."id", "projects"\."name" FROM "projects"/, '?mine=1') { person.destroy! }
+
+      expect(rows.pluck('id', 'mine')).to eq([[held.id, true]])
+      expect(list('?mine=1')).to have_http_status(:ok)
+      expect(total).to eq(0)
+    end
+
+    it 'keeps the original 25 rows when a new participant would push the last row onto page two' do
+      original = Array.new(25) { |i| meeting(creator: reader, occurred_at: (i + 1).days.ago) }
+      newer = meeting(occurred_at: 1.hour.ago)
+
+      list_with_change_after(count_sql, '?mine=1&per_page=25') do
+        MeetingParticipant.create!(meeting: newer, user: reader, display_name: 'Rita Reader')
+      end
+
+      expect(total).to eq(25)
+      expect(ids).to eq(original.map(&:id))
+      expect(list('?mine=1&per_page=25&page=2')).to have_http_status(:ok)
+      expect(total).to eq(26)
+      expect(ids).to eq([original.last.id])
     end
   end
 
