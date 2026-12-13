@@ -33,6 +33,7 @@ export default class extends Controller {
   // the last answer of its `recipients` route that was the one asked for).
   connect() {
     this.shown = this.hasOrganisationTarget ? this.organisationTarget.value || null : null
+    this.chosen = this.shown
   }
 
   choose() {
@@ -42,9 +43,12 @@ export default class extends Controller {
 
     this.element.action = chosen ? chosen.dataset.createUrl : ""
     this.loading = null
-    // The files of the message were chosen for the organisation shown so far
-    // (message_files_controller drops them when that one is left).
-    this.dispatch("moved", { detail: { from, to: chosen ? chosen.value : null } })
+    // The files of the message were chosen while the organisation chosen before stood
+    // in "In", whether or not its part of the form had arrived (message_files_controller
+    // drops them when that one is left).
+    const left = this.chosen
+    this.chosen = chosen ? chosen.value : null
+    this.dispatch("moved", { detail: { from: left, to: this.chosen } })
     if (this.hasSubmitTarget) this.submitTarget.disabled = !chosen || this.hasRecipientsTarget
     if (this.hasHintTarget) this.hintTarget.classList.toggle("hidden", Boolean(chosen))
     if (this.hasReasonTarget) this.reasonTarget.classList.toggle("hidden", Boolean(chosen))

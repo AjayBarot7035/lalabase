@@ -226,6 +226,30 @@ RSpec.describe 'Files of a message sent from the web forms', :ci_guard, type: :r
       expect(flash[:alert]).not_to include(I18n.t('views.organisations.conversations.files.reselect'))
     end
 
+    it 'keeps the names of the files out of the parameter log' do
+      filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+      logged = filter.filter('post' => { 'body' => 'Text', 'files' => [upload('x', 'vertrauliche-notiz.txt')] },
+                             'profiles' => 'bleibt')
+
+      expect(logged.inspect).not_to include('vertrauliche-notiz')
+      expect(logged['post']['body']).to eq('Text')
+      expect(logged['profiles']).to eq('bleibt')
+    end
+
+    # The flash travels in the session cookie: a refusal of the files names a file, so the
+    # alert of a page without a script says "not sent" and leaves the writer's sentence out.
+    it 'names no file in the alert of a page without a script' do
+      stub_const('Lalabase::UploadLimits::MAX_FILE_BYTES', 10)
+
+      reply({ post: { body: 'Ohne Skript', files: [upload('x' * 11, 'vertrauliche-notiz.txt')] } },
+            headers: { 'Accept' => 'text/html' })
+
+      expect(response).to have_http_status(:see_other)
+      expect(flash[:alert]).not_to include('vertrauliche-notiz')
+      expect(flash[:alert]).to eq([I18n.t('views.organisations.conversations.composer.not_sent'),
+                                   I18n.t('views.organisations.conversations.files.reselect')].join(' '))
+    end
+
     it 'stores no file for somebody who does not read the conversation (the 404 of a conversation that does not exist)' do
       sign_in outsider
       nothing_written { reply(post: { body: 'Fremd', files: [upload('x', 'x.txt')] }) }

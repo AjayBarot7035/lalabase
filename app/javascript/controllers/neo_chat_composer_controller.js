@@ -25,6 +25,8 @@ export default class extends Controller {
     if (event.key !== "Enter" || event.shiftKey || event.isComposing) return
 
     event.preventDefault()
+    // A held Enter repeats: only the first press sends.
+    if (event.repeat) return
     if (this.empty()) return
 
     this.element.requestSubmit()

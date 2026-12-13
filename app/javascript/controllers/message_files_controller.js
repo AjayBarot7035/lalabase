@@ -113,19 +113,28 @@ export default class extends Controller {
   // way would make Turbo cancel the first, whose message the server may already have
   // written), and the files go into the input before Turbo reads the form.
   submit(event) {
-    if (this.element.getAttribute("aria-busy") === "true") {
+    // Held back (the translate button waits for its answer): nothing leaves, and the
+    // input stays empty for a snapshot of the page.
+    if (event.defaultPrevented) return
+    if (this.sent || this.element.getAttribute("aria-busy") === "true") {
       event.preventDefault()
       event.stopImmediatePropagation()
       return
     }
+    this.sent = true
     if (this.writable && this.hasInputTarget) this.constructor.fill(this.inputTarget, this.files)
   }
 
   // The answer came: the input is emptied again (the files stay chosen until a sent
   // message draws a new paperclip). A 413 nobody explained (the plain text of a limit in
   // front of the application) is said here, so a refusal never looks like nothing.
+  // Sent stays set after a success: Turbo marks the form idle when the answer arrives,
+  // before it draws it, and a second Enter in that moment would send the same message
+  // again. The answer of a sent message draws a new form (a new controller); a refusal
+  // opens this one again.
   submitted(event) {
     if (this.writable && this.hasInputTarget) this.inputTarget.value = ""
+    if (event.detail?.success !== true) this.sent = false
     const response = event.detail?.fetchResponse
     if (event.detail?.success === false && response &&
         silentTooLarge(response.statusCode, response.header?.("Content-Type"))) {

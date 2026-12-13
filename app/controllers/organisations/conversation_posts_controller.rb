@@ -86,6 +86,9 @@ module Organisations
     # The text stays in the field and the reason stands beside it; the files
     # stay in the field the page holds (ConversationMessageFiles). Without a
     # script the page is drawn anew and cannot keep them: the alert says so.
+    # The alert travels in the session cookie, so it carries only the fixed
+    # sentences of the writer's own refusals; a refusal of the files names a
+    # file and becomes "not sent".
     def refused(result)
       @error = result.errors.to_sentence
       @body = body.to_s
@@ -93,11 +96,18 @@ module Organisations
       respond_to do |format|
         format.turbo_stream { render :refused, status: :unprocessable_content }
         format.html do
-          alert = [@error, (t('views.organisations.conversations.files.reselect') if kept[:reselect])]
+          reason = own_refusal?(result) ? @error : t('views.organisations.conversations.composer.not_sent')
+          alert = [reason, (t('views.organisations.conversations.files.reselect') if kept[:reselect])]
           redirect_to organisation_conversation_path(current_organisation, @conversation),
                       alert: alert.compact.join(' '), status: :see_other
         end
       end
+    end
+
+    # A refusal of Actors::PostToConversation itself (services.actors.conversations.<code>):
+    # a fixed sentence that names nothing the reply carried.
+    def own_refusal?(result)
+      result.code.present? && I18n.exists?("services.actors.conversations.#{result.code}")
     end
   end
 end

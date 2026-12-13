@@ -207,5 +207,16 @@ test('says which organisation the files of the message were chosen for when "In"
 
   select.value = ''
   controller.choose()
-  assert.equal(JSON.stringify(controller.dispatched.at(-1)), JSON.stringify(['moved', { from: 'north', to: null }]))
+  assert.equal(JSON.stringify(controller.dispatched.at(-1)), JSON.stringify(['moved', { from: 'south', to: null }]))
+})
+
+test('names the organisation chosen before also while its part of the form has not arrived', () => {
+  const { controller, select } = build()
+
+  select.value = 'north'
+  controller.choose()
+  // South is chosen before the answer for the north came: the files were chosen in the north.
+  select.value = 'south'
+  controller.choose()
+  assert.equal(JSON.stringify(controller.dispatched.at(-1)), JSON.stringify(['moved', { from: 'north', to: 'south' }]))
 })

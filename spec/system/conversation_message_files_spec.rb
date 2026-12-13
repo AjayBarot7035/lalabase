@@ -249,7 +249,8 @@ RSpec.describe 'Files sent with a message', type: :system do
       expect(ActsAsTenant.with_tenant(south) { Conversation.where(creator_id: ada.id).count }).to eq(0)
     end
 
-    it 'counts files as a draft: the lane asks before it closes, "no" keeps them and "yes" drops them' do
+    # "Yes" closes the lane, and the form with it; a form drawn later has a field of its own.
+    it 'counts files as a draft: the lane asks before it closes, "no" keeps them and "yes" leaves none behind' do
       sign_in ada
       visit organisation_conversations_path(north, new: 'conversation')
       expect(page).to have_css('#ticket_pane #new_conversation_form')
@@ -260,7 +261,14 @@ RSpec.describe 'Files sent with a message', type: :system do
       expect(chips('#new_conversation_form')).to eq(['entwurf.txt'])
 
       accept_confirm { find('body').send_keys(:escape) }
-      expect(page).to have_no_css('#new_conversation_form')
+      expect(page).to have_no_css('[data-message-file]')
+      # Whatever form the page draws next (a list without conversations offers a new one)
+      # holds no file of the dropped draft.
+      held = page.evaluate_script(<<~JS)
+        Array.from(document.querySelectorAll('[data-message-files-target="holder"]'))
+             .map((holder) => (holder.messageFiles || []).length)
+      JS
+      expect(held).to all(eq(0))
       visit organisation_conversations_path(north, new: 'conversation')
       expect(page).to have_css('#ticket_pane #new_conversation_form')
       expect(chips('#new_conversation_form')).to eq([])
