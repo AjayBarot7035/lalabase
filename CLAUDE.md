@@ -1003,9 +1003,9 @@ guard stood before the first reader did.
       asked by the DELETE door and again by its actor under the lock.
     * **The streaming is shared with `FileDownloadsController`** (`FileStreaming`): the stream, a
       byte range, the sign-in asked in the streaming thread, one 404. It decides nothing about
-      rights. What the four doors share on top of it is `ConversationFileDelivery` (the stored
-      bytes, the validator, `WholeFile`, `no-store` for an answer without a file): one rule for
-      the cache and the length, whoever asks. A type Rails does not serve inline (HTML, SVG) is a download there, whatever type
+      rights. What the two controllers of the four addresses share on top of it is
+      `ConversationFileDelivery` (the stored bytes, the validator, `WholeFile`, `no-store` for an
+      answer without a file): one rule for the cache and the length, whoever asks. A type Rails does not serve inline (HTML, SVG) is a download there, whatever type
       the sender named.
     * ⚠️ **The sign-in is asked before the language** (`prepend_before_action :authenticate_user!`):
       choosing the language loads the user, and a session that timed out is thrown right there,
@@ -1425,7 +1425,10 @@ guard stood before the first reader did.
     row, the log no body. A delivery that fails for such a mail (`keeps_content?` false) keeps
     only the class of the error, in the log row, the warning line and what the job raises
     (`EmailDeliveryJob#failure_detail`, `#raise_failure`: an SMTP answer can quote an address
-    or a line of the mail; `retry_on` still counts per rule). Guard:
+    or a line of the mail; `retry_on` still counts per rule). ⚠️ Not covered: Rails' own lines
+    of ActionMailer, the failed delivery with its error text at info level and the whole mail at
+    debug level; production logs from warn (`RAILS_LOG_LEVEL`), so neither is written there
+    unless an operator lowers it. Guard:
     `spec/jobs/conversations/mail_files_delivery_spec.rb` (`:ci_guard`).
     Whether it goes at all is `Conversations::MailGate` (the person's answer and a stop after
     failed deliveries, a muted conversation), asked where a clock starts, where the
