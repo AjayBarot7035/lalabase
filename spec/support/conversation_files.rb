@@ -7,10 +7,16 @@
 #     include UploadFiles
 #     include ConversationFiles
 module ConversationFiles
-  # A queue that takes no job: the queue database is away.
+  # A queue that takes no job: the queue database is away. `error` is the class it raises
+  # (Solid Queue wraps what its insert raises in SolidQueue::Job::EnqueueError).
   class RefusingQueueAdapter < ActiveJob::QueueAdapters::TestAdapter
-    def enqueue(*) = raise(ActiveRecord::ConnectionNotEstablished, 'queue database away')
-    def enqueue_at(*) = raise(ActiveRecord::ConnectionNotEstablished, 'queue database away')
+    def initialize(error: ActiveRecord::ConnectionNotEstablished)
+      super()
+      @error = error
+    end
+
+    def enqueue(*) = raise(@error, 'queue database away')
+    def enqueue_at(*) = raise(@error, 'queue database away')
   end
 
   # An entry that is no upload of a request: { io:, filename:, content_type: }.

@@ -65,14 +65,11 @@ class ConversationPostFile < ApplicationRecord
   private
 
   # The attachment went with the row and is still held here, with its blob.
-  # A lost connection is reported, anything else is a bug and treated as
-  # Notifications::AnnounceRows treats one.
+  # Every error is reported and none raised, in every environment: the row is
+  # gone, and the blob has a second way out.
   def purge_file_later
     file_attachment&.blob&.purge_later
   rescue StandardError => e
-    unreachable = Notifications::AnnounceRows::UNREACHABLE.any? { |kind| e.is_a?(kind) }
-    raise if !unreachable && Rails.application.config.x.actors.reraise_unexpected
-
     Rails.error.report(e, handled: true, severity: :warning, source: 'conversation_post_file.purge',
                           context: { conversation_post_file_id: id })
   end
