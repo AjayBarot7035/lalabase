@@ -24,7 +24,8 @@
     The unread count is the person's own inbox row about this conversation (the
     rule of the inbox); the dot before the name says the same to the eye, the
     hidden text to a screen reader. The line under the name is the newest
-    message with who wrote it (last_message: the conversation's
+    message with who wrote it, or how many files it has where it has no text
+    (last_message: the conversation's
     Conversations::LastMessages::Line, read once for the whole page, nil without
     a message). The id is the target of the read's answer, which draws this row
     again inside the list that asked (read.turbo_stream.erb). %>
@@ -33,6 +34,8 @@
 <% preview_time = last_message&.created_at || conversation.last_post_at %>
 <% mobile = viewport_mode == 'mobile' %>
 <% last_line = last_message && conversation_last_line(text: last_message.text, author: last_message.author, own: last_message.own,
+                                                     files_count: last_message.files_count,
+                                                     withdrawn_files_count: last_message.withdrawn_files_count,
                                                      organisation_id: conversation_organisation_id(conversation)) %>
 <% context = [(tag.span(organisation.name, data: { conversation_organisation: true }) if organisation),
               (people if conversation.title.present? && people.present?)].compact %>

@@ -1493,6 +1493,20 @@ en:
         format: "%n%"
         separator: "."
         delimiter: ","
+    # File sizes (number_to_human_size).
+    human:
+      storage_units:
+        format: "%n %u"
+        units:
+          byte:
+            one: Byte
+            other: Bytes
+          kb: KB
+          mb: MB
+          gb: GB
+          tb: TB
+          pb: PB
+          eb: EB
   navigation:
     meeting_inbox: Inbox for meetings
     conversations: Messages

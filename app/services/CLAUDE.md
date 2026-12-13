@@ -151,7 +151,7 @@ Directory overview (selection):
   AI generation. Conversations: `start_conversation`, `post_to_conversation` (both take `files:`
   since 2026-12-12; `conversations/message_files.rb` checks the entries and stores their bytes
   before the first lock, and a write that does not commit leaves none; called by specs alone so
-  far, no door hands a file on: root `CLAUDE.md`, "The files of a message"),
+  far, no form hands a file on: root `CLAUDE.md`, "The files of a message"),
   `mark_conversation_read`, and since 2026-12-08 `change_conversation_head` (title and label, the
   label by `conversations/label.rb`), `add_conversation_participant`,
   `remove_conversation_participant` (through `conversations/end_participation.rb`, the one step

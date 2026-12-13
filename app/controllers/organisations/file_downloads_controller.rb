@@ -10,8 +10,11 @@ module Organisations
   # This controller inherits from Organisations::BaseController and therefore runs WITH Devise auth
   # and a set tenant: record lookups are automatically org-scoped (cross-org => 404),
   # and delivery happens only after a Pundit check of the owning record.
+  # What it has in common with every other door that hands out the bytes of a file
+  # (the stream, a byte range, the login in the action's own thread, one 404) is
+  # FileStreaming; what may be read, and by whom, stands here.
   class FileDownloadsController < Organisations::BaseController
-    include ActiveStorage::Streaming
+    include FileStreaming
 
     # Whitelist of deliverable attachments. Per `kind`: model, attachment name and the
     # Pundit target resolver (owning record -> policy). An unknown `kind` leads to 404 —
@@ -58,16 +61,6 @@ module Organisations
     # requests on every visit.
     VERSIONED_MAX_AGE = 5.minutes
 
-    # Missing access, unknown kind and foreign/tampered IDs all respond UNIFORMLY
-    # with 404 — so the response does not reveal the existence of foreign files (no 403/404 leak).
-    rescue_from Pundit::NotAuthorizedError, with: :not_found
-    rescue_from ActiveRecord::RecordNotFound, with: :not_found
-    # A record whose file is gone from the service answers like a record that
-    # is not there. send_blob_stream rescues this itself; the byte-range road
-    # (download_chunk) does not, and answered 500 for a file that vanished
-    # with a deleted worktree's storage/ (doc/dateivorschau_plan.md, S1).
-    rescue_from ActiveStorage::FileNotFoundError, with: :not_found
-
     def show
       config = DOWNLOADABLES.fetch(params[:kind]) { raise ActiveRecord::RecordNotFound }
 
@@ -82,53 +75,10 @@ module Organisations
       # AFTER the right and the file were checked: a 304 is an answer about this file too.
       return if fresh_version?(config, record)
 
-      # Streams from the service (no full load into memory); content type and
-      # filename come from the blob metadata. We REQUEST inline so previewable
-      # files (PDF, images) open in the browser instead of force-downloading.
-      # Rails keeps the final say on safety: send_blob_stream applies
-      # blob.forced_disposition_for_serving, which overrides us back to :attachment
-      # for every type NOT in ActiveStorage.content_types_allowed_inline — i.e.
-      # script-capable uploads (text/html, image/svg+xml, xml, ...) are ALWAYS
-      # downloaded, never rendered inline from our origin. So this restores preview
-      # UX without re-opening the stored-XSS hole this proxy was built to close.
-      #
-      # A Range request gets the bytes it names (doc/dateivorschau_plan.md, D5):
-      # 206 with Content-Range for a valid range, 416 for an invalid one, the
-      # same 404s before it; the full answer says Accept-Ranges so a viewer in a
-      # frame may ask. Bytes, not pages: what a viewer fetches is its business.
-      if request.headers['Range'].present?
-        send_blob_byte_range_data(attachment.blob, request.headers['Range'], disposition: 'inline')
-      else
-        response.headers['Accept-Ranges'] = 'bytes'
-        send_blob_stream(attachment.blob, disposition: 'inline')
-      end
+      send_file_bytes(attachment.blob)
     end
 
     private
-
-    # Devise answers a missing login with `throw :warden`. The catch for it sits in a
-    # middleware of the request thread, and this action runs in a thread of its own
-    # (ActionController::Live, through ActiveStorage::Streaming): there the throw arrives
-    # nowhere, and until 2026-09-30 every request without a login ended as a 500 instead
-    # of at the login. No file was ever sent, the request failed closed; but an expired
-    # session looked like a server error, to the reader and in the error log.
-    #
-    # Caught here, in the thread that throws. A timed-out session throws the same way,
-    # from inside Devise, and lands here too.
-    def authenticate_user!(*)
-      signed_in = false
-      catch(:warden) do
-        super
-        signed_in = true
-      end
-      redirect_to new_user_session_path unless signed_in
-    end
-
-    # A file is no page: opened in a tab it asks like one, but it must not move the
-    # session's organisation (ApplicationController#full_page_request?).
-    def serves_pages?
-      false
-    end
 
     # For a kind that names a version: says so to the browser, and answers 304 (true)
     # when the browser already holds it.
@@ -138,10 +88,6 @@ module Organisations
 
       expires_in VERSIONED_MAX_AGE, public: false
       !stale?(etag: version, public: false)
-    end
-
-    def not_found
-      head :not_found
     end
   end
 end

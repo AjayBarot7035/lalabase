@@ -4,8 +4,8 @@ require 'rails_helper'
 
 # What:  A page that shows a picture names a variant and makes none. The decode happens
 #        when the browser asks for the picture, in a request of its own.
-# Type:  View spec over the three places that draw a variant: the attachment tile, a
-#        picture in a rich text and the profile picture.
+# Type:  View spec over the places that draw a variant: the attachment tile, a picture in
+#        a rich text, the profile picture and a file of a message of a conversation.
 # Why:   MediaLimits::DecodeGate refuses an image over a ceiling by raising. That is the
 #        answer of ONE picture, a placeholder, only while the variant is made in the
 #        picture's own request. A template that made its variant while the page is built
@@ -108,6 +108,31 @@ RSpec.describe 'A page that names a variant decodes nothing', type: :view do
       html = render(Neo::Users::AvatarComponent.new(user: user.reload))
 
       expect(image_sources(html)).to include(match(representation_link))
+      expect(ActiveStorage::VariantRecord.count).to eq(0)
+    end
+  end
+
+  describe 'a file of a message of a conversation' do
+    let(:door) { %r{\A/org/[\h-]+/conversations/[\h-]+/posts/[\h-]+/files/[\h-]+(/preview)?\z} }
+
+    # An image, a PDF and a file nobody previews, on rows whose bytes cannot be read.
+    it 'names the two addresses of the conversation, and reads no file' do
+      post = create(:conversation_post)
+      pdf = Rails.root.join('spec/fixtures/files/test_document.pdf').binread
+      files = [[picture.binread, 'bild.png', 'image/png'], [pdf, 'blatt.pdf', 'application/pdf'], ['x', 'notiz.txt', 'text/plain']]
+      Prosopite.pause do # storing a file asks per file, drawing one must not
+        files.each.with_index(1) do |(bytes, filename, type), position|
+          create(:conversation_post_file, conversation_post: post, position: position, bytes: bytes, filename: filename, content_type: type)
+        end
+      end
+      post.update_columns(files_count: 3)
+      allow(ActiveStorage::Previewer::PopplerPDFPreviewer).to receive(:accept?).and_return(true)
+
+      render partial: 'organisations/conversations/files', locals: { post: ConversationPost.with_files.find(post.id) }
+
+      expect(image_sources(rendered)).to contain_exactly(match(door).and(end_with('/preview')))
+      expect(Nokogiri::HTML.fragment(rendered).css('a').pluck('href')).to all(match(door))
+      expect(rendered).not_to include('active_storage')
       expect(ActiveStorage::VariantRecord.count).to eq(0)
     end
   end

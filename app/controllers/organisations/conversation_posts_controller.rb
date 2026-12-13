@@ -38,7 +38,7 @@ module Organisations
       return refused(result) unless result.success?
 
       after = shown_position(result.resource)
-      @page = Conversations::Timeline.call(conversation: @conversation, user: current_user, after: after)
+      @page = Conversations::Timeline.call(conversation: @conversation, user: current_user, after: after, files: true)
       @conversation = policy_scope(Conversation).with_people.find(@conversation.id) if @page.audience_changed?
       @seen_up_to = shown_after_reply(after)
       response.set_header(SENT_HEADER, result.resource.id)

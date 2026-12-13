@@ -282,6 +282,7 @@ guard stood before the first reader did.
 | a question about one conversation | `ConversationPolicy`: every question first asks `conversation.visible_to?(user)`, which asks the scope |
 | who is told about a post | `conversation.visible_participants`, the same rule from the other end, as users |
 | something that starts from posts | `ConversationPost.visible_to(user)`, which merges the scope |
+| a file of a message | its message as above, then `conversation_post_files` of that message and `ConversationPostFilePolicy` ("The files of a message" below) |
 | a write: start one, post to one, read one up to a message | `Actors::StartConversation`, `Actors::PostToConversation`, `Actors::MarkConversationRead`; each locks the conversation row first and asks `ConversationPolicy` itself |
 | the people of a conversation, for a list or a head | `policy_scope(Conversation).with_people`, then `conversation.people` |
 | whom somebody may write to | `Conversations::Recipients.for(user:, organisation:)` |
@@ -333,7 +334,7 @@ guard stood before the first reader did.
      preloaded association holds every row, whatever the rule says.
   3. The words `project` and `account_admin` in the rule (`visible_to`, `visible_to?`,
      `visible_participants`, `ConversationPost.visible_to`) and anywhere in
-     `app/policies/conversation_policy.rb`, comments left out.
+     `app/policies/conversation_policy.rb` and `conversation_post_file_policy.rb`, comments left out.
   4. A Turbo broadcast in any file under `app/` that names one of the six models: a stream
      carries content to whoever listens. The one owner of the live signal names none (refusal 6).
      ⚠️ It goes by the name of the method, so the application's own
@@ -966,13 +967,14 @@ guard stood before the first reader did.
   through `destroy`. `file.purge` and `file.detach` delete the attachment past the model: the
   row stays without a file, the counters stay, and the deletion register gets no entry. Never
   call them on a row.
-  ⚠️ **No door takes or serves a file yet.** No controller hands `files:` to a writer, and there
-  is no route, no view, no policy and no door that delivers a file: the argument is called by
-  specs alone. What stands is the ground below the doors.
+  A reader of the message sees its files, opens and downloads them (below).
+  ⚠️ **No door takes a file yet.** No controller hands `files:` to a writer and no form has a
+  field for one: the argument is called by specs alone. Nothing takes a file back either.
   * **A message has a text or at least one file** (`ConversationPost`). A text of blanks alone
     is no text. A message of files alone has no rich text record and no plain text mirror, as
-    a system entry has none; a system entry takes no file. `files_count` is the number of rows
-    written with the message, `withdrawn_files_count` stays 0 (nothing takes a file back yet).
+    a system entry has none; a system entry takes no file. `files_count` is the number of files the
+    message still has, `withdrawn_files_count` the number taken back; a reader shows each as it
+    stands and never subtracts one from the other. The second stays 0: nothing writes it yet.
     Both are rules of the message, which the writers go through: a row created by itself for a
     post that is saved is asked neither (no writer does that).
   * **Whoever reads the message reads its files**: the rows are read through their post,
@@ -980,6 +982,66 @@ guard stood before the first reader did.
     number of statements). The model is the sixth of the guard above: no reader outside the
     models names it past the rule or preloads `conversation_post_files` itself. The row is held
     to the organisation of its post, also where no tenant is set.
+  * **Two addresses hand a file out, and no other** (since 2026-12-13, both GET):
+    `/org/:organisation_id/conversations/:conversation_id/posts/:post_id/files/:id` (the file)
+    and the same with `/preview` (a small picture of an image)
+    (`Organisations::ConversationPostFilesController`). Each request walks the whole chain:
+    `policy_scope(Conversation)`, the message through `ConversationPost.visible_to` inside it,
+    the row through the message, `ConversationPostFilePolicy#show?`. Everything else is the 404
+    of a file that does not exist: somebody who does not take part, an account admin, a
+    deactivated member (never the way to the organisation picker), an id from another message,
+    a file whose bytes are gone. The addresses are plain ids: no name, no signature, no key of
+    the storage, the same at every draw. The files of a message are not among the kinds of
+    `FileDownloadsController` and get no address of Active Storage anywhere.
+    * `ConversationPostFilePolicy` is read by the guard above like `ConversationPolicy`
+      (`RULE_FILES`). `destroy?` (whoever sent the file, while they read the conversation) stands
+      there without a door that asks it.
+    * **The streaming is shared with `FileDownloadsController`** (`FileStreaming`): the stream, a
+      byte range, the sign-in asked in the streaming thread, one 404. It decides nothing about
+      rights. A type Rails does not serve inline (HTML, SVG) is a download there, whatever type
+      the sender named.
+    * ⚠️ **The sign-in is asked before the language** (`prepend_before_action :authenticate_user!`):
+      choosing the language loads the user, and a session that timed out is thrown right there,
+      in a thread without a catch for it.
+    * ⚠️ **The browser asks before every use** (`private, max-age=0, must-revalidate` and a strong
+      `ETag`). A 304 saves the bytes, never the question. On purpose there is no time in which a
+      copy may be shown without asking, as the images of the documentation have: a participation
+      that ended would not end there. The right is asked first and the bytes have to be there, so
+      a 304 is never the answer for a file that is closed or gone. An answer of the door without
+      a file (a 404, a 416, an error before the first byte) is `no-store`; the way to the login is
+      Devise's. What a browser or a person saved before is out of reach.
+    * ⚠️ **A whole file is sent with its length, and an answer that ends before it breaks the
+      connection off** (`WholeFile` in the controller, over HTTP/1.1 and 1.0 alike; a part, the
+      206, goes as the old file proxy sends it). Rails drops
+      the length of a streamed answer and ends a failed one like a complete one: a browser would
+      keep half a file and have it confirmed by its validator from then on. `If-Range` is asked
+      for the same reason: a part of another file than this one is answered with the whole file.
+      ⚠️ Request specs ask like HTTP/1.0. What a browser is sent (the length, `nosniff`, how an
+      answer ends) is asked through the web server ("in a thread of its own").
+    * **A preview is the page's request, not the person's**: it writes no session, so it moves
+      neither its clock nor anything a later answer put there, and no `last_seen_at`. It counts
+      in `requests/ip` like every request.
+  * **The small picture** (`ConversationPostFile#picture?`, `#preview_blob`,
+    `ConversationPostFile::Preview`): one fixed size, made at the first request for it and kept,
+    for what Active Storage calls variable; a PDF, a video and an SVG have none (404 at
+    `/preview`, a line with an icon on the page). `MediaLimits` holds as for every variant: an
+    image over a ceiling answers with the placeholder, and its original stays open; so does an
+    image of any kind that stops the decoder behind a good header.
+    ⚠️ **Never `blob.variant(...)` for a file of a message.** Rails names a variant after its
+    original, and a variant is a file of its own with an entry of its own in the deletion
+    register, under `ActiveStorage::VariantRecord`, which `NAMELESS_RECORD_TYPES` does not know:
+    the name of the file would stand there. `Preview` names the made file `preview.<ext>`.
+  * **Where they show**: `conversations/_files`, below the text in the order of `position`, an
+    image as a tile of a fixed size (`loading="lazy"`), everything else as a line with icon, name
+    and size. The block is `dom_id(post, :files)` and stands outside the text, so a translation
+    leaves it alone. Files taken back are a sentence with their number, never a name.
+    `Conversations::Timeline.call(files: true)` brings the rows; only the pages of the web say so,
+    the token API reads and answers as before.
+    ⚠️ The page reads no bytes and makes no variant (`variant_links_decode_nothing_spec.rb`).
+  * **In both lists** the last line is the text; without one it says how many files the message
+    has ("1 Datei"), or that they were taken back ("Datei entfernt"), never a file name. The two
+    counters travel with the last message (`newest_messages`, `Conversations::LastMessages::Line`):
+    no file row is read for a list.
   * **The two writers take `files:`** (`Actors::PostToConversation`, `Actors::StartConversation`;
     a list, empty by default). An entry is an uploaded file of a request (by its class, never by
     the methods it answers: a look-alike would name its own size) or
@@ -1058,6 +1120,11 @@ guard stood before the first reader did.
     (both writers, the real disk storage) and `conversation_message_files_concurrency_spec.rb`
     (two connections, a real commit and a real rollback), `spec/services/conversations/message_files_spec.rb`,
     `spec/services/actors/destroy_conversation_files_spec.rb`,
+    `spec/policies/conversation_post_file_policy_spec.rb`,
+    `spec/requests/organisations/conversation_post_files_spec.rb` (who reads a file, the session,
+    ranges, the cache), `conversation_post_file_preview_spec.rb` (the picture, the ceilings, the
+    register after a delete), `conversation_files_display_spec.rb`,
+    `spec/system/conversation_files_spec.rb`,
     `spec/requests/admin/deletion_register_nameless_entries_spec.rb` (all `:ci_guard`), the cases
     of the nameless carrier in `spec/services/attachment_deletion_recorder_spec.rb` and
     `spec/models/attachment_deletion_record_spec.rb`.

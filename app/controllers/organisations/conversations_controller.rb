@@ -88,7 +88,7 @@ module Organisations
 
     def show
       authorize @conversation
-      @page = Conversations::Timeline.call(conversation: @conversation, user: current_user)
+      @page = Conversations::Timeline.call(conversation: @conversation, user: current_user, files: true)
       set_conversation if @page.audience_changed?
       @read_position = @conversation.read_position_of(current_user)
       @head = conversation_head(@conversation)
@@ -102,7 +102,7 @@ module Organisations
       authorize @conversation, :show?
       raise Conversations::Timeline::InvalidCursor if params[:before].blank? == params[:after].blank?
 
-      @page = Conversations::Timeline.call(conversation: @conversation, user: current_user,
+      @page = Conversations::Timeline.call(conversation: @conversation, user: current_user, files: true,
                                            before: params[:before], after: params[:after])
       @older = params[:before].present?
       set_conversation if !@older && @page.audience_changed?

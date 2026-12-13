@@ -10,14 +10,18 @@
 # not read has no line. One statement for all the ids and one for their authors, never one
 # per conversation, under the tenant of the caller. Every list that names the last message
 # of a conversation reads it here, so the read and the cut have one home: today the list
-# of the conversations. The words around a line ("Du: ...", "<name>: ...") are
-# ConversationsHelper#conversation_last_line.
+# of the conversations. The words around a line ("Du: ...", "<name>: ...") and the words
+# of a message without a text ("2 Dateien") are ConversationsHelper#conversation_last_line.
 module Conversations
   class LastMessages
     # text: the message, cut to ConversationPost::LAST_LINE_LENGTH with "…" where it was
     # cut, or nil for a message without text. author: the account that wrote it, nil once
-    # that account was erased. own: the reader wrote it.
-    Line = Data.define(:text, :author, :own, :created_at)
+    # that account was erased. own: the reader wrote it. files_count: how many files the
+    # message has, withdrawn_files_count: how many were taken back. Two numbers, never a
+    # name: a list does not say what a file is called.
+    Line = Data.define(:text, :author, :own, :created_at, :files_count, :withdrawn_files_count) do
+      def initialize(files_count: 0, withdrawn_files_count: 0, **) = super
+    end
 
     def self.call(user:, conversation_ids:)
       new(user: user, conversation_ids: conversation_ids).call
@@ -38,7 +42,8 @@ module Conversations
     private
 
     def line(post)
-      Line.new(text: cut(post.last_line.presence), author: post.user, own: post.user_id == @user.id, created_at: post.created_at)
+      Line.new(text: cut(post.last_line.presence), author: post.user, own: post.user_id == @user.id, created_at: post.created_at,
+               files_count: post.files_count, withdrawn_files_count: post.withdrawn_files_count)
     end
 
     # A line longer than LAST_LINE_LENGTH (the database hands one character more) ends in

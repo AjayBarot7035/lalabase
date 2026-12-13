@@ -963,6 +963,9 @@ jobs:
           spec/requests/organisations/conversations_spec.rb
           spec/requests/organisations/conversation_head_spec.rb
           spec/requests/organisations/conversation_destroy_spec.rb
+          spec/requests/organisations/conversation_post_files_spec.rb
+          spec/requests/organisations/conversation_post_file_preview_spec.rb
+          spec/requests/organisations/conversation_files_display_spec.rb
           spec/requests/organisations/conversation_participants_spec.rb
           spec/system/conversations_spec.rb
           spec/system/conversation_list_live_spec.rb
@@ -1005,6 +1008,7 @@ jobs:
           spec/requests/notification_unsubscribes_spec.rb
           spec/requests/conversation_mail_setting_spec.rb
           spec/system/conversation_after_send_spec.rb
+          spec/system/conversation_files_spec.rb
           spec/migrations/add_position_to_conversation_posts_spec.rb
           spec/requests/notification_open_conversation_row_spec.rb
           spec/services/notifications/conversation_row_access_spec.rb

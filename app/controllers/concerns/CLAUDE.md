@@ -314,7 +314,9 @@ The lane of a conversation without a row is ONE partial for the inbox and the
 list (`organisations/conversations/_lane`); `_pane` renders it. On a phone the list has no lane.
 
 A controller that does not serve pages declares this itself (`serves_pages?` → `false`), currently
-`Organisations::FileDownloadsController`: an image makes a request like a page. No comparison of
+`FileStreaming` for the two doors that hand out the bytes of a file
+(`Organisations::FileDownloadsController`, `Organisations::ConversationPostFilesController`): an
+image makes a request like a page. No comparison of
 controller names in `ApplicationController`. A single file action in a page-serving controller
 makes this declaration for itself: `DocumentsController#download_plain_text` (since S4b, 14 November 2026: the document
 is in the `/inbox` lane, on a page outside its organisation, and the

@@ -29,12 +29,15 @@
 # with the message by its writers (Actors::PostToConversation; the bytes are
 # stored before the write, Conversations::MessageFiles). A message of files
 # alone has no rich text record and no plain text mirror, as a system entry
-# has none. files_count is the number of rows written with the message;
-# withdrawn_files_count is how many of them were taken back since (nothing
-# takes one back yet). Whoever reads the message reads its files: they are
+# has none. files_count is how many files the message has: the rows written
+# with it, less those taken back since. withdrawn_files_count is how many were
+# taken back (nothing takes one back yet). A page says both and subtracts
+# neither from the other. Whoever reads the message reads its files: they are
 # read through it (.with_files behind .visible_to), never by a reader of
-# their own. The posts of a conversation are deleted in one statement
-# (Conversation#delete_posts), which destroys the file rows first.
+# their own, and fetched one by one through the door that asks the same rule
+# (Organisations::ConversationPostFilesController). The posts of a conversation
+# are deleted in one statement (Conversation#delete_posts), which destroys the
+# file rows first.
 #
 # Who reads a post is the rule of its conversation: .visible_to joins the
 # conversation and merges Conversation.visible_to.
@@ -148,7 +151,8 @@ class ConversationPost < ApplicationRecord
   scope :visible_to, ->(user) { joins(:conversation).merge(Conversation.visible_to(user)) }
 
   # The newest MESSAGE of each of the conversations `conversation_ids`, one row per
-  # conversation: conversation_id, user_id, position and last_line, its text cut by the
+  # conversation: conversation_id, user_id, position, its two counters of files and
+  # last_line, its text cut by the
   # database to one character more than LAST_LINE_LENGTH (the plain mirror, never the rich
   # body), so the reader can tell a cut line from a line of exactly that length. A system
   # entry is no line. Only behind the rule, for a list that names a conversation's last
@@ -167,7 +171,7 @@ class ConversationPost < ApplicationRecord
   # inside as well, the planner took the organisation for a rare value among the posts of
   # a conversation and read and sorted all of them instead of one row of the index.
   LAST_LINE_LENGTH = 120
-  NEWEST_MESSAGE_COLUMNS = %i[id organisation_id conversation_id user_id position created_at].freeze
+  NEWEST_MESSAGE_COLUMNS = %i[id organisation_id conversation_id user_id position created_at files_count withdrawn_files_count].freeze
   scope :newest_messages, lambda { |conversation_ids|
     posts = arel_table
     newest = Arel::Table.new(:newest)
@@ -178,7 +182,7 @@ class ConversationPost < ApplicationRecord
     lateral = Arel::Nodes::InnerJoin.new(latest.lateral(newest.name), Arel::Nodes::On.new(Arel::Nodes::True.new))
     rows = Conversation.where(id: conversation_ids).joins(lateral)
                        .select(*NEWEST_MESSAGE_COLUMNS.map { |column| newest[column] }, newest[:last_line])
-    from(rows, table_name).select(*%i[id conversation_id user_id position created_at last_line].map { |column| posts[column] })
+    from(rows, table_name).select(*(NEWEST_MESSAGE_COLUMNS - [:organisation_id] + [:last_line]).map { |column| posts[column] })
   }
 
   # The posts with their files, each file with its attachment and its blob, in a

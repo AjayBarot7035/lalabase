@@ -1597,6 +1597,20 @@ de:
         format: "%n %"
         separator: ","
         delimiter: "."
+    # File sizes (number_to_human_size). Without the branch the German page counted "1 Bytes".
+    human:
+      storage_units:
+        format: "%n %u"
+        units:
+          byte:
+            one: Byte
+            other: Bytes
+          kb: KB
+          mb: MB
+          gb: GB
+          tb: TB
+          pb: PB
+          eb: EB
   navigation:
     meeting_inbox: Eingang für Meetings
     conversations: Nachrichten
