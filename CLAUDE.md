@@ -1009,13 +1009,18 @@ guard stood before the first reader did.
       that ended would not end there. The right is asked first and the bytes have to be there, so
       a 304 is never the answer for a file that is closed or gone. An answer without a file is
       `no-store`. What a browser or a person saved before is out of reach.
+    * ⚠️ **An answer that fails after its first bytes breaks the connection off** (`Breakable` in
+      the controller). Rails ends it like a complete one, and a browser would keep half a file
+      and have it confirmed by its validator from then on. `If-Range` is asked for the same
+      reason: a part of another file than this one is answered with the whole file.
     * **A preview is the page's request, not the person's**: it moves neither the clock of the
       session nor `last_seen_at`. It counts in `requests/ip` like every request.
   * **The small picture** (`ConversationPostFile#picture?`, `#preview_blob`,
     `ConversationPostFile::Preview`): one fixed size, made at the first request for it and kept,
     for what Active Storage calls variable; a PDF, a video and an SVG have none (404 at
     `/preview`, a line with an icon on the page). `MediaLimits` holds as for every variant: an
-    image over a ceiling answers with the placeholder, and its original stays open.
+    image over a ceiling answers with the placeholder, and its original stays open; so does an
+    image of any kind that stops the decoder behind a good header.
     ⚠️ **Never `blob.variant(...)` for a file of a message.** Rails names a variant after its
     original, and a variant is a file of its own with an entry of its own in the deletion
     register, under `ActiveStorage::VariantRecord`, which `NAMELESS_RECORD_TYPES` does not know:
