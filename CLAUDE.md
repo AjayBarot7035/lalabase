@@ -1007,10 +1007,12 @@ guard stood before the first reader did.
       `ETag`). A 304 saves the bytes, never the question. On purpose there is no time in which a
       copy may be shown without asking, as the images of the documentation have: a participation
       that ended would not end there. The right is asked first and the bytes have to be there, so
-      a 304 is never the answer for a file that is closed or gone. An answer without a file is
-      `no-store`. What a browser or a person saved before is out of reach.
-    * ⚠️ **A file is sent with its length, and an answer that ends before it breaks the
-      connection off** (`WholeFile` in the controller, over HTTP/1.1 and 1.0 alike). Rails drops
+      a 304 is never the answer for a file that is closed or gone. An answer of the door without
+      a file (a 404, a 416, an error before the first byte) is `no-store`; the way to the login is
+      Devise's. What a browser or a person saved before is out of reach.
+    * ⚠️ **A whole file is sent with its length, and an answer that ends before it breaks the
+      connection off** (`WholeFile` in the controller, over HTTP/1.1 and 1.0 alike; a part, the
+      206, goes as the old file proxy sends it). Rails drops
       the length of a streamed answer and ends a failed one like a complete one: a browser would
       keep half a file and have it confirmed by its validator from then on. `If-Range` is asked
       for the same reason: a part of another file than this one is answered with the whole file.
