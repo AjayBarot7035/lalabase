@@ -36,12 +36,16 @@ module Api
 
       # GET /api/v1/conversations/:conversation_id/posts/:post_id/files/:id
       def show
-        with_file { |file| send_revalidated(file, file.file.blob) }
+        with_conversation(params[:conversation_id]) do |conversation, _organisation|
+          file = file_in(conversation)
+          send_revalidated(file, file.file.blob)
+        end
       end
 
       # GET /api/v1/conversations/:conversation_id/posts/:post_id/files/:id/preview
       def preview
-        with_file do |file|
+        with_conversation(params[:conversation_id]) do |conversation, _organisation|
+          file = file_in(conversation)
           raise ActiveRecord::RecordNotFound unless file.picture?
 
           send_revalidated(file, stored!(file.preview_blob))
@@ -50,21 +54,19 @@ module Api
 
       private
 
-      # Yields the file the path names, found through the rule, under the tenant
-      # of its conversation. Raises RecordNotFound or Pundit::NotAuthorizedError
-      # (the one 404) for everything else.
-      def with_file
-        with_conversation(params[:conversation_id]) do |conversation, _organisation|
-          authorize conversation, :show?
-          post = ConversationPost.visible_to(current_user).where(conversation_id: conversation.id, kind: 'message')
-                                 .find(params[:post_id])
-          file = post.conversation_post_files.find(params[:id])
-          authorize file, :show?
-          raise ActiveRecord::RecordNotFound unless file.file.attached?
+      # The file the path names in a conversation the door opened, under its
+      # tenant, found through the rule. Raises RecordNotFound or
+      # Pundit::NotAuthorizedError (the one 404) for everything else.
+      def file_in(conversation)
+        authorize conversation, :show?
+        post = ConversationPost.visible_to(current_user).where(conversation_id: conversation.id, kind: 'message')
+                               .find(params[:post_id])
+        file = post.conversation_post_files.find(params[:id])
+        authorize file, :show?
+        raise ActiveRecord::RecordNotFound unless file.file.attached?
 
-          stored!(file.file.blob)
-          yield file
-        end
+        stored!(file.file.blob)
+        file
       end
 
       # The 404 of BaseController, written here: FileStreaming's own (an empty
