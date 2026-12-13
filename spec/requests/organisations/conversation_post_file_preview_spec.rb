@@ -172,11 +172,15 @@ RSpec.describe 'The preview of a file of a conversation', :ci_guard, type: :requ
 
     # A header that reads well and a body that does not: the ceilings admit the file and the
     # decoder stops in the middle of it.
+    # Not every libvips writes AVIF (no encoder on the CI runner): the AVIF is a
+    # fixture whose picture data is overwritten behind its boxes.
     it 'answers a picture damaged behind its header with the placeholder' do
-      noise = Vips::Image.gaussnoise(500, 400).cast(:uchar).bandjoin([128, 40]).copy(interpretation: :srgb)
-      { '.gif' => 'image/gif', '.avif' => 'image/avif' }.each do |ending, type|
-        bytes = noise.write_to_buffer(ending)
-        bytes[bytes.bytesize / 2, 400] = "\xFF".b * 400
+      gif = Vips::Image.gaussnoise(500, 400).cast(:uchar).bandjoin([128, 40]).copy(interpretation: :srgb).write_to_buffer('.gif')
+      gif[gif.bytesize / 2, 400] = "\xFF".b * 400
+      avif = Rails.root.join('spec/fixtures/files/media_cropped.avif').binread
+      data = avif.index('mdat') + 4
+      avif[data..] = "\xFF".b * (avif.bytesize - data)
+      { '.gif' => ['image/gif', gif], '.avif' => ['image/avif', avif] }.each do |ending, (type, bytes)|
         file = send_file(bytes, "bild#{ending}", type)
         expect_placeholder(file)
         get original(file)
