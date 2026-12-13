@@ -141,7 +141,9 @@ test('leaves Escape to another owner (a menu, the search, the assistant)', () =>
 
 test('does not ask about the visit a form sent from the lane proposes, and asks again once the lane loaded it', () => {
   const { controller, asked, timers } = build({ drafts: ['Text'] })
-  controller.submitStart({ target: { matches: (selector) => selector.includes('advance') } })
+  const advance = { matches: (selector) => selector.includes('advance') }
+  controller.submitStart({ target: advance })
+  controller.submitEnd({ target: advance, detail: { success: true } })
   controller.visit(event())
   assert.deepEqual(asked, [])
 
@@ -303,9 +305,32 @@ test('asks again at once when the form sent from the lane failed or found no lan
 
   const reply = build({ drafts: ['Text'] })
   reply.controller.submitStart({ target: advance })
+  reply.controller.submitEnd({ target: advance, detail: { success: true } })
   reply.controller.submitEnd({ target: { matches: () => false }, detail: { success: false } })
   reply.controller.visit(event())
   assert.deepEqual(reply.asked, [])
+})
+
+// Review of PR 452: a message with files can take far longer to send than the pause of a
+// send. The visit its answer proposes comes after turbo:submit-end, however long the upload
+// took, and is no loss; a visit while the form is still on its way is somebody leaving, and
+// the upload with the draft would be gone without a word.
+test('asks about a visit while a form sent from the lane is on its way, never about the visit of its answer', () => {
+  const advance = { matches: (selector) => selector.includes('advance') }
+
+  const slow = build({ drafts: ['Text'] })
+  slow.controller.submitStart({ target: advance })
+  for (const timer of slow.timers.splice(0)) timer() // the upload outlasts every pause
+  slow.controller.submitEnd({ target: advance, detail: { success: true } })
+  slow.controller.visit(event())
+  assert.deepEqual(slow.asked, [])
+
+  const leaving = build({ drafts: ['Text'] })
+  leaving.controller.submitStart({ target: advance })
+  const away = event()
+  leaving.controller.visit(away)
+  assert.equal(leaving.asked.length, 1)
+  assert.equal(away.prevented, true)
 })
 
 

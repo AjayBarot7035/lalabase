@@ -29,9 +29,11 @@ import { escapeOwned } from "escape_owner"
 //
 // Discarding empties the fields: the ✕ only hides the lane, and a hidden draft would ask
 // again at the next click. A form sent from the lane is no loss: the address it leads to
-// (the form's answer is a visit, turbo-action advance) is not asked about, until the lane
-// has loaded that answer, or the send failed (refused, an error of the server, the
-// network, an answer without the lane): the text is still in the form then.
+// (the form's answer is a visit, turbo-action advance) is not asked about once the answer
+// came, until the lane has loaded that answer, or the send failed (refused, an error of
+// the server, the network, an answer without the lane): the text is still in the form
+// then. While the form is still on its way (a message with files uploads for long), a
+// visit is asked about: it would stop the send.
 //
 // An answer without the lane (the organisation picker of a membership that ended, the
 // sign-in of a session that timed out, a page of the server's error), to the form that
@@ -55,7 +57,8 @@ export default class extends Controller {
     'a[data-turbo="false"]', '[data-turbo="false"] a[href]'
   ].join(", ")
 
-  // How long a form sent from the lane may take before its visit is asked about again.
+  // How long after a form sent from the lane was answered its visit is no loss. The visit
+  // follows the answer at once; the pause only bounds one that never comes.
   static SENT_FOR_MS = 10000
 
   connect() {
@@ -89,21 +92,26 @@ export default class extends Controller {
     clearTimeout(this.sentTimer)
   }
 
-  // A form of the lane whose answer is a visit was sent (the form that starts a
-  // conversation): that answer, and the visit it proposes, are no loss.
+  // A form of the lane whose answer is a visit (the form that starts a conversation) is on
+  // its way. It can take long (a message with files): a visit meanwhile is somebody
+  // leaving, asked about like any other, since it would stop the send and lose the draft.
+  // The visit its answer proposes comes only after turbo:submit-end (submitEnd).
   submitStart(event) {
     if (!this.constructor.sentFromLane(event.target)) return
+    this.unsent()
+  }
+
+  // The send succeeded: its answer, and the visit it proposes, are no loss. The send failed
+  // (refused, an error of the server, the network): the text is still in the form, so the
+  // next visit asks again at once. A refused form comes back in the lane, and its answer
+  // proposes no visit.
+  submitEnd(event) {
+    if (!this.constructor.sentFromLane(event.target)) return
+    if (!event.detail?.success) return this.unsent()
+
     this.sent = true
     clearTimeout(this.sentTimer)
     this.sentTimer = setTimeout(() => { this.sent = false }, this.constructor.SENT_FOR_MS)
-  }
-
-  // The send failed (refused, an error of the server, the network): the text is still in
-  // the form, so the next visit asks again at once. A refused form comes back in the lane,
-  // and its answer proposes no visit.
-  submitEnd(event) {
-    if (!this.constructor.sentFromLane(event.target) || event.detail?.success) return
-    this.unsent()
   }
 
   // The lane loaded the answer: from the next tick on, a visit is asked about again.
