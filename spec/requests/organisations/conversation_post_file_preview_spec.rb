@@ -164,7 +164,34 @@ RSpec.describe 'The preview of a file of a conversation', :ci_guard, type: :requ
       expect(response.location).to match(placeholder)
     end
 
-    it 'answers a damaged picture of every kind with the placeholder' do
+    # A header that reads well and a body that does not: the ceilings admit the file and the
+    # decoder stops in the middle of it.
+    it 'answers a picture damaged behind its header with the placeholder' do
+      noise = Vips::Image.gaussnoise(500, 400).cast(:uchar).bandjoin([128, 40]).copy(interpretation: :srgb)
+      { '.gif' => 'image/gif', '.avif' => 'image/avif' }.each do |ending, type|
+        bytes = noise.write_to_buffer(ending)
+        bytes[bytes.bytesize / 2, 400] = "\xFF".b * 400
+        file = send_file(bytes, "bild#{ending}", type)
+        expect_placeholder(file)
+        get original(file)
+        expect([response.status, response.body.b]).to eq([200, bytes.b])
+      end
+    end
+
+    # The row of a picture is committed before its bytes are stored.
+    it 'keeps an error of the storage an error, and makes the picture again at the next request' do
+      file = send_file(eight_by_eight, 'bild.png', 'image/png')
+      path = address(file)
+      allow(ActiveStorage::Blob.service).to receive(:upload).and_raise(Errno::ENOSPC)
+      expect { get path }.to raise_error(Errno::ENOSPC)
+
+      allow(ActiveStorage::Blob.service).to receive(:upload).and_call_original
+      sign_in reader
+      get path
+      expect([response.status, response.media_type, made_of(file).count]).to eq([200, 'image/png', 1])
+    end
+
+    it 'answers a damaged picture with the placeholder' do
       webp = Rails.root.join('spec/fixtures/files/landscape.webp').binread
       { 'bild.png' => ['image/png', eight_by_eight.byteslice(0, 20)], 'bild.webp' => ['image/webp', webp.byteslice(0, 22)],
         'bild.jpg' => ['image/jpeg', "\xFF\xD8\xFF\xE0".b + ("\0" * 60)] }.each do |name, (type, bytes)|

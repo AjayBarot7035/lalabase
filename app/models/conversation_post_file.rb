@@ -71,10 +71,11 @@ class ConversationPostFile < ApplicationRecord
   end
 
   # The stored blob of the small picture, made when it is asked for the first
-  # time. Raises MediaLimits::Refused for an image that is not decoded.
+  # time. Raises MediaLimits::Refused for an image that is not decoded; nil for a
+  # made picture that lost its attachment.
   # ⚠️ Reads the bytes: never while a page is built.
   def preview_blob
-    Preview.of(file.blob).processed.image.blob
+    Preview.of(file.blob).processed.image&.blob
   end
 
   private
