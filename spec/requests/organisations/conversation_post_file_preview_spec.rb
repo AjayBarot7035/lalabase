@@ -214,7 +214,9 @@ RSpec.describe 'The preview of a file of a conversation', :ci_guard, type: :requ
         raise Errno::ENOSPC
       end
       %i[new open create].each do |way|
-        allow(Tempfile).to receive(way).and_wrap_original { |make, *args, **options, &block| full ? raise(Errno::ENOSPC) : make.call(*args, **options, &block) }
+        allow(Tempfile).to receive(way).and_wrap_original do |make, *args, **options, &block|
+          full ? raise(Errno::ENOSPC) : make.call(*args, **options, &block)
+        end
       end
       expect { get path }.to raise_error(Errno::ENOSPC)
       expect([made_of(file).count, ActiveStorage::Attachment.where(record_type: 'ActiveStorage::VariantRecord').count,
