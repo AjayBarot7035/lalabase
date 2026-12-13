@@ -36,19 +36,29 @@ module Api
         options = Knowledge::Lookup.options(%i[q page per_page].index_with { |key| params[key] }, strict: true)
         own_only = own_only?(params[:mine])
 
-        with_organisation_scope(Organisation.find_by(id: params[:organisation_id])) do
-          # The rows are policy-scoped inside Meetings::Readable.relation, with the reach of
-          # the token; a policy_scope here would be a second copy nothing reads.
-          skip_policy_scope
-          page = Meetings::OrganisationList.call(reader: current_user, token: current_token, search: options.query,
-                                                 own_only: own_only, page: options.page, per_page: options.per_page)
-          person_ref.preload(page.meetings.map(&:creator))
-          render json: { data: page.meetings.map { |meeting| row(meeting, page) },
-                         meta: { page: options.page, per_page: options.per_page, total: page.total } }
+        # The policy materializes project ids before the count. Keep the access checks
+        # and all page reads in one snapshot so a revoked grant cannot admit a later meeting.
+        page = ApplicationRecord.transaction(isolation: :repeatable_read) do
+          ApplicationRecord.connection.execute('SET TRANSACTION READ ONLY')
+          with_organisation_scope(Organisation.find_by(id: params[:organisation_id])) do
+            load_page(options, own_only)
+          end
         end
+
+        render json: { data: page.meetings.map { |meeting| row(meeting, page) },
+                       meta: { page: options.page, per_page: options.per_page, total: page.total } }
       end
 
       private
+
+      def load_page(options, own_only)
+        # Meetings::Readable.relation applies the policy scope and the token's reach.
+        skip_policy_scope
+        page = Meetings::OrganisationList.call(reader: current_user, token: current_token, search: options.query,
+                                               own_only: own_only, page: options.page, per_page: options.per_page)
+        person_ref.preload(page.meetings.map(&:creator))
+        page
+      end
 
       def row(meeting, page)
         Meetings::Serializer.organisation_row(meeting, person_ref: person_ref,
