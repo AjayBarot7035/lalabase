@@ -199,21 +199,29 @@ RSpec.describe 'The preview of a file of a conversation', :ci_guard, type: :requ
     end
 
     # What the disk service does on a full disk: a part of the picture is written,
-    # then the copy raises, and nothing takes the part away.
+    # then the copy raises, and nothing takes the part away. The disk is full for
+    # every writer from then on, a temp file included: storage and temp files often
+    # share one.
     it 'makes the picture again after the storage took only a part of it' do
       file = send_file(Vips::Image.gaussnoise(900, 600).cast(:uchar).write_to_buffer('.png'), 'bild.png', 'image/png')
       path = address(file)
+      full = false
       allow(IO).to receive(:copy_stream).and_wrap_original do |copy, from, to, *rest|
         next copy.call(from, to, *rest) unless to.to_s.start_with?(ActiveStorage::Blob.service.root.to_s)
 
         File.binwrite(to, from.read(2_000))
+        full = true
         raise Errno::ENOSPC
+      end
+      %i[new open create].each do |way|
+        allow(Tempfile).to receive(way).and_wrap_original { |make, *args, **options, &block| full ? raise(Errno::ENOSPC) : make.call(*args, **options, &block) }
       end
       expect { get path }.to raise_error(Errno::ENOSPC)
       expect([made_of(file).count, ActiveStorage::Attachment.where(record_type: 'ActiveStorage::VariantRecord').count,
               AttachmentDeletionRecord.count]).to eq([0, 0, 0])
 
-      allow(IO).to receive(:copy_stream).and_call_original
+      RSpec::Mocks.space.proxy_for(IO).reset
+      RSpec::Mocks.space.proxy_for(Tempfile).reset
       enter reader
       get path
       blob = made_of(file).sole.image.blob

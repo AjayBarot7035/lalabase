@@ -63,9 +63,14 @@ class ConversationPostFile
     end
 
     # Stored means every byte, as its checksum says: a disk that ran full in the
-    # middle keeps a part under the key, and that part is no picture.
+    # middle keeps a part under the key, and that part is no picture. Read in
+    # pieces and never into a temp file, which a full disk refuses as well.
     def stored?
-      image.attached? && image.blob.open { true }
+      return false unless image.attached?
+
+      digest = ActiveStorage.checksum_implementation.new
+      image.service.download(image.key) { |piece| digest << piece }
+      digest.base64digest == image.blob.checksum
     rescue ActiveStorage::Error
       false
     end
