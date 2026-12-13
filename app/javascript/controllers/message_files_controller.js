@@ -34,11 +34,14 @@ export default class extends Controller {
 
   connect() {
     this.onStreamRender = this.streamRender.bind(this)
+    this.onVisit = this.visitProposed.bind(this)
     document.addEventListener("turbo:before-stream-render", this.onStreamRender)
+    window.addEventListener("turbo:before-visit", this.onVisit, true)
   }
 
   disconnect() {
     document.removeEventListener("turbo:before-stream-render", this.onStreamRender)
+    window.removeEventListener("turbo:before-visit", this.onVisit, true)
   }
 
   holderTargetConnected(holder) {
@@ -131,7 +134,7 @@ export default class extends Controller {
   // Sent stays set after a success: Turbo marks the form idle when the answer arrives,
   // before it draws it, and a second Enter in that moment would send the same message
   // again. The answer of a sent message draws a new form (a new controller); a refusal
-  // opens this one again.
+  // opens this one again, and so does a visit of the answer that was called off (below).
   submitted(event) {
     if (this.writable && this.hasInputTarget) this.inputTarget.value = ""
     if (event.detail?.success !== true) this.sent = false
@@ -140,6 +143,18 @@ export default class extends Controller {
         silentTooLarge(response.statusCode, response.header?.("Content-Type"))) {
       this.say(this.text("tooLargeRequest"))
     }
+  }
+
+  // The answer is visited as a page (a redirect, or an answer the frame of the form does
+  // not hold), and a guard of the page called the visit off ("keep the draft"): nothing
+  // was drawn, the form stays as it was, and the next Enter sends it again. Whether the
+  // visit was called off is read once every listener of the event has run; the listener
+  // captures, since the guard that calls a visit off stops the listeners behind it.
+  visitProposed(event) {
+    if (!this.sent) return
+    setTimeout(() => {
+      if (event.defaultPrevented && this.element.isConnected) this.sent = false
+    }, 0)
   }
 
   // "In" changed from one organisation to another: the files were chosen for the one
