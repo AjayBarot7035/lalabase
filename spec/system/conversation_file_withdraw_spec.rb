@@ -151,6 +151,31 @@ RSpec.describe 'Taking a file of a message back', type: :system do
     expect(opacity(link)).to eq('1')
   end
 
+  # The guard against a second DELETE runs in this environment (the controller is pinned
+  # outside development): once a submission of its address starts, the link is busy and a
+  # click asks nothing and sends nothing.
+  it 'swallows a click while its own DELETE is on its way' do
+    open_conversation(ada)
+    send_two_files
+    selector = "a[data-conversation-file-withdraw][aria-label*='notiz.txt']"
+    wait_for_stimulus(selector, 'conversation-file-withdraw')
+
+    page.execute_script(<<~JS, selector)
+      const link = document.querySelector(arguments[0])
+      const address = new URL(link.href)
+      address.search = ""
+      const form = document.createElement("form")
+      form.action = address.href
+      document.body.append(form)
+      form.dispatchEvent(new CustomEvent("turbo:submit-start", { bubbles: true, detail: {} }))
+    JS
+
+    expect(page).to have_css("#{selector}[aria-disabled='true']", visible: :all)
+    find(selector, visible: :all).click # no question opens: an unexpected one fails the next step
+    expect(counters).to eq([2, 0])
+    expect(page).to have_css('[data-conversation-file]', count: 2)
+  end
+
   it 'shows the link on a phone without hovering and takes the file there too' do
     page.driver.browser.execute_cdp('Emulation.setDeviceMetricsOverride', width: 390, height: 844,
                                                                           deviceScaleFactor: 1, mobile: true)

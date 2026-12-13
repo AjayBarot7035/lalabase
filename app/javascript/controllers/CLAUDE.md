@@ -13,7 +13,9 @@ Conventions:
   some mounts are built by joining Ruby arrays — a literal grep may falsely report “unused”.
 * **After every creation/deletion/rename: run `rails importmap:auto_pin` and commit**
   (otherwise production precompilation breaks). NEVER run `rails stimulus:manifest:update` directly —
-  see the root `CLAUDE.md`, “Critical Bug Fixes”.
+  see the root `CLAUDE.md`, “Critical Bug Fixes”. A controller file without its pin is red in
+  `spec/architecture/stimulus_controllers_pinned_spec.rb` (since 2026-12-13): it ran in development
+  only, and nothing else noticed.
 * Guard: `spec/architecture/stimulus_controller_wiring_spec.rb` (no mount without a controller file,
   no action targeting a controller that no template mounts). ⚠️ When replacing a popup, lane or
   form, update its trigger too: Stimulus binds an action only beneath a
