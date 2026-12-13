@@ -25,6 +25,12 @@
 # AttachmentDeletionRecorder::NAMELESS_RECORD_TYPES). A message deleted at the
 # database while it has file rows raises.
 #
+# The purge of the file is enqueued here after the commit, not by Active Storage
+# (dependent: false): a queue that takes nothing then is reported and never
+# raised, so a conversation that is deleted is not answered as "not deleted",
+# and the files of the other rows are purged all the same. A blob whose purge
+# was not enqueued has no attachment any more: UnattachedBlobPurgeJob takes it.
+#
 # ⚠️ A file leaves with its row. An update that replaces the file or takes it
 # away is not saved, but `file.purge` and `file.detach` delete the attachment
 # past the model: the row would stay without a file and the register without
@@ -44,7 +50,8 @@ class ConversationPostFile < ApplicationRecord
 
   acts_as_tenant(:organisation)
 
-  has_one_attached :file
+  has_one_attached :file, dependent: false
+  after_destroy_commit :purge_file_later
 
   # A file keeps its message and its place in it, and a row keeps its file.
   attr_readonly :conversation_post_id, :position
@@ -56,6 +63,19 @@ class ConversationPostFile < ApplicationRecord
   validate :file_stays, on: :update
 
   private
+
+  # The attachment went with the row and is still held here, with its blob.
+  # A lost connection is reported, anything else is a bug and treated as
+  # Notifications::AnnounceRows treats one.
+  def purge_file_later
+    file_attachment&.blob&.purge_later
+  rescue StandardError => e
+    unreachable = Notifications::AnnounceRows::UNREACHABLE.any? { |kind| e.is_a?(kind) }
+    raise if !unreachable && Rails.application.config.x.actors.reraise_unexpected
+
+    Rails.error.report(e, handled: true, severity: :warning, source: 'conversation_post_file.purge',
+                          context: { conversation_post_file_id: id })
+  end
 
   def file_stays
     errors.add(:file, :invalid) if attachment_changes.key?('file')

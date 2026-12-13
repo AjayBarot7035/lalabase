@@ -1042,7 +1042,9 @@ guard stood before the first reader did.
     the model, in batches, before it deletes the posts in one statement. Neither foreign key of
     the table cascades: a delete of posts that skips their files is refused by the database,
     where a cascade would drop the row and leave attachment, blob and bytes behind. The blob
-    goes with its purge job.
+    goes with its purge job, which the row enqueues itself after the commit (`dependent: false`
+    at the attachment): a queue that takes nothing is reported, never raised, so a conversation
+    that is gone is answered as deleted, and `UnattachedBlobPurgeJob` takes the blob later.
   * **The deletion register holds such a file without its name**
     (`AttachmentDeletionRecorder::NAMELESS_RECORD_TYPES`, the one place of that list): the
     organisation, the size, the type, the storage key and the time, and an empty name. The

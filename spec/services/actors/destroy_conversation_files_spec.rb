@@ -129,6 +129,24 @@ RSpec.describe Actors::DestroyConversation, 'with files at its messages', :ci_gu
     expect(capture_sql { delete(other_conversation) }.grep(/FROM "organisations"/).size).to eq(four)
   end
 
+  # The purge jobs are enqueued after the commit. A queue that takes none must not answer
+  # a conversation that is gone as "not deleted": the blobs stay without an attachment,
+  # where UnattachedBlobPurgeJob finds them.
+  it 'answers with success when the queue takes no purge job, and reports each one' do
+    write(conversation, body: 'Mit Dateien', files: [io_file('eins'), io_file('zwei')])
+    write(conversation, body: 'Noch eine', files: [io_file('drei')])
+    ActiveJob::Base.queue_adapter = ConversationFiles::RefusingQueueAdapter.new
+    reported = []
+    allow(Rails.error).to receive(:report) { |error, **options| reported << [error.class, options[:handled]] }
+
+    expect(delete).to be_success
+
+    expect(Conversation.where(id: conversation.id)).not_to exist
+    expect(reported).to eq([[ActiveRecord::ConnectionNotEstablished, true]] * 3)
+    expect(ActiveStorage::Attachment.where(record_type: 'ConversationPostFile')).not_to exist
+    expect(ActiveStorage::Blob.unattached.count).to eq(3)
+  end
+
   it 'keeps everything when the delete is refused' do
     post = write(conversation, body: 'Mit Datei', files: [io_file])
     key = keys_of(post).first

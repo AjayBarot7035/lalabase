@@ -190,8 +190,8 @@ Directory overview (selection):
   proposed and agreed to").
   `destroy_conversation` (since 2026-12-10) deletes a conversation for everybody in it: the row
   locked, `ConversationPolicy#destroy?` asked again under the lock, then the model's `destroy`,
-  the one delete path (guard `spec/architecture/conversation_delete_path_guard_spec.rb`). No job,
-  no mail, no activity, no signal (rules: root `CLAUDE.md`, "Deleting a conversation").
+  the one delete path (guard `spec/architecture/conversation_delete_path_guard_spec.rb`). No
+  mail, no activity, no signal, and no job but the purge of each file of its messages (rules: root `CLAUDE.md`, "Deleting a conversation").
   `conversations/mail_gate.rb` also decides whether the hourly sweep of conversations nobody else
   reads (`app/jobs/conversations/alone_sweep_job.rb`, since 2026-12-08) mails a person; the state
   it asks is `Conversation#state_for` (root `CLAUDE.md`, "Nobody else reads it").
