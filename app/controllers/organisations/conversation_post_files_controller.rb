@@ -28,6 +28,23 @@ module Organisations
 
     REVALIDATE = { public: false, must_revalidate: true }.freeze
 
+    # The body of an answer that can end badly. Rails closes the stream of an
+    # answer that failed after its first bytes like one that is complete, and a
+    # browser would keep the half file and have it confirmed by its validator
+    # from then on. Raised where the web server reads, the connection is dropped
+    # without the end of the body, and a browser throws such an answer away.
+    module Breakable
+      class CutShort < StandardError; end
+
+      def cut_short!
+        @cut_short = true
+      end
+
+      def each(&)
+        super.tap { raise CutShort, 'a file could not be read to its end' if @cut_short }
+      end
+    end
+
     # The login first, ahead of the language: choosing the language loads the
     # user, and a session that has timed out is thrown right there. The thread
     # this action runs in has no catch for it but the one around
@@ -76,7 +93,7 @@ module Organisations
     # A row can outlive its bytes. Asked before the validator, or the answer for
     # a file that is gone would be "unchanged".
     def stored!(blob)
-      raise ActiveRecord::RecordNotFound unless blob.service.exist?(blob.key)
+      raise ActiveRecord::RecordNotFound unless blob&.service&.exist?(blob.key)
 
       blob
     end
@@ -88,11 +105,26 @@ module Organisations
       response.strong_etag = [@file.id, blob.id, blob.checksum]
       return head(:not_modified) if request.fresh?(response)
 
+      # A part is asked for by somebody who holds the rest: of another file than
+      # this one it is no use, and the whole file is the answer.
+      held = request.headers['If-Range']
+      request.delete_header('HTTP_RANGE') if held.present? && held != response.etag
       send_file_bytes(blob)
     end
 
-    # An answer without a file (404, 416, an error while reading) says nothing
-    # about one, and nobody keeps it.
+    # Marked before the stream is closed (send_stream closes it on the way out).
+    def send_stream(**)
+      response.stream.extend(Breakable)
+      super do |stream|
+        yield stream
+      rescue StandardError
+        stream.cut_short!
+        raise
+      end
+    end
+
+    # An answer without a file (404, 416, an error before the first byte) says
+    # nothing about one, and nobody keeps it.
     def head(status, options = nil)
       unless status == :not_modified
         no_store

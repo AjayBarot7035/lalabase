@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
+require 'net/http'
 
 # What:  the two addresses of a file of a message,
 #        GET /org/:organisation_id/conversations/:conversation_id/posts/:post_id/files/:id and
@@ -133,6 +134,13 @@ RSpec.describe 'The files of a conversation', :ci_guard, type: :request do
       end
     end
 
+    it 'is whoever the policy of a file lets read it, asked at both addresses' do
+      sign_in reader
+      allow_any_instance_of(ConversationPostFilePolicy).to receive(:show?).and_return(false)
+
+      expect(answers(picture)).to eq([not_found, not_found])
+    end
+
     it 'names no file and no validator in a refusal' do
       sign_in third
       get original(note)
@@ -226,6 +234,20 @@ RSpec.describe 'The files of a conversation', :ci_guard, type: :request do
       expect(answer(original(picture), headers: { 'Range' => 'bytes=0-3' })).to eq(not_found)
     end
 
+    it 'is not found without the bytes of its preview alone, also where the browser holds them' do
+      get preview(picture)
+      etag = response.headers['ETag']
+      made = ActiveStorage::VariantRecord.find_by!(blob_id: picture.file.blob.id)
+      ActiveStorage::Blob.service.delete(made.image.blob.key)
+
+      expect(answer(preview(picture))).to eq(not_found)
+      expect(answer(preview(picture), headers: { 'If-None-Match' => etag })).to eq(not_found)
+      expect(answer(original(picture)).first).to eq(200)
+
+      ActiveStorage::Attachment.where(record: made).delete_all
+      expect(answer(preview(picture), headers: { 'If-None-Match' => etag })).to eq(not_found)
+    end
+
     it 'is not found when the bytes go between the question and the read' do
       path = original(note)
       allow(ActiveStorage::Blob.service).to receive(:exist?).and_return(true)
@@ -261,6 +283,16 @@ RSpec.describe 'The files of a conversation', :ci_guard, type: :request do
       expect([response.status, response.body]).to eq([416, ''])
       expect(response.headers['Cache-Control']).to eq('no-store')
       expect(response.headers.keys.map(&:downcase)).not_to include('etag', 'content-disposition')
+    end
+
+    it 'answers a range only for the file the browser holds a part of' do
+      get original(note)
+      etag = response.headers['ETag']
+
+      get original(note), headers: { 'Range' => 'bytes=6-9', 'If-Range' => etag }
+      expect([response.status, response.body]).to eq([206, 'eins'])
+      get original(note), headers: { 'Range' => 'bytes=6-9', 'If-Range' => '"older"' }
+      expect([response.status, response.body, response.headers['Content-Range']]).to eq([200, 'Zeile eins', nil])
     end
 
     it 'downloads what can run a script, whole and in parts, and shows a PDF' do
@@ -427,6 +459,28 @@ RSpec.describe 'The files of a conversation', :ci_guard, type: :request do
       expect(answer(original(note), headers: { 'Range' => 'bytes=0-4' }).first(2)).to eq([206, 'Zeile'])
       expect(answer(preview(picture)).first).to eq(200)
       expect(answer(original(note, id: SecureRandom.uuid))).to eq(not_found)
+    end
+
+    # Through the web server: what a browser is told about the end of an answer is its word.
+    # An answer that ended well would be kept, and its validator confirmed from then on.
+    it 'breaks off an answer whose file cannot be read to its end, so no browser keeps the half' do
+      path = original(note)
+      sign_in reader
+      get organisation_conversations_path(north)
+      session_cookie = Array(response.headers['Set-Cookie']).flat_map(&:lines).map { |line| line.split(';').first }.join('; ')
+      server = Capybara::Server.new(Rails.application, host: '127.0.0.1').boot
+      fetch = lambda do
+        Net::HTTP.start(server.host, server.port, max_retries: 0) do |http|
+          http.get(path, 'Host' => 'www.example.com', 'Cookie' => session_cookie, 'Accept-Encoding' => 'identity')
+        end
+      end
+      expect(fetch.call).to have_attributes(code: '200', body: 'Zeile eins')
+
+      allow(ActiveStorage::Blob.service).to receive(:download) do |_key, &block|
+        block.call('Zeile')
+        raise Errno::EIO
+      end
+      expect { fetch.call }.to raise_error(EOFError)
     end
 
     it 'leads a request without a login, a session that timed out and one signed out elsewhere to the login' do
