@@ -76,6 +76,12 @@ RSpec.describe 'deletion_register tasks' do
     expect(output).to include('Beispiel AG')
   end
 
+  it 'says that a name is not recorded, for a carrier that is recorded without one' do
+    record(record_type: 'ConversationPostFile', filename: '')
+
+    expect(run_report).to match(/Muster GmbH\s+nicht erfasst\s+ConversationPostFile/)
+  end
+
   it 'marks an entry whose confirmation is still missing in its row' do
     record(backup_deleted_at: nil)
 

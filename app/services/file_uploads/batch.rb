@@ -12,7 +12,8 @@
 # an actor answers it as a failure with its message and code.
 #
 # Measured: an uploaded file by its size (Rack has written it to a temporary file before
-# this runs), a signed blob id by the size recorded at its blob. A value it cannot measure
+# this runs), a signed blob id by the size recorded at its blob, an entry
+# `{ io:, filename:, content_type: }` by the size its io names. A value it cannot measure
 # (a signed id that names no blob) is counted and left to AttachedFileLimit, the rule of
 # each model under this check.
 #
@@ -52,12 +53,16 @@ module FileUploads
     def byte_size(file)
       if file.is_a?(String)
         ActiveStorage::Blob.find_signed(file)&.byte_size
+      elsif file.is_a?(Hash)
+        file[:io].size if file[:io].respond_to?(:size)
       elsif file.respond_to?(:tempfile)
         file.size
       end
     end
 
     def filename(file)
+      return file[:filename].to_s if file.is_a?(Hash)
+
       file.is_a?(String) ? ActiveStorage::Blob.find_signed(file)&.filename.to_s : file.original_filename.to_s
     end
 

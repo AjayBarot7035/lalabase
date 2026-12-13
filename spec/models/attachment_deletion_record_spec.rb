@@ -9,7 +9,7 @@ require 'rails_helper'
 #       table is load-bearing rather than a style choice. The rename case is
 #       here too: it has no visible symptom in the register itself, only a
 #       duplicated entry in the filter that nobody would call a defect.
-RSpec.describe AttachmentDeletionRecord do
+RSpec.describe AttachmentDeletionRecord, :ci_guard do
   def record(organisation_id: SecureRandom.uuid, organisation_name: 'Muster GmbH', **attrs)
     described_class.create!(
       organisation_id: organisation_id,
@@ -19,6 +19,54 @@ RSpec.describe AttachmentDeletionRecord do
       deleted_at: 1.day.ago,
       **attrs
     )
+  end
+
+  # The file of a message of a conversation is recorded without its name
+  # (AttachmentDeletionRecorder::NAMELESS_RECORD_TYPES). The empty name is valid for
+  # those carriers alone, so an entry of any other carrier that lost its name is still
+  # refused, and so is a name where none may stand.
+  describe 'the name of the file' do
+    def entry(**attrs)
+      described_class.new(storage_key: SecureRandom.hex(8), filename: 'Vertrag.pdf', deleted_at: 1.day.ago,
+                          record_type: 'Document', **attrs)
+    end
+
+    it 'is required of every carrier that is recorded with it' do
+      ['Document', 'TicketDocument', 'PostDocument', 'ConversationPost', 'ActionText::RichText', nil].each do |carrier|
+        expect(entry(record_type: carrier)).to be_valid, carrier.inspect
+        ['', '   ', nil].each do |missing|
+          record = entry(record_type: carrier, filename: missing)
+
+          expect(record).not_to be_valid, [carrier, missing].inspect
+          expect(record.errors.added?(:filename, :blank)).to be(true)
+        end
+      end
+    end
+
+    it 'is the empty string for a carrier that is recorded without it, and nothing else' do
+      AttachmentDeletionRecorder::NAMELESS_RECORD_TYPES.each do |carrier|
+        expect(entry(record_type: carrier, filename: '')).to be_valid
+        expect { entry(record_type: carrier, filename: '').save! }.to change(described_class, :count).by(1)
+
+        [nil, ' ', 'Vertrag.pdf'].each do |other|
+          record = entry(record_type: carrier, filename: other)
+
+          expect(record).not_to be_valid, other.inspect
+          expect(record.errors.added?(:filename, :named_for_a_nameless_carrier)).to be(true)
+        end
+      end
+    end
+
+    it 'words that refusal in German and in English' do
+      record = entry(record_type: 'ConversationPostFile', filename: 'Vertrag.pdf')
+      sentences = %i[de en].map { |locale| I18n.with_locale(locale) { record.tap(&:valid?).errors[:filename] } }
+
+      expect(sentences).to eq([['darf für diesen Träger nicht erfasst werden'], ['must not be recorded for this carrier']])
+    end
+
+    it 'has the file of a message of a conversation as its one nameless carrier' do
+      expect(AttachmentDeletionRecorder::NAMELESS_RECORD_TYPES).to eq(%w[ConversationPostFile])
+    end
   end
 
   describe '.organisations_in_register' do

@@ -296,6 +296,7 @@ en:
         stat_without_organisation_hint: User export archives and carriers whose organisation could not be resolved.
         no_entries: No entry for this selection.
         organisation_unknown: Organisation unknown
+        filename_not_recorded: not recorded
         pending_confirmation: Confirmation pending
         expires_at: Copies expired %{date}
         table:

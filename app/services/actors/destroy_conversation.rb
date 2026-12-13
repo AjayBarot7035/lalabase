@@ -13,8 +13,9 @@
 # * What goes and what stays is the model's: Conversation#destroy is the one
 #   way to delete a conversation, and this is its one caller outside the models
 #   (spec/architecture/conversation_delete_path_guard_spec.rb).
-# * Nothing else happens: no job, no mail, no activity, no entry in the
-#   register of deletions, no signal to the pages that are open. The page of
+# * Nothing else happens: no mail, no activity, no signal to the pages that are
+#   open, and no job and no entry in the register of deletions but those of the
+#   files of its messages (one entry and one purge job each). The page of
 #   another participant leaves at its next question, answered with the 404 of
 #   the conversation.
 #

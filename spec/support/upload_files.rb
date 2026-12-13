@@ -26,7 +26,8 @@ module UploadFiles
   # How many rows every carrier of files has. Paused for Prosopite: an example asks twice.
   def stored_rows
     Prosopite.pause do
-      [Ticket, Post, Document, TicketDocument, PostDocument, DocumentVersion, ActiveStorage::Blob]
+      [Ticket, Post, Document, TicketDocument, PostDocument, DocumentVersion, ConversationPost, ConversationPostFile,
+       ActiveStorage::Blob]
         .index_with(&:count)
     end
   end

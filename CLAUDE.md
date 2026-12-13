@@ -324,21 +324,21 @@ guard stood before the first reader did.
      services, queries, mailers, components, views, presenters, jobs, helpers, and a directory
      that is added later):
      a use of `Conversation`, `ConversationPost`, `ConversationParticipant`,
-     `ConversationInvitation` or `ConversationSuccessorProposal` on the class that is
-     not on its list of what may stand (`visible_to`, `new`, `create`, a constant behind `::`, the
-     class as an argument as in `policy_scope(Conversation)`), and SQL text that names one of
-     the five tables behind `JOIN` or `FROM`.
-  2. In the same places: `association(...)` of the posts, the participants, the invitations or
-     the successor proposals, and a preload or a join of them. A preloaded association holds every row, whatever the rule
-     says.
+     `ConversationInvitation`, `ConversationSuccessorProposal` or `ConversationPostFile` on the
+     class that is not on its list of what may stand (`visible_to`, `new`, `create`, a constant
+     behind `::`, the class as an argument as in `policy_scope(Conversation)`), and SQL text that
+     names one of the six tables behind `JOIN` or `FROM`.
+  2. In the same places: `association(...)` of the posts, the participants, the invitations,
+     the successor proposals or the files of a post, and a preload or a join of them. A
+     preloaded association holds every row, whatever the rule says.
   3. The words `project` and `account_admin` in the rule (`visible_to`, `visible_to?`,
      `visible_participants`, `ConversationPost.visible_to`) and anywhere in
      `app/policies/conversation_policy.rb`, comments left out.
-  4. A Turbo broadcast in any file under `app/` that names one of the five models: a stream
+  4. A Turbo broadcast in any file under `app/` that names one of the six models: a stream
      carries content to whoever listens. The one owner of the live signal names none (refusal 6).
      ⚠️ It goes by the name of the method, so the application's own
      `Notifications::BroadcastService#broadcast_update` counts in such a file as well.
-  5. One of the five models under `app/services/{assistant,embeddings,chats,lalabase/tools}`,
+  5. One of the six models under `app/services/{assistant,embeddings,chats,lalabase/tools}`,
      `app/controllers/admin` and `app/views/admin`: a conversation is not searched, not read by
      the assistant and not shown in the admin area.
   6. A Turbo broadcast in any file of the conversations (a file or directory under `app/` that
@@ -359,7 +359,7 @@ guard stood before the first reader did.
   (a namespace) and `ConversationPolicy` are not models.
 * The allow list `OWNERS` (a file and its reason) only shrinks; an entry without a finding or
   for a missing file is red. It has one entry, `app/services/user_data_exports/registry.rb`: the
-  personal data export lists a person's own rows by `user_id`, dates only, and on purpose not
+  personal data export lists a person's own rows by `user_id`, dates and the number of files, and on purpose not
   through the rule, so what somebody wrote stays theirs to ask for after they left a
   conversation or were deactivated. (Like the whole export it covers only organisations the
   person still has a membership row in.)
@@ -368,7 +368,10 @@ guard stood before the first reader did.
   (`conversation.conversation_posts`), which is fine when the record came through the rule and
   wrong when it did not; a reader that only shows the fields of a notification about a
   conversation; SQL built from parts; `app/models`, `app/policies` and `lib/`. A comment that
-  quotes a forbidden form trips nothing, a string does not count as a call.
+  quotes a forbidden form trips nothing, a string does not count as a call. Not seen either: a
+  read of a message's files through the tables of Active Storage (its attachments or blobs asked
+  by the record type of the file rows), which names none of the six models. Name, type and
+  key of a file live there: such a reader starts from a message that came through the rule.
 * ⚠️ **A conversation is deleted through the model** (`dependent: :destroy`), by
   `Actors::DestroyConversation` alone ("Deleting a conversation" below). The cascade of the
   database removes the rows of the posts and leaves their rich text behind. That holds for the
@@ -495,7 +498,7 @@ guard stood before the first reader did.
       A read that failed on the way is said again with a growing pause while its post stands on
       screen (`conversation-read`); a 401, a redirect or another refusal is not.
     * ⚠️ **One owner.** `app/services/conversations/live_signal.rb` is the only file of the
-      conversations that sends a Turbo broadcast (refusal 6 below). It names none of the five
+      conversations that sends a Turbo broadcast (refusal 6 below). It names none of the six
       models and reads no row: it sends what it is handed, an id and a position. A second thing to
       signal goes through it; a post, a title or a count on a stream is the leak this design avoids.
       A transport that fails is reported and never raised: the signal is sent after the commit,
@@ -928,7 +931,8 @@ guard stood before the first reader did.
     `app/models`, a `destroy`, `destroy!` or `delete` of a conversation, one or many, stands once in
     `Actors::DestroyConversation` and nowhere else; it reads names, not types). What goes: the
     posts with their rich text and the translations kept at them (in statements of their own,
-    `Conversation#delete_posts`, whatever their number), the participant rows (read
+    `Conversation#delete_posts`, whatever their number), the files of the messages before
+    their posts ("The files of a message" below), the participant rows (read
     marks, archive, mail clocks), the mutes, the successor proposals, the links to invitations, a
     pending invitation sent for this conversation alone (`Invitation.delete_left_by_conversations!`,
     the rule `Conversations::EndParticipation` uses as well: one that another conversation still
@@ -936,8 +940,9 @@ guard stood before the first reader did.
     (an `after_destroy` locks them and deletes those without a mail log, as `ProjectDeletionJob`
     does). What stays: an e-mail row with its log (ids only, hidden by `Notification.readable`),
     the accounts, the memberships (a guest's too) and the project of the label.
-  * **Nothing else happens**: no activity, no outbox event, no entry in the register of
-    deletions, no job, no mail, no live signal. Nobody is told: an open page of another
+  * **Nothing else happens**: no activity, no outbox event, no mail, no live signal, and for a
+    conversation without files no entry in the register of deletions and no job (each file of
+    a message writes one entry there and enqueues the purge of its blob). Nobody is told: an open page of another
     participant leaves at its next question (a reply, a read, the tab looked at again), each
     answered with the 404; the lists drop the row at their next refetch; a mail about new
     messages still on its way does not leave (its job is discarded, `EmailDeliveryJob` asks the
@@ -954,6 +959,108 @@ guard stood before the first reader did.
     `spec/services/actors/destroy_conversation_spec.rb` and `destroy_conversation_concurrency_spec.rb`
     (two connections; all `:ci_guard`), "what a delete takes and what it keeps" in
     `spec/models/conversation_spec.rb`, `spec/system/conversation_delete_spec.rb`.
+* **The files of a message** (since 2026-12-12): a message can carry files, one row per file
+  (`ConversationPostFile`, table `conversation_post_files`: its post, its `position` 1 to n and
+  the attachment `file`), written with the message; a row keeps its post and its position, and
+  an update that replaces its file or takes it away is not saved. ⚠️ A file leaves with its row,
+  through `destroy`. `file.purge` and `file.detach` delete the attachment past the model: the
+  row stays without a file, the counters stay, and the deletion register gets no entry. Never
+  call them on a row.
+  ⚠️ **No door takes or serves a file yet.** No controller hands `files:` to a writer, and there
+  is no route, no view, no policy and no door that delivers a file: the argument is called by
+  specs alone. What stands is the ground below the doors.
+  * **A message has a text or at least one file** (`ConversationPost`). A text of blanks alone
+    is no text. A message of files alone has no rich text record and no plain text mirror, as
+    a system entry has none; a system entry takes no file. `files_count` is the number of rows
+    written with the message, `withdrawn_files_count` stays 0 (nothing takes a file back yet).
+    Both are rules of the message, which the writers go through: a row created by itself for a
+    post that is saved is asked neither (no writer does that).
+  * **Whoever reads the message reads its files**: the rows are read through their post,
+    `ConversationPost.visible_to(user).with_files` (the rows with attachment and blob in a fixed
+    number of statements). The model is the sixth of the guard above: no reader outside the
+    models names it past the rule or preloads `conversation_post_files` itself. The row is held
+    to the organisation of its post, also where no tenant is set.
+  * **The two writers take `files:`** (`Actors::PostToConversation`, `Actors::StartConversation`;
+    a list, empty by default). An entry is an uploaded file of a request (by its class, never by
+    the methods it answers: a look-alike would name its own size) or
+    `{ io:, filename:, content_type: }`. A string (it would be a signed blob id), a blob,
+    anything else, a value that is no list, and a name or a type that cannot be stored (a NUL
+    byte, no name, bytes that are no text) refuse the whole message as `invalid_file`, before
+    anything is looked up. Then `FileUploads::Batch` (context `conversation_post`: 20 files, the
+    file limit; one over refuses all). A reply then refuses neither a text nor a file as
+    `blank_body` (and a text it cannot take as `invalid_body`), before anything is stored and so
+    before the lock: an empty reply is answered `blank_body` also where a reply with a text
+    would be `forbidden` or `alone`. Every door finds the conversation through the read rule
+    first, so that answer tells nobody whether they take part. A new conversation says
+    `blank_body` only through the writer of its first message, after its own lookups (there is
+    no file then, so nothing was copied), and `invalid_body` there after the copy: the bytes go
+    again.
+    ⚠️ An empty string in the list is `invalid_file` as well, where `Batch` alone would drop it:
+    a door that takes the files of a form field removes the empty entry of that field itself.
+  * ⚠️ **The bytes are stored before the first lock** (`Conversations::MessageFiles`, the one
+    step of both writers). Active Storage copies a file after the commit of its record: a
+    storage that takes nothing then would answer a written message as "not sent", which nothing
+    after the commit of a conversation write may do. So each file becomes a blob whose bytes
+    are on the storage before the conversation row is locked (the row is never held while bytes
+    travel), and the rows attach blobs, for which nothing is copied later. A new conversation
+    stores them before its own first lock and hands what was stored to the writer of the first
+    message, which copies nothing again.
+    * **A write that does not commit leaves nothing**: the blob rows are written in the
+      writer's transaction, and the removal of the bytes is registered with that transaction
+      before each copy (`after_rollback`). A refusal under the lock (`forbidden`, `alone`), a
+      model that refuses, an error behind the message and a conversation deleted meanwhile all
+      end without a message, a file row, an attachment, a blob or bytes.
+    * **A storage that takes no bytes refuses the message** (`files_not_stored`), and so does
+      an entry whose io cannot be read while it is copied. The report holds the error of the storage (on a disk its
+      path and the key of a file that is removed again), never a file name. A bug in the copy
+      stays an unexpected error of the writer.
+    * **The size an entry names is not trusted**: an io is read once into a temporary file, at
+      most one byte over the limit, and weighed again by what was read (an io that cannot go
+      back, a pipe, from where it stands); under that stands `AttachedFileLimit` in the model.
+    * ⚠️ **The stored type is the sender's word for bytes without a signature.** Active Storage
+      reads the type from the bytes where they carry one (a picture, a PDF); plain text, HTML or
+      a script keep the type that was named, then the one their name ends in. A door that
+      serves a file must not decide by the stored type how a browser shows it.
+    * **Each blob is analysed before the commit**, so Active Storage has no job to enqueue in
+      its hook after it. A file that cannot be analysed counts as analysed.
+    * What the step remembers goes with its transaction: used again after a rollback it copies
+      again, and an io that was read then and cannot go back (a pipe, an object that only reads)
+      refuses. The files a message was written with are no entries of a second message: the
+      writer says so to the step (`written!`), and both writers refuse it then as `invalid_file`.
+      That word goes with the transaction it is said in, a savepoint too, with a file or without.
+    * ⚠️ Not covered: a process that dies between the copy and the commit leaves bytes no row
+      names, and so does a rollback in which a model's own `after_rollback` hook raises (Rails
+      runs those first). A caller that holds a transaction of its own around a writer and commits it after
+      a refusal keeps blobs without an attachment (`UnattachedBlobPurgeJob` takes them after
+      its grace period). On an object storage the analysis reads a picture, a film or a sound
+      back from it once. An entry is held to what a request or a careful caller hands over, not
+      to everything code can build: an uploaded file put together around an io of its own is
+      weighed by what that io says, and an io that cannot say its size (a closed file), or a name
+      in a binary encoding on a file over the limit, raises as unexpected where the entries are
+      weighed.
+  * **Deleting**: `Conversation#delete_posts` destroys the file rows of its messages through
+    the model, in batches, before it deletes the posts in one statement. Neither foreign key of
+    the table cascades: a delete of posts that skips their files is refused by the database,
+    where a cascade would drop the row and leave attachment, blob and bytes behind. The blob
+    goes with its purge job, which the row enqueues itself after the commit (`dependent: false`
+    at the attachment): a queue that takes nothing is reported, never raised, so a conversation
+    that is gone is answered as deleted, and `UnattachedBlobPurgeJob` takes the blob later.
+  * **The deletion register holds such a file without its name**
+    (`AttachmentDeletionRecorder::NAMELESS_RECORD_TYPES`, the one place of that list): the
+    organisation, the size, the type, the storage key and the time, and an empty name. The
+    register is read in the admin area, which shows no word of a conversation; its page says
+    "nicht erfasst" there. `AttachmentDeletionRecord` takes the empty name for these carriers
+    alone; no name at all is never valid.
+  * **The personal data export** names `files_count` beside the date of a message a person
+    wrote: a number, no file and no file name.
+  * Guards: `spec/models/conversation_post_file_spec.rb`, "the files of a message" in
+    `spec/models/conversation_post_spec.rb`, `spec/services/actors/conversation_message_files_spec.rb`
+    (both writers, the real disk storage) and `conversation_message_files_concurrency_spec.rb`
+    (two connections, a real commit and a real rollback), `spec/services/conversations/message_files_spec.rb`,
+    `spec/services/actors/destroy_conversation_files_spec.rb`,
+    `spec/requests/admin/deletion_register_nameless_entries_spec.rb` (all `:ci_guard`), the cases
+    of the nameless carrier in `spec/services/attachment_deletion_recorder_spec.rb` and
+    `spec/models/attachment_deletion_record_spec.rb`.
 * **The writers** are called by those two controllers and `Organisations::ConversationParticipantsController`
   (the participants panel of the head) and by nothing else: no mail, no token door.
   The end of a membership deletes participant rows and writes their system entries through the one
@@ -1330,9 +1437,10 @@ person may see it. Rights stay the membership and policy checks of every request
 ### What a form uploads is bounded before it is stored
 
 **Binding** (guard specs, all `:ci_guard` with entries of their own in the CI guard list:
-`spec/requests/{upload_body_limit,upload_batch,upload_nested_doors}_spec.rb`,
+`spec/requests/{upload_body_limit,upload_batch,upload_nested_doors,conversation_upload_body_limit}_spec.rb`,
 `spec/lib/lalabase/{upload_limits,upload_body_limit}_spec.rb`,
-`spec/services/file_uploads/batch_spec.rb`, `spec/models/concerns/attached_file_limit_spec.rb` and
+`spec/services/file_uploads/{batch,batch_conversation_post}_spec.rb`,
+`spec/models/concerns/attached_file_limit_spec.rb` and
 `spec/system/upload_refusal_spec.rb`; `upload_limits_single_owner_spec.rb` through the directory
 entry `spec/architecture/`):
 
@@ -1341,16 +1449,23 @@ Three records carry files people choose in a form: a ticket (`TicketDocument`), 
 and are copied into the storage. `Lalabase::UploadLimits` (`lib/lalabase/upload_limits.rb`)
 owns every number: 50 MB per file, 20 files per save of a ticket or a comment, one per document
 version, 16 MB for the rest of a form, and from these 116 MB per request (two files at the limit
-and the rest). Three layers ask it, each at its own point:
+and the rest). Three layers ask it, each at its own point.
+
+A fourth record carries files since 2026-12-12: a message of a conversation
+(`ConversationPostFile`, 20 files per message, context `conversation_post`). No form sends one
+yet; its two doors are bounded already, and its writers ask the same layers ("The files of a
+message" in the section of the conversations).
 
 | Layer | When | What it does |
 |---|---|---|
 | `Lalabase::UploadBodyLimit`, a middleware in front of `Rack::MethodOverride` | before anything parses the body | refuses a body over the limit (413) or without a length (411) at the doors in `DOORS` |
 | `FileUploads::Batch.call(context:, files:)` | before anything is written | counts the files of one save and measures each; one too many or too large refuses all of them |
-| `AttachedFileLimit`, a concern of the three models | when a record attaches a file | the floor for every writer: a record with a larger file is not saved |
+| `AttachedFileLimit`, a concern of the four models | when a record attaches a file | the floor for every writer: a record with a larger file is not saved |
 
-* **The doors** are `create` and `update` of `organisations/tickets` and `organisations/posts`, and
-  `create`, `update` and `create_version` of `organisations/documents`. Their paths come from the
+* **The doors** are `create` and `update` of `organisations/tickets` and `organisations/posts`,
+  `create`, `update` and `create_version` of `organisations/documents`, and `create` of
+  `organisations/conversation_posts` and `organisations/conversations` (a reply and the first
+  message of a new conversation). Their paths come from the
   routes; a name in `DOORS` without a route raises. Every method counts, because a form that
   updates sends POST with `_method=patch`.
 * **A refusal stores nothing and says which limit.** `Batch` raises `Refused`, an
@@ -1377,6 +1492,11 @@ and the rest). Three layers ask it, each at its own point:
   the files only after the commit, so this is an unexpected error: the ticket or the comment stays,
   with a row also for a file that never arrived. The ticket's form says that something went wrong,
   the comment is answered as not created.
+  The fourth carrier does it the other way round: a message of a conversation stores its bytes
+  before it is written (`Conversations::MessageFiles`), so a storage that takes none refuses the
+  message and nothing of it is written.
+* **An entry that is no upload** (`{ io:, filename:, content_type: }`, taken by the writers of a
+  conversation message) is measured by `Batch` at the size its io names.
 * **Files come in through one field per record**, the one `Batch` stands behind (a new document
   sends its first version nested, and `Actors::SaveDocument` builds that one). The nested
   attributes of a comment take `id` and `_destroy`, an update of a document takes no file. Do not
@@ -1391,7 +1511,9 @@ and the rest). Three layers ask it, each at its own point:
   the guard reads numbers and names, not routes.
 * **A second number is red**: `upload_limits_single_owner_spec.rb` refuses the byte numbers of the
   owner, written as digits, anywhere else under `app/`, `lib/` and `config/`, and any byte size
-  (`50.megabytes` too) or limit constant in a file there that names one of the three attachments.
+  (`50.megabytes` too) or limit constant in a file there that names one of the four carriers (the
+  three attachments, and `conversation_post_file(s)` for the message of a conversation, whose
+  attachment is called `file`).
   It has no exception list. After a changed number run `script/error_pages` and correct this
   section; the guard does not read it.
 * **Every refusal is announced once**: the event `refusal.upload_limits` and one `[UploadLimits]`

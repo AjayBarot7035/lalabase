@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_230000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_220000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -567,6 +567,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_230000) do
     t.index ["user_id"], name: "index_conversation_participants_on_user_id"
   end
 
+  create_table "conversation_post_files", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "organisation_id", null: false
+    t.uuid "conversation_post_id", null: false
+    t.integer "position", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["conversation_post_id", "position"], name: "index_conversation_post_files_on_post_and_position", unique: true
+    t.index ["organisation_id"], name: "index_conversation_post_files_on_organisation_id"
+    t.check_constraint "\"position\" > 0", name: "conversation_post_files_position_positive"
+  end
+
   create_table "conversation_posts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "organisation_id", null: false
     t.uuid "conversation_id", null: false
@@ -583,12 +594,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_230000) do
     t.datetime "updated_at", null: false
     t.bigint "position", null: false
     t.jsonb "translations"
+    t.integer "files_count", default: 0, null: false
+    t.integer "withdrawn_files_count", default: 0, null: false
     t.index ["conversation_id", "position"], name: "index_conversation_posts_on_conversation_id_and_position", unique: true
     t.index ["invitation_id"], name: "index_conversation_posts_on_invitation_id", where: "(invitation_id IS NOT NULL)"
     t.check_constraint "\"position\" > 0", name: "conversation_posts_position_positive"
+    t.check_constraint "files_count >= 0", name: "conversation_posts_files_count_not_negative"
     t.check_constraint "kind::text = 'message'::text AND system_event IS NULL OR kind::text = 'system'::text AND system_event IS NOT NULL", name: "conversation_posts_system_event_by_kind"
     t.check_constraint "kind::text = 'message'::text OR kind::text = 'system'::text", name: "conversation_posts_kind_known"
     t.check_constraint "origin::text = 'web'::text OR origin::text = 'token'::text OR origin::text = 'assistant'::text", name: "conversation_posts_origin_known"
+    t.check_constraint "withdrawn_files_count >= 0", name: "conversation_posts_withdrawn_files_count_not_negative"
   end
 
   create_table "conversation_successor_proposals", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2424,6 +2439,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_230000) do
   add_foreign_key "conversation_participants", "organisations", on_delete: :cascade
   add_foreign_key "conversation_participants", "users"
   add_foreign_key "conversation_participants", "users", column: "added_by_id", on_delete: :nullify
+  add_foreign_key "conversation_post_files", "conversation_posts"
+  add_foreign_key "conversation_post_files", "organisations"
   add_foreign_key "conversation_posts", "conversations", on_delete: :cascade
   add_foreign_key "conversation_posts", "invitations", on_delete: :nullify
   add_foreign_key "conversation_posts", "organisations", on_delete: :cascade

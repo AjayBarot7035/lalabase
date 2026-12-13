@@ -383,7 +383,7 @@ inferred from the directory layout — this map groups them:
     the links to invitations through `dependent:`; the posts with their rich text and kept
     translations in statements of their own (`#delete_posts`, in the place of a dependent: a
     rich text that holds a file goes through its own destroy; 2,000 posts went in about 8,000
-    statements before); then two `after_destroy` steps: the in-app rows about it (locked, those without a
+    statements before), the files of the messages first, each row through its own destroy; then two `after_destroy` steps: the in-app rows about it (locked, those without a
     mail log deleted; an e-mail row with its log stays) and a pending invitation sent for this
     conversation alone (`Invitation.delete_left_by_conversations!`, noted before the dependents by
     a `before_destroy` with `prepend: true`; the same rule `Conversations::EndParticipation` asks).
@@ -409,8 +409,21 @@ inferred from the directory layout — this map groups them:
     would build an empty record). `KINDS` and `ORIGINS` are lists with `inclusion` and
     check constraints, not Postgres enums; `origin` says which channel a post came through,
     and only `web` is written so far.
+  * **The files of a message** (since 2026-12-12): `conversation_post_file`, one row per file
+    of a message (`position` 1 to n, `has_one_attached :file`, `AttachedFileLimit`), declared
+    like the other conversation models (`belongs_to :conversation_post` before `acts_as_tenant`,
+    the organisation of its post also without a tenant). `conversation_post` has the rows
+    (`conversation_post_files`, in order), the scope `with_files` (read behind the rule), the
+    rule "a text or at least one file" (no rich text record and no mirror for a message of files
+    alone) and two counters, `files_count` and `withdrawn_files_count`. Neither foreign key of
+    the table cascades: `Conversation#delete_posts` destroys the rows through the model before
+    it deletes the posts, and a delete that skips them is refused by the database.
+    `attachment_deletion_record` takes an empty file name for the carriers
+    `AttachmentDeletionRecorder::NAMELESS_RECORD_TYPES` names, this one. No fragments, no
+    extracted text, no `Trackable`. No door takes or serves a file yet (rules: root `CLAUDE.md`,
+    "The files of a message").
   * **Deliberately absent**: no `Trackable` (no Activity, no feed), no `has_many :fragments`
-    (no embeddings, search or assistant), no file attachments, no `archived_at` on
+    (no embeddings, search or assistant), no file in the rich text of a message, no `archived_at` on
     the conversation (archiving belongs to a person, on their participation) and no
     association named `posts`: they are named `conversation_posts` and `conversation_participants`;
     a `.posts` belongs to ticket comments and their guard.

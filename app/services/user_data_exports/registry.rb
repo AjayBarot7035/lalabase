@@ -275,8 +275,8 @@ module UserDataExports
              scope: ->(user) { NotificationSubscription.where(user: user) }),
 
       # Conversations: INVENTORY only, as for ticket comments. A person gets the
-      # dates of the messages they wrote and of their own participations, and
-      # nothing else: no title (it may be somebody else's words, and a person who
+      # dates of the messages they wrote (with the number of files of each) and of
+      # their own participations, and nothing else: no title (it may be somebody else's words, and a person who
       # no longer takes part would get the title of something they may not see
       # any more), no text, no id of a conversation, no id of another person.
       # Listed by user_id and NOT through Conversation.visible_to: what a person
@@ -293,8 +293,11 @@ module UserDataExports
       # second_user_id (whom a system entry is about, a step between other
       # members) and conversation_participants.added_by_id (who added somebody,
       # authoring metadata on org content).
+      # files_count is how many files a message was written with, a number: no
+      # file and no file name is exported (a file belongs to the conversation,
+      # which everybody in it reads).
       source(key: :conversation_posts, model: 'ConversationPost', tenant_scoped: true,
-             attributes: %w[created_at],
+             attributes: %w[created_at files_count],
              scope: ->(user) { ConversationPost.where(user_id: user.id, kind: 'message') }),
       source(key: :conversation_participations, model: 'ConversationParticipant', tenant_scoped: true,
              attributes: %w[created_at archived_at],

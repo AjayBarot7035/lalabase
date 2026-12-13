@@ -2,6 +2,12 @@
 de:
   activerecord:
     attributes:
+      # The files of a message of a conversation: the subject of their refusals.
+      conversation_post:
+        conversation_post_files: "Dateien"
+      conversation_post_file:
+        conversation_post: "Nachricht"
+        file: "Datei"
       # The file of a ticket, a comment and a document version: the subject of
       # their refusals ("Datei ist zu groß ...").
       document_version:
@@ -138,6 +144,10 @@ de:
         glossary_proposal: "Vorschlag"
     errors:
       models:
+        attachment_deletion_record:
+          attributes:
+            filename:
+              named_for_a_nameless_carrier: "darf für diesen Träger nicht erfasst werden"
         glossary_term:
           attributes:
             term:
@@ -167,6 +177,8 @@ de:
           attributes:
             content:
               not_for_a_system_entry: "darf bei einem Systemeintrag nicht stehen"
+            conversation_post_files:
+              not_for_a_system_entry: "dürfen bei einem Systemeintrag nicht stehen"
             system_event:
               not_for_a_message: "darf bei einer Nachricht nicht stehen"
         beuser:

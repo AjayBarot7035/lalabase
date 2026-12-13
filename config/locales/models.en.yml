@@ -2,6 +2,12 @@
 en:
   activerecord:
     attributes:
+      # The files of a message of a conversation: the subject of their refusals.
+      conversation_post:
+        conversation_post_files: "Files"
+      conversation_post_file:
+        conversation_post: "Message"
+        file: "File"
       # The file of a ticket, a comment and a document version: the subject of
       # their refusals ("File is too large ...").
       document_version:
@@ -138,6 +144,10 @@ en:
         glossary_proposal: "Proposal"
     errors:
       models:
+        attachment_deletion_record:
+          attributes:
+            filename:
+              named_for_a_nameless_carrier: "must not be recorded for this carrier"
         glossary_term:
           attributes:
             term:
@@ -166,6 +176,8 @@ en:
         conversation_post:
           attributes:
             content:
+              not_for_a_system_entry: "must be empty on a system entry"
+            conversation_post_files:
               not_for_a_system_entry: "must be empty on a system entry"
             system_event:
               not_for_a_message: "must be empty on a message"

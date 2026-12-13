@@ -9,7 +9,7 @@ require 'rails_helper'
 # Why:  Two opposite failures are expensive. A missing entry breaks a promise the
 #       contract makes to a controller; a raising recorder would create files that
 #       can no longer be deleted at all. Both directions are pinned here.
-RSpec.describe AttachmentDeletionRecorder do
+RSpec.describe AttachmentDeletionRecorder, :ci_guard do
   let(:organisation) { create(:organisation) }
   # The factory attaches this file itself — deliberately used as-is rather than
   # attaching a second one, because on has_one_attached that would REPLACE the
@@ -91,6 +91,68 @@ RSpec.describe AttachmentDeletionRecorder do
 
     it 'keeps the exclusion in ONE place (negative list, not scattered checks)' do
       expect(described_class::EXCLUDED_RECORD_TYPES).to eq(%w[AiCredentialDocument])
+    end
+  end
+
+  # The file of a message of a conversation: recorded like every file, without its
+  # name. The register is read in the admin area, where no word of a conversation
+  # is shown.
+  describe 'a carrier that is recorded without the name of its file' do
+    let(:author) { create(:user) }
+    let(:conversation) { create(:conversation, creator: author) }
+    let(:message) { create(:conversation_post, conversation: conversation, user: author) }
+    let(:file) do
+      create(:conversation_post_file, conversation_post: message, bytes: 'Inhalt-Okapi', filename: 'geheim-zebra.pdf',
+                                      content_type: 'application/pdf')
+    end
+
+    it 'writes one entry with the organisation, the size, the type, the key and the time, and an empty name' do
+      blob = file.file.blob
+
+      expect { Prosopite.pause { file.destroy! } }.to change(AttachmentDeletionRecord, :count).by(1)
+
+      expect(AttachmentDeletionRecord.last).to have_attributes(
+        organisation_id: organisation.id, organisation_name: organisation.name, storage_key: blob.key,
+        filename: '', content_type: 'application/pdf', byte_size: 12, record_type: 'ConversationPostFile', user_id: nil
+      )
+      expect(AttachmentDeletionRecord.last.deleted_at).to be_within(5.seconds).of(Time.current)
+    end
+
+    it 'holds the name of the file in no column of the entry' do
+      Prosopite.pause { file.destroy! }
+
+      values = AttachmentDeletionRecord.connection.select_rows('SELECT * FROM attachment_deletion_records').flatten
+      expect(values.map(&:to_s).grep(/zebra|Okapi/)).to be_empty
+    end
+
+    it 'leaves the name out where the carrier cannot be loaded, too' do
+      attachment = file.file_attachment
+      allow(described_class).to receive(:carriers_of).and_return({})
+
+      entry = described_class.call(attachment: attachment)
+
+      expect(entry).to have_attributes(filename: '', record_type: 'ConversationPostFile', organisation_id: nil)
+    end
+
+    it 'names the file of every other carrier as before, next to it' do
+      Prosopite.pause do
+        file.destroy!
+        document.destroy
+      end
+
+      expect(AttachmentDeletionRecord.order(:created_at).pluck(:record_type, :filename))
+        .to eq([['ConversationPostFile', ''], ['TicketDocument', document.ticket_document_file.filename.to_s]])
+    end
+
+    it 'keeps the list in ONE place, asked by the recorder and by the entry' do
+      source = Rails.root.join('app/services/attachment_deletion_recorder.rb').read
+
+      expect(source.scan('NAMELESS_RECORD_TYPES =').size).to eq(1)
+      expect(described_class.nameless?('ConversationPostFile')).to be(true)
+      %w[ConversationPost TicketDocument ActionText::RichText].each do |named|
+        expect(described_class.nameless?(named)).to be(false)
+      end
+      expect(Rails.root.join('app/models/attachment_deletion_record.rb').read).not_to include("'ConversationPostFile'")
     end
   end
 

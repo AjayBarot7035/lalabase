@@ -148,7 +148,10 @@ Directory overview (selection):
   `regenerate_chatpost`, `set_chat_style`; `save_assistant_analysis` copies a completed
   answer owned by the user, under a row lock, into a private meeting analysis without search visibility,
   with a source snapshot and unique answer key to prevent duplicate saves; no new
-  AI generation. Conversations: `start_conversation`, `post_to_conversation`,
+  AI generation. Conversations: `start_conversation`, `post_to_conversation` (both take `files:`
+  since 2026-12-12; `conversations/message_files.rb` checks the entries and stores their bytes
+  before the first lock, and a write that does not commit leaves none; called by specs alone so
+  far, no door hands a file on: root `CLAUDE.md`, "The files of a message"),
   `mark_conversation_read`, and since 2026-12-08 `change_conversation_head` (title and label, the
   label by `conversations/label.rb`), `add_conversation_participant`,
   `remove_conversation_participant` (through `conversations/end_participation.rb`, the one step
@@ -187,8 +190,8 @@ Directory overview (selection):
   proposed and agreed to").
   `destroy_conversation` (since 2026-12-10) deletes a conversation for everybody in it: the row
   locked, `ConversationPolicy#destroy?` asked again under the lock, then the model's `destroy`,
-  the one delete path (guard `spec/architecture/conversation_delete_path_guard_spec.rb`). No job,
-  no mail, no activity, no signal (rules: root `CLAUDE.md`, "Deleting a conversation").
+  the one delete path (guard `spec/architecture/conversation_delete_path_guard_spec.rb`). No
+  mail, no activity, no signal, and no job but the purge of each file of its messages (rules: root `CLAUDE.md`, "Deleting a conversation").
   `conversations/mail_gate.rb` also decides whether the hourly sweep of conversations nobody else
   reads (`app/jobs/conversations/alone_sweep_job.rb`, since 2026-12-08) mails a person; the state
   it asks is `Conversation#state_for` (root `CLAUDE.md`, "Nobody else reads it").
@@ -342,7 +345,7 @@ Directory overview (selection):
   in, the same text in another language out, a `Result` with a status (`STATUSES`), nothing stored
   but the usage row (action `translation`, registry row `:draft_translation`, the cheapest rung).
   The whole translation or none: an answer that ended at the token limit is `:failed`. It takes
-  TEXT and names no record: the conversation guard keeps the three conversation models out of
+  TEXT and names no record: the conversation guard keeps the conversation models out of
   the AI services, and the door reads nothing it could leak. `languages.rb` is the list both the
   door and the button read (`default_for(user)`: English, German for somebody who reads English).
   Door: `Organisations::TranslationsController#create` (`POST /org/:id/translations`, JSON, an

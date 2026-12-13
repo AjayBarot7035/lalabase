@@ -68,7 +68,7 @@ namespace :deletion_register do
       puts format('  %<deleted>s  %<org>-24s %<name>-40s %<type>-20s %<backup>s',
                   deleted: record.deleted_at.iso8601,
                   org: (record.organisation_name || 'Organisation unbekannt').truncate(24),
-                  name: record.filename.to_s.truncate(40),
+                  name: (record.filename.presence || 'nicht erfasst').truncate(40),
                   type: record.record_type.to_s.truncate(20),
                   backup: backup)
     end
