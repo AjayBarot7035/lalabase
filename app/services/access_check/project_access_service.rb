@@ -255,8 +255,10 @@ module AccessCheck
         end
       end
 
-      # Returns the project IDs the user has access to for a specific area.
-      # SQL-based (no N+1), optimized for policy scopes.
+      # Collects the user's accessible project IDs for this area in an array.
+      # Loading a policy scope built with these IDs does not recheck the grants.
+      # For a consistent snapshot, start a repeatable-read transaction before
+      # resolving access and load the rows in the same transaction.
       def accessible_project_ids(user, organisation, action: :read, area: :tickets)
         return [] unless organisation
         return [] unless active_member?(user, organisation)

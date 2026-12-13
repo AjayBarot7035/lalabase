@@ -2846,7 +2846,17 @@ the strict rule of the project list, `mine` empty or `1`, anything else (a list 
 scope and asks no `show?` per row: the scope and `show?` agree on every grant, and the guard
 compares, per organisation, the rows of all pages with the single reads of the same token, for
 a token of two organisations as well. A change to either rule keeps that comparison green.
-Guard: `spec/requests/api/v1/organisation_meetings_spec.rb` (`:ci_guard`).
+
+**One snapshot per page request.** After authentication, any token usage update and input
+validation, `index` starts a `REPEATABLE READ` transaction and issues `SET TRANSACTION READ ONLY`
+before looking up the organisation.
+Membership, token reach, project access, total, page and `mine` must agree at that point.
+`AccessCheck::ProjectAccessService.accessible_project_ids` returns an array. Starting at the
+count could pair an old grant with a meeting created after its revocation. The transaction
+holds one database connection through the creator picture preload, including any time spent
+searching transcripts. JSON rendering runs after commit. A later page request gets a new
+snapshot. The two-connection examples in `spec/requests/api/v1/organisation_meetings_spec.rb`
+(`:ci_guard`, `:real_transactions`) exercise concurrent changes at these boundaries.
 
 `GET /api/v1/organisations/:organisation_id/people` and `.../people/:id` (People S3b) read
 the people directory through `People::Lookup`, the object the assistant's `find_people` /
