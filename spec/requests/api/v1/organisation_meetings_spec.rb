@@ -307,6 +307,18 @@ RSpec.describe 'REST meetings of an organisation', :ci_guard, type: :request do
       expect_not_found(list(owner: other, pat: token_for(reader, all_organisations: true, organisations: [])))
     end
 
+    it 'reads the organisation from the path, whatever a parameter of that name says' do
+      join(reader, other)
+      there = meeting(new_project(other).tap { |place| grant(reader, place) })
+      here = within(organisation) { Meeting.pluck(:id) }
+      pat = token_for(reader, organisations: [organisation, other])
+
+      expect(list("?organisation_id=#{other.id}", pat: pat)).to have_http_status(:ok)
+      expect(ids).to match_array(here)
+      expect(list("?organisation_id=#{organisation.id}", owner: other, pat: pat)).to have_http_status(:ok)
+      expect(ids).to eq([there.id])
+    end
+
     it 'for an organisation of the owner that the token does not name' do
       join(reader, other)
       there = new_project(other)
@@ -470,6 +482,33 @@ RSpec.describe 'REST meetings of an organisation', :ci_guard, type: :request do
       list('?q=sprint', pat: limited)
       expect(ids).to eq([world[:here].last])
       expect(total).to eq(1)
+    end
+
+    it 'holds only the projects a token names for an account admin as well' do
+      limited = token_for(account_admin, project_scopes: { organisation => [written, archived] })
+
+      listed = expect_pages_to_be_the_single_reads(limited, organisation, other)
+
+      expect(listed[organisation]).to contain_exactly(world[:here].last, world[:hidden_here].last)
+      expect(list('?q=sprint&per_page=100', pat: limited)).to have_http_status(:ok)
+      expect(total).to eq(2)
+    end
+
+    it 'follows a grant that was removed and kept as a row' do
+      within(organisation) { ProjectPermission.find_by!(user: reader, project: written).update!(deleted_at: Time.current) }
+
+      listed = expect_pages_to_be_the_single_reads(both, organisation, other)
+
+      expect(listed[organisation]).to match_array(world[:here].first(2))
+    end
+
+    it 'follows a role that only writes the meetings of every project' do
+      writer = member
+      within(organisation) { create(:project_write_permission, role: role_of(organisation), area: 'meetings') }
+
+      listed = expect_pages_to_be_the_single_reads(token_for(writer), organisation, other)
+
+      expect(listed[organisation]).to match_array(world[:here] + world[:hidden_here].first(2))
     end
 
     it 'follows a role that reads the meetings of every project, a refusal for one project included' do
@@ -664,12 +703,20 @@ RSpec.describe 'REST meetings of an organisation', :ci_guard, type: :request do
   end
 
   describe 'the statements' do
+    # Each statement of a request with the values it was sent with: an array of
+    # [sql, values], read as its SQL alone where only the text is asked.
     def statements_of(&)
       statements = []
-      counter = ->(*, payload) { statements << payload[:sql] unless payload[:name] == 'SCHEMA' }
+      counter = lambda do |*, payload|
+        next if payload[:name] == 'SCHEMA'
+
+        statements << [payload[:sql], Array(payload[:type_casted_binds])]
+      end
       ActiveSupport::Notifications.subscribed(counter, 'sql.active_record', &)
       statements
     end
+
+    def sql_of(statements) = statements.map(&:first)
 
     it 'reads the rows once without a text column, and creators, projects and participants in one go each' do
       second = new_project
@@ -681,7 +728,7 @@ RSpec.describe 'REST meetings of an organisation', :ci_guard, type: :request do
       end
       token
 
-      statements = statements_of { list }
+      statements = sql_of(statements_of { list })
 
       expect(ids.size).to eq(3)
       meetings = statements.grep(/FROM "meetings"/).grep_v(/COUNT/i)
@@ -691,6 +738,28 @@ RSpec.describe 'REST meetings of an organisation', :ci_guard, type: :request do
       expect(statements.grep(/FROM "meeting_participants"/).size).to eq(1)
       expect(statements.grep(/SELECT "projects"\."id", "projects"\."name" FROM "projects"/).size).to eq(1)
       expect(statements.grep(/FROM "users" WHERE "users"\."id" IN/).size).to be <= 2
+      # No creator is loaded for a row of its own: the three rows have three creators.
+      creators = statements.grep(/FROM "users" WHERE "users"\."id" = /)
+      expect(creators.size).to be <= 1 # the owner of the token, once
+    end
+
+    it 'names the organisation in every statement that reads meetings, participants or projects' do
+      takes_part(meeting, user: reader, display_name: 'Rita Reader')
+      token
+
+      statements = statements_of { list('?mine=1&q=sprint') }
+
+      expect(ids.size).to eq(1)
+      %w[meetings meeting_participants projects].each do |table|
+        reads = statements.select { |sql, _| sql.match?(/FROM "#{table}"/) }
+        expect(reads).not_to be_empty, "no statement read #{table}"
+        reads.each do |sql, values|
+          place = sql[/"#{table}"\."organisation_id" = (\$\d+|'[^']+')/, 1]
+          expect(place).to be_present, "without the organisation: #{sql}"
+          named = place.start_with?('$') ? values[place.delete('$').to_i - 1] : place.delete("'")
+          expect(named).to eq(organisation.id), "another organisation: #{sql}"
+        end
+      end
     end
 
     # Cached statements count as well: whether one is answered from the query cache depends
@@ -713,6 +782,8 @@ RSpec.describe 'REST meetings of an organisation', :ci_guard, type: :request do
           end
         end
 
+        # A token stamps its use again after a while; the rows above may have taken that long.
+        [token, admin_token].each { |pat| pat.update_columns(last_used_at: Time.current) }
         expect([token, admin_token].map { |pat| count.call(pat) }).to eq(few)
         expect(rows.size).to eq(19)
       end

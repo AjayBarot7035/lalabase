@@ -3,12 +3,13 @@
 # The meetings of one organisation across its projects, one page of them for a program
 # (API 1.28.0, organisation_meetings.list).
 #
-# The caller hands in the meetings its reader may read: the policy scope inside the
-# organisation's tenant, narrowed to the projects the token reaches. Everything here only
-# narrows that relation (the reader's own meetings, the search, the page), so the rows, the
-# hits of a search and the total never hold a meeting from outside it. The search matches
-# inside transcripts (Meetings::ListQuery, Meeting.search_by_content); the order is the
-# query's, one order over all projects.
+# Which meetings those are is the read gate's answer (Meetings::Readable.relation: the
+# policy scope inside the organisation's tenant, narrowed to the projects the token
+# reaches), asked here and not handed in, so no caller can list from a wider relation.
+# Everything else only narrows it (the reader's own meetings, the search, the page): the
+# rows, the hits of a search and the total never hold a meeting from outside it. The search
+# matches inside transcripts (Meetings::ListQuery, Meeting.search_by_content); the order is
+# the query's, one order over all projects.
 #
 # "Own" is one rule in two forms, a condition of the list and a question about a row: the
 # reader created the meeting, or takes part in it with their account
@@ -17,8 +18,9 @@
 # meeting its reader created and takes part in is one row.
 #
 # Called inside the organisation's tenant: the participants and the projects are read there.
-# Three statements beside the rows, whatever their number: the count, the projects of the
-# page by name, and what Meetings::ListQuery preloads.
+# Beside the rows it asks a fixed number of statements, whatever the number of projects and
+# rows: the count, the projects of the page by name, and the two preloads of
+# Meetings::ListQuery (participants, creators).
 #
 # Entry point: call
 module Meetings
@@ -29,12 +31,13 @@ module Meetings
 
     def self.call(**) = new(**).call
 
-    # @param scope [ActiveRecord::Relation] the meetings the reader may read
-    # @param reader [User] whose own meetings `own_only` keeps and the rows mark
+    # @param reader [User] the owner of the token: who reads, whose own meetings `own_only`
+    #   keeps and the rows mark
+    # @param token [PersonalAccessToken] its reach narrows the projects
     # @param search [String] blank for no search
-    def initialize(scope:, reader:, search:, own_only:, page:, per_page:)
-      @scope = scope
+    def initialize(reader:, token:, search:, own_only:, page:, per_page:)
       @reader = reader
+      @token = token
       @search = search
       @own_only = own_only
       @page = page
@@ -42,7 +45,8 @@ module Meetings
     end
 
     def call
-      rows = Meetings::ListQuery.call(scope: @own_only ? own(@scope) : @scope, search: @search)
+      readable = Meetings::Readable.relation(user: @reader, token: @token)
+      rows = Meetings::ListQuery.call(scope: @own_only ? own(readable) : readable, search: @search)
       total = rows.count(:all)
       meetings = page_of(rows, total)
       Page.new(meetings: meetings, total: total, project_names: project_names(meetings),

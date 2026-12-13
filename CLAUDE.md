@@ -2828,10 +2828,12 @@ projects, what the web's "Alle Meetings" lists, in `Api::V1::OrganisationMeeting
 `POST` on the same path stays `MeetingsController#create`. **The list holds the meetings
 `GET /api/v1/meetings/:id` opens for the same token, and no other**: the organisation of the
 path through `with_organisation_scope` (an active membership), inside its tenant
-`policy_scope(Meeting)`, narrowed to the projects of the token's reach. An organisation the
+`Meetings::Readable.relation(user:, token:)`, the list form of the read gate: the policy scope
+narrowed to the projects of the token's reach (`token:` is required, a list without it would
+ignore a token limited to some projects). An organisation the
 token does not open is the one 404 (missing, malformed, not named by the token, a deactivated
 or removed member); one it opens without a readable meeting answers 200 with an empty list.
-`Meetings::OrganisationList` only narrows the relation it is handed: `mine=1` (the token's
+`Meetings::OrganisationList` asks for that relation itself and only narrows it: `mine=1` (the token's
 owner created the meeting or takes part in it with the account, `meeting_participants.user_id`;
 a contact or a name alone counts for nobody; a subquery, so each meeting is one row), the
 search (`Meetings::ListQuery`, inside transcripts as well), the total and the page, in one order

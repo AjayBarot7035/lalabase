@@ -9,11 +9,12 @@ module Api
     # Meetings". A controller of its own: POST on the same path stays MeetingsController#create,
     # and the list of one project and the single read stay as they are.
     #
-    # * The list holds the meetings GET /api/v1/meetings/:id shows the same token
-    #   (Meetings::Readable), no other: the organisation of the path through the token
-    #   (with_organisation_scope, an active membership), inside its tenant MeetingPolicy::Scope,
-    #   narrowed to the projects the token reaches. Search, `mine`, the total and the page
-    #   only narrow that relation (Meetings::OrganisationList).
+    # * The list holds the meetings GET /api/v1/meetings/:id shows the same token, no other:
+    #   the organisation of the path through the token (with_organisation_scope, an active
+    #   membership), inside its tenant the relation of the read gate
+    #   (Meetings::Readable.relation: MeetingPolicy::Scope, narrowed to the projects the token
+    #   reaches). Search, `mine`, the total and the page only narrow that relation
+    #   (Meetings::OrganisationList).
     # * Every organisation the token does not open is the one 404: missing, malformed, not
     #   named by the token, of a member who was deactivated or removed. An organisation it
     #   opens without a readable meeting answers 200 with an empty list.
@@ -36,7 +37,10 @@ module Api
         own_only = own_only?(params[:mine])
 
         with_organisation_scope(Organisation.find_by(id: params[:organisation_id])) do
-          page = Meetings::OrganisationList.call(scope: readable_meetings, reader: current_user, search: options.query,
+          # The rows are policy-scoped inside Meetings::Readable.relation, with the reach of
+          # the token; a policy_scope here would be a second copy nothing reads.
+          skip_policy_scope
+          page = Meetings::OrganisationList.call(reader: current_user, token: current_token, search: options.query,
                                                  own_only: own_only, page: options.page, per_page: options.per_page)
           person_ref.preload(page.meetings.map(&:creator))
           render json: { data: page.meetings.map { |meeting| row(meeting, page) },
@@ -45,15 +49,6 @@ module Api
       end
 
       private
-
-      # What the single read opens, as a relation: the policy scope inside the tenant, and of
-      # it the projects the token reaches (nil: every project of the organisation). An
-      # organisation outside the reach yields no project, so nothing.
-      def readable_meetings
-        meetings = policy_scope(Meeting)
-        project_ids = current_token.reach.project_ids_for(ActsAsTenant.current_tenant.id)
-        project_ids.nil? ? meetings : meetings.where(project_id: project_ids)
-      end
 
       def row(meeting, page)
         Meetings::Serializer.organisation_row(meeting, person_ref: person_ref,
