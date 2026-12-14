@@ -48,7 +48,7 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
   `GET /api/v1/conversations/:conversation_id/posts/:post_id/files/:id` and `.../preview`.
   Every read asks again whether the person reads the conversation; a read-only token reads.
   A file that is missing, closed or taken back answers one JSON 404. Only the web page
-  takes a file back.
+  takes a file back, and MCP shows none.
 - API 1.30.0 accepts multipart `files[]` when starting a conversation or replying
   (`conversations.upload`) and when commenting on a ticket (`posts.upload`). The limits
   are the same as on the web. Comments still require text. Retry unchanged uploads

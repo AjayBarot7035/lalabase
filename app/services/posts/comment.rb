@@ -90,16 +90,22 @@ module Posts
 
     private
 
-    # The API wraps uploads and the key in one transaction. Copy the bytes
-    # before commit so a storage failure rolls back the entire comment. Even
-    # a persisted post here has yet to commit, so every actor failure counts.
+    # The bytes are copied before the comment is written, so a storage that
+    # takes none refuses the comment (Conversations::MessageFiles). Comment and
+    # files are one savepoint: a failure of either leaves neither, and the
+    # rollback removes the copied bytes, whatever transaction the caller holds
+    # around it (the API holds one with its Idempotency-Key). Nothing has
+    # committed here, so every failure of the actor counts as one.
     def save_with_uploads(files)
-      batch = Conversations::MessageFiles.new(files: files, context: :post).call
-      batch.store!
-      result = @actor.call
-      return result unless result.success?
-
-      Actors::SavePostDocuments.call(post: @actor.record, files: batch.blobs)
+      result = nil
+      ApplicationRecord.transaction(requires_new: true) do
+        batch = Conversations::MessageFiles.call(files: files, context: :post)
+        batch.store!
+        result = @actor.call
+        result = Actors::SavePostDocuments.call(post: @actor.record, files: batch.blobs) if result.success?
+        raise ActiveRecord::Rollback unless result.success?
+      end
+      result
     rescue Actors::ActorError => e
       Actors::BaseActor::Result.new(success: false, code: e.code, errors: e.messages)
     end

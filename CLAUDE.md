@@ -969,8 +969,9 @@ guard stood before the first reader did.
   call them on a row.
   A reader of the message sees its files, opens and downloads them (below). The two web forms
   send them, and the sender alone takes one back (both below). The mail about new messages names
-  them, and the token API lists and hands them out (both below, since 2026-12-13 API 1.29.0). No
-  token takes or takes back a file, and MCP shows none.
+  them, and the token API lists and hands them out (both below, since 2026-12-13 API 1.29.0)
+  and, since API 1.30.0, takes them with a new message (multipart `files[]`). No token takes a
+  file back, and MCP shows none.
   * **A message has a text or at least one file** (`ConversationPost`). A text of blanks alone
     is no text. A message of files alone has no rich text record and no plain text mirror, as
     a system entry has none; a system entry takes no file. `files_count` is the number of files the
@@ -1517,10 +1518,13 @@ guard stood before the first reader did.
     open a file through the door above and the chain of the page, asked again at every read; a
     read-only token reads. A missing, foreign, closed or withdrawn file, a file without bytes
     and a preview of what has none answer one JSON 404 `{"error":"not_found","code":"not_found"}`
-    (`no-store`, no `Content-Type` of the file), never a redirect or a signed address. API 1.30.0 accepts actual multipart `files[]` on starts and replies
-    (`conversations.upload`) and ticket comments (`posts.upload`, text required). Only the page
-    takes a file back. PostUploads fingerprints each file by name, type, size and SHA-256. ⚠️ An answer stored for an `Idempotency-Key`
-    before 1.29 is replayed as it was, without the new fields. Guards:
+    (`no-store`, no `Content-Type` of the file), never a redirect or a signed address. API
+    1.30.0 takes multipart `files[]` on a start and a reply (`conversations.upload`) and on a
+    ticket comment (`posts.upload`, text required), read by `Api::V1::PostUploads`: uploaded
+    files of the request and nothing else (a signed blob id or a JSON object is a 400). Only
+    the page takes a file back. The `Idempotency-Key` fingerprint names each file by name,
+    type, size and SHA-256, never by its temporary path. ⚠️ An answer stored for an
+    `Idempotency-Key` before 1.29 is replayed as it was, without the new fields. Guards:
     `spec/requests/api/v1/conversation_post_files_spec.rb`, `conversation_posts_files_spec.rb`
     (both `:ci_guard`), `spec/requests/conversation_files_end_to_end_spec.rb` (`:ci_guard`: the
     web forms, the mail, the page and the token against each other, sending and taking back).
@@ -1617,7 +1621,8 @@ and the rest). Three layers ask it, each at its own point.
 
 A fourth record carries files since 2026-12-12: a message of a conversation
 (`ConversationPostFile`, 20 files per message, context `conversation_post`). The two web forms
-of a conversation send them; its two doors are bounded, and its writers ask the same layers
+of a conversation and the token API (since 1.30.0) send them; their doors are bounded, and
+its writers ask the same layers
 ("The files of a message" in the section of the conversations).
 
 | Layer | When | What it does |
@@ -1629,7 +1634,9 @@ of a conversation send them; its two doors are bounded, and its writers ask the 
 * **The doors** are `create` and `update` of `organisations/tickets` and `organisations/posts`,
   `create`, `update` and `create_version` of `organisations/documents`, and `create` of
   `organisations/conversation_posts` and `organisations/conversations` (a reply and the first
-  message of a new conversation). Their paths come from the
+  message of a new conversation), and `create` of `api/v1/conversation_posts`,
+  `api/v1/conversations` and `api/v1/posts` (the same over a token, and a ticket comment; their
+  refusal is JSON in the `/api/v1` error shape). Their paths come from the
   routes; a name in `DOORS` without a route raises. Every method counts, because a form that
   updates sends POST with `_method=patch`.
 * **A refusal stores nothing and says which limit.** `Batch` raises `Refused`, an
@@ -1658,7 +1665,9 @@ of a conversation send them; its two doors are bounded, and its writers ask the 
   the comment is answered as not created.
   The fourth carrier does it the other way round: a message of a conversation stores its bytes
   before it is written (`Conversations::MessageFiles`), so a storage that takes none refuses the
-  message and nothing of it is written.
+  message and nothing of it is written. A comment written over a token with files
+  (`Posts::Comment#save(files:)`, API 1.30.0) takes the same step: its bytes are stored first,
+  and a storage that takes none refuses the comment.
 * **An entry that is no upload** (`{ io:, filename:, content_type: }`, taken by the writers of a
   conversation message) is measured by `Batch` at the size its io names.
 * **Files come in through one field per record**, the one `Batch` stands behind (a new document

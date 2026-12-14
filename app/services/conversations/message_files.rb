@@ -86,10 +86,12 @@ module Conversations
     # left to the writer's own handling of the unexpected.
     STORAGE_ERRORS = [SystemCallError, IOError, Timeout::Error, ActiveStorage::Error].freeze
 
-    def self.call(files:)
+    # `context` names the limits of FileUploads::Batch (a ticket comment over a
+    # token stores its files through this step as well, context :post).
+    def self.call(files:, context: CONTEXT)
       return files.for_one_message if files.is_a?(self)
 
-      new(files: files).call
+      new(files: files, context: context).call
     end
 
     def initialize(files:, context: CONTEXT)
