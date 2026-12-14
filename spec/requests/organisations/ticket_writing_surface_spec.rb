@@ -9,7 +9,7 @@ require 'rails_helper'
 #        Every caller now goes through tickets#new / tickets#edit with the `modal` frame
 #        and gets its answer as Turbo Streams; this spec pins both directions and the
 #        field set (title, description, assignees, subscribers, attributes, tags, attachments, source).
-RSpec.describe 'Ticket writing surface', type: :request do
+RSpec.describe 'Ticket writing surface', :ci_guard, type: :request do
   let(:organisation) { create(:organisation) }
   let(:user) { create(:user) }
   let(:project) do

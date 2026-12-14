@@ -4,7 +4,7 @@ require 'rails_helper'
 
 # R5 regression guard (web write path): SaveTicket must only assign users with access to the
 # ticket's project. A project-foreign org member passed via assignee_ids must be dropped.
-RSpec.describe Actors::SaveTicket do
+RSpec.describe Actors::SaveTicket, :ci_guard do
   let(:organisation) { create(:organisation) }
   let(:project) { create(:project, organisation: organisation) }
   let(:other_project) { create(:project, organisation: organisation) }
