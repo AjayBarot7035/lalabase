@@ -593,4 +593,95 @@ RSpec.describe 'API V1 comment format', :ci_guard, type: :request do
       expect(body).to include('error' => 'idempotency_key_reused', 'code' => 'invalid_input')
     end
   end
+
+  describe 'multipart files on a comment' do
+    def with_file(body: 'Siehe <Plan>', file: nil)
+      file ||= Rack::Test::UploadedFile.new(StringIO.new('A'), 'text/plain', original_filename: 'plan.txt')
+      post "/api/v1/tickets/#{ticket.id}/posts", params: { post: { body: body, format: 'plain' }, files: [file] },
+                                                 headers: headers(key: 'ticket-upload')
+    end
+
+    it 'saves the literal comment with the bytes exactly once' do
+      ticket
+      expect do
+        2.times do
+          with_file
+          expect(response).to have_http_status(:created)
+          expect(response.parsed_body.dig('data', 'body_text').strip).to eq('Siehe <Plan>')
+        end
+      end.to change { posts_count }.by(1)
+      ActsAsTenant.with_tenant(organisation) do
+        document = Post.find(response.parsed_body.dig('data', 'id')).post_documents.sole
+        expect(document.post_document_file.download).to eq('A')
+      end
+    end
+
+    it 'requires text and a real file and rolls back if the document fails' do
+      ticket
+      expect do
+        with_file(body: ' ')
+        expect(response).to have_http_status(:unprocessable_content)
+        with_file(file: 'no-blob-id')
+        expect(response).to have_http_status(:bad_request)
+        allow(Actors::SavePostDocuments).to receive(:call).and_return(Actors::BaseActor::Result.new(success: false))
+        with_file
+        expect(response).to have_http_status(:unprocessable_content)
+      end.not_to(change { [posts_count, ActiveStorage::Blob.count] })
+    end
+
+    def files_of(count)
+      Array.new(count) { |i| Rack::Test::UploadedFile.new(StringIO.new("f#{i}"), 'text/plain', original_filename: "f#{i}.txt") }
+    end
+
+    it 'takes several files and refuses one over the limit of a comment' do
+      ticket
+      post "/api/v1/tickets/#{ticket.id}/posts", params: { post: { body: 'x' }, files: files_of(21) }, headers: headers
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(body['errors'].join).to include('20')
+      Prosopite.pause # one blob and one document per file, bounded by the limit
+      post "/api/v1/tickets/#{ticket.id}/posts", params: { post: { body: 'x' }, files: files_of(2) }, headers: headers
+      Prosopite.resume
+      expect(response).to have_http_status(:created)
+      ActsAsTenant.with_tenant(organisation) { expect(saved.post_documents.count).to eq(2) }
+    end
+
+    it 'stores no bytes for a ticket the token cannot read' do
+      other = create(:organisation)
+      foreign = ActsAsTenant.with_tenant(other) do
+        create(:ticket, project: create(:project, organisation: other), organisation: other, creator: create(:user))
+      end
+      expect do
+        post "/api/v1/tickets/#{foreign.id}/posts", params: { post: { body: 'x' }, files: files_of(1) }, headers: headers
+      end.not_to(change { [posts_count, ActiveStorage::Blob.count] })
+      expect(response).to have_http_status(:not_found)
+    end
+
+    # An empty list is no upload. Taken for one, the comment ran inside the
+    # upload's transaction, where a post written before a failure of the actor
+    # counted as committed: answered 201, committed without its read marks.
+    it 'treats an empty or null list as a comment without files' do
+      ticket
+      original = Rails.application.config.x.actors.reraise_unexpected
+      Rails.application.config.x.actors.reraise_unexpected = false
+      allow(Notifications::MarkTicketRead).to receive(:call).and_raise(StandardError, 'boom')
+      expect do
+        [[], nil].each do |files|
+          post "/api/v1/tickets/#{ticket.id}/posts", params: { post: { body: 'x' }, files: files }.to_json,
+                                                     headers: headers(key: "empty-#{files.inspect}", json: true)
+          expect(response).to have_http_status(:internal_server_error)
+        end
+      end.not_to(change { posts_count })
+    ensure
+      Rails.application.config.x.actors.reraise_unexpected = original
+    end
+
+    it 'writes a text comment when the list is empty' do
+      ticket
+      expect do
+        post "/api/v1/tickets/#{ticket.id}/posts", params: { post: { body: 'x' }, files: [] }.to_json,
+                                                   headers: headers(json: true)
+      end.to change { posts_count }.by(1)
+      expect(response).to have_http_status(:created)
+    end
+  end
 end

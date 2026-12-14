@@ -30,8 +30,19 @@ RSpec.describe Lalabase::UploadBodyLimit, :ci_guard do
     expect(reached).to eq([tickets_path])
   end
 
+  it 'bounds all three API writes before parsing and returns JSON' do
+    %w[/api/v1/tickets/t/posts /api/v1/organisations/o/conversations /api/v1/conversations/c/posts].each do |path|
+      status, headers, body = answer(path, CONTENT_LENGTH: (limit + 1).to_s)
+      expect(status).to eq(413), path
+      expect(headers['content-type']).to eq('application/json')
+      expect(JSON.parse(body.join)).to eq('error' => 'body_too_large', 'code' => 'invalid_input')
+      expect(answer(path, HTTP_TRANSFER_ENCODING: 'chunked').first).to eq(411)
+    end
+    expect(reached).to be_empty
+  end
+
   it 'leaves every other path alone, whatever its body' do
-    ['/api/v1/tickets/t-1/posts', '/org/o-1/projects/p-1/tickets/t-1/create_summary',
+    ['/api/v1/tickets/t-1/posts/p-1', '/org/o-1/projects/p-1/tickets/t-1/create_summary',
      '/org/o-1/projects/p-1/codebase_import_files', '/rails/active_storage/direct_uploads',
      '/users/edit'].each do |path|
       status, = answer(path, CONTENT_LENGTH: (limit + 1).to_s)

@@ -13,6 +13,7 @@ module Api
     # others get their inbox row, open pages their live signal, and the author
     # has read up to `seen_up_to` and no further.
     class ConversationPostsController < BaseController
+      include Api::V1::PostUploads
       include ConversationsController::Door
 
       # Declared before `idempotent`, so it wraps the lookup of the key, the
@@ -42,19 +43,21 @@ module Api
         end
       end
 
-      # POST /api/v1/conversations/:conversation_id/posts with body (plain
-      # text) and, optionally, seen_up_to (the id of the newest post the client
+      # POST /api/v1/conversations/:conversation_id/posts with plain text (body),
+      # files[] or both and, optionally, seen_up_to (the id of the newest post the client
       # showed). Answers the post, 201.
       def create
         with_conversation(params[:conversation_id]) do |conversation, _organisation|
           authorize conversation, :create_post?
           result = Actors::PostToConversation.call(
             conversation: conversation, params: { body: text_parameter(:body) }, current_user: current_user,
-            origin: 'token', seen_up_to: text_parameter(:seen_up_to).presence
+            origin: 'token', files: post_uploads, seen_up_to: text_parameter(:seen_up_to).presence
           )
           next render_conversation_refusal(result) unless result.success?
 
-          render json: { data: ConversationsSerializer.post(result.resource, person_ref: person_ref) }, status: :created
+          post = result.resource
+          post = ConversationPost.visible_to(current_user).with_files.find(post.id) if post.files_count.positive?
+          render json: { data: ConversationsSerializer.post(post, person_ref: person_ref) }, status: :created
         end
       end
 

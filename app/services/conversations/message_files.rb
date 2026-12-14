@@ -86,13 +86,16 @@ module Conversations
     # left to the writer's own handling of the unexpected.
     STORAGE_ERRORS = [SystemCallError, IOError, Timeout::Error, ActiveStorage::Error].freeze
 
-    def self.call(files:)
+    # `context` names the limits of FileUploads::Batch (a ticket comment over a
+    # token stores its files through this step as well, context :post).
+    def self.call(files:, context: CONTEXT)
       return files.for_one_message if files.is_a?(self)
 
-      new(files: files).call
+      new(files: files, context: context).call
     end
 
-    def initialize(files:)
+    def initialize(files:, context: CONTEXT)
+      @context = context
       @files = files
       @blobs = nil
       @written = false
@@ -101,7 +104,7 @@ module Conversations
 
     def call
       refuse!(:invalid_file) unless @files.is_a?(Array) && @files.all? { |file| upload?(file) || entry?(file) }
-      FileUploads::Batch.call(context: CONTEXT, files: @files)
+      FileUploads::Batch.call(context: @context, files: @files)
       self
     end
 
@@ -130,7 +133,7 @@ module Conversations
 
       sources = []
       @files.each { |file| sources << source_of(file) }
-      FileUploads::Batch.call(context: CONTEXT, files: sources)
+      FileUploads::Batch.call(context: @context, files: sources)
       @blobs = sources.map { |source| stored_blob(source) }
     ensure
       sources&.each { |source| source[:spool]&.close! }

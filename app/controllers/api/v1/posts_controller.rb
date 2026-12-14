@@ -3,8 +3,10 @@
 module Api
   module V1
     class PostsController < BaseController
+      include Api::V1::PostUploads
       include Api::V1::ReadableTicket
 
+      around_action :one_upload_per_key, only: :create
       idempotent :create
 
       # POST /api/v1/tickets/:ticket_id/posts
@@ -17,20 +19,9 @@ module Api
       # embedding. The input is checked inside the read gate, so a refusal of it
       # only ever answers for a ticket the token can read.
       def create
-        with_readable_ticket(params[:ticket_id]) do |ticket|
-          comment = Posts::Comment.parse(**comment_input)
-          next render_comment_refusal(comment.refusal) if refused_here?(comment)
+        return create_comment(@upload_ticket) if @upload_ticket
 
-          post = comment.build(ticket: ticket, current_user: current_user)
-          authorize post, :create?
-
-          result = comment.save
-          if result.success?
-            render json: { data: serialize(post) }, status: :created
-          else
-            render_comment_failure(result)
-          end
-        end
+        with_readable_ticket(params[:ticket_id]) { |ticket| create_comment(ticket) }
       end
 
       # GET /api/v1/tickets/:ticket_id/posts/:id
@@ -50,6 +41,49 @@ module Api
       end
 
       private
+
+      def create_comment(ticket)
+        comment = Posts::Comment.parse(**comment_input)
+        return render_comment_refusal(comment.refusal) if refused_here?(comment)
+
+        post = comment.build(ticket: ticket, current_user: current_user)
+        authorize post, :create?
+
+        result = comment.save(files: post_uploads)
+        if result.success?
+          render json: { data: serialize(post) }, status: :created
+        else
+          render_comment_failure(result)
+        end
+      end
+
+      # Like a reply, commit the files, comment and remembered response
+      # together. A concurrent retry waits for that response before lookup.
+      # Only with files: without them Posts::Comment#save takes a persisted post
+      # for a committed one, which inside this transaction it is not yet.
+      def one_upload_per_key(&block)
+        return yield if params[:files].blank?
+
+        # Post's after_commit callbacks need the ticket's tenant through commit.
+        with_readable_ticket(params[:ticket_id]) do |ticket|
+          @upload_ticket = ticket
+          commit_upload(&block)
+        end
+      end
+
+      def commit_upload
+        key = Mcp::IdempotencyStore.client_key(request.headers[Api::V1::Idempotent::HEADER])
+        ApplicationRecord.transaction do
+          if key && Mcp::IdempotencyStore.storable_key?(key)
+            lock = Digest::SHA256.hexdigest("comment-upload:#{current_token.id}:#{key}")[0, 15].to_i(16)
+            ApplicationRecord.connection.select_value(
+              ApplicationRecord.sanitize_sql_array(['SELECT 1 FROM pg_advisory_xact_lock(?)', lock])
+            )
+          end
+          yield
+          raise ActiveRecord::Rollback unless response.successful?
+        end
+      end
 
       # Without format (and with html) an empty body stays the model's refusal,
       # answered after the write check with every message the model has: the

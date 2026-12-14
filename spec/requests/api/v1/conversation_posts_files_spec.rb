@@ -154,15 +154,65 @@ RSpec.describe 'The files of a message in the JSON of a conversation', :ci_guard
       expect(statements.grep(/conversation_post_files/)).to be_empty
     end
 
-    it 'writes no file over a token, whatever the request names' do
+    let(:auth) { bearer.merge('Idempotency-Key' => 'upload-repeat') }
+
+    def part(bytes = 'Zeile', name = 'notiz.txt')
+      Rack::Test::UploadedFile.new(StringIO.new(bytes), 'text/plain', original_filename: name)
+    end
+
+    it 'refuses a signed id without writing even the accompanying text' do
       blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new('x'), filename: 'x.txt')
-      upload = Rack::Test::UploadedFile.new(StringIO.new('Zeile'), 'text/plain', original_filename: 'notiz.txt')
+      path = api_v1_conversation_posts_path(conversation)
       expect do
-        post api_v1_conversation_posts_path(conversation), params: { body: 'Mit Feld.', files: [blob.signed_id] }.to_json, headers: json_headers
-        post api_v1_conversation_posts_path(conversation), params: { body: 'Multipart.', files: [upload] }, headers: bearer
-      end.not_to change(ConversationPostFile.unscoped, :count)
-      expect(response).to have_http_status(:created)
-      expect(data['files']).to eq([])
+        post path, params: { body: 'Mit Feld.', files: [blob.signed_id] }.to_json, headers: json_headers
+      end.not_to change(ConversationPost.unscoped, :count)
+      expect(response).to have_http_status(:bad_request)
+    end
+
+    it 'writes once, in order, and checks the name and bytes on a retry' do
+      path = api_v1_conversation_posts_path(conversation)
+      first = nil
+      expect do
+        2.times do
+          post path, params: { files: [part, part('Zwei', 'z.txt')] }, headers: auth
+          expect(response).to have_http_status(:created)
+          expect(data['text']).to be_nil
+          expect(data['files'].pluck('filename')).to eq(%w[notiz.txt z.txt])
+          first ||= data
+          expect(data).to eq(first)
+        end
+        html = Rack::Test::UploadedFile.new(StringIO.new('Zeile'), 'text/html', original_filename: 'notiz.txt')
+        [part('ABCDE'), part('Zeile', 'neu.txt'), html].each do |changed|
+          post path, params: { files: [changed, part('Zwei', 'z.txt')] }, headers: auth
+          expect(response.parsed_body['error']).to eq('idempotency_key_reused')
+        end
+        post path, params: { files: [part('Zwei', 'z.txt'), part] }, headers: auth
+        expect(response.parsed_body['error']).to eq('idempotency_key_reused')
+      end.to change(ConversationPostFile.unscoped, :count).by(2)
+      get "#{path}/#{first['id']}/files/#{first['files'].first['id']}", headers: bearer
+      expect(response.body).to eq('Zeile')
+    end
+
+    it 'starts a conversation once with a file alone' do
+      expect do
+        2.times do
+          post "/api/v1/organisations/#{north.id}/conversations", params: { recipient_ids: [author.id], files: [part] }, headers: auth
+          expect(response).to have_http_status(:created)
+          expect(data.dig('last_message', 'files_count')).to eq(1)
+        end
+      end.to change(ConversationPostFile.unscoped, :count).by(1)
+    end
+
+    it 'rejects the whole batch and leaves the key free for a correction' do
+      path = api_v1_conversation_posts_path(conversation)
+      expect do
+        post path, params: { body: 'Text', files: Array.new(21) { part } }, headers: auth
+        expect(response.parsed_body['error']).to eq('too_many_files')
+        post path, params: { body: 'Text', files: [part] }, headers: bearer(token_for(read_only: true))
+        expect(response).to have_http_status(:forbidden)
+      end.not_to change(ConversationPost.unscoped, :count)
+      post path, params: { body: 'Text', files: [part] }, headers: auth
+      expect(data['files'].size).to eq(1)
     end
   end
 

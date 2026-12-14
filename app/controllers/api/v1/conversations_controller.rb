@@ -32,6 +32,7 @@ module Api
     # Actors::StartConversation). Nothing here asks a table of the conversations
     # itself.
     class ConversationsController < BaseController
+      include Api::V1::PostUploads
       # The doors of one conversation and of the organisations a token reads
       # conversations in. Shared with Api::V1::ConversationPostsController, so
       # both controllers open a conversation by the same lines.
@@ -211,7 +212,7 @@ module Api
       def create
         with_conversation_organisation(params[:organisation_id]) do |organisation|
           result = Actors::StartConversation.call(organisation: organisation, params: start_params,
-                                                  current_user: current_user, origin: 'token')
+                                                  current_user: current_user, origin: 'token', files: post_uploads)
           next render_conversation_refusal(result) unless result.success?
 
           conversation = policy_scope(Conversation).with_people.find(result.resource.id)

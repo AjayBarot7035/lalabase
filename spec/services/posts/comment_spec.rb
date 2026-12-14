@@ -265,4 +265,63 @@ RSpec.describe Posts::Comment, :ci_guard do
       expect(post).not_to be_persisted
     end
   end
+
+  describe '#save(files:)' do
+    def upload(bytes = 'A', name = 'plan.txt')
+      Rack::Test::UploadedFile.new(StringIO.new(bytes), 'text/plain', original_filename: name)
+    end
+
+    it 'stores the comment with one document per file, in their order' do
+      comment = described_class.parse(body: 'x', format: 'plain')
+      post = comment.build(ticket: ticket, current_user: user)
+      # One blob and one document per file, bounded by the limit of a comment
+      # (as in the conversation writers' specs).
+      Prosopite.pause
+      result = comment.save(files: [upload('A', 'a.txt'), upload('B', 'b.txt')])
+      Prosopite.resume
+      expect(result).to be_success
+      documents = post.reload.post_documents.with_attached_post_document_file.order(:created_at)
+      expect(documents.map { |d| d.post_document_file.download }).to eq(%w[A B])
+    end
+
+    # The caller's transaction commits: the savepoint alone must undo the
+    # comment and its blobs, or a caller that does not roll back keeps a
+    # comment without its files.
+    it 'undoes comment and blobs in a savepoint of its own when the documents fail' do
+      comment = described_class.parse(body: 'x', format: 'plain')
+      post = comment.build(ticket: ticket, current_user: user)
+      allow(Actors::SavePostDocuments).to receive(:call)
+        .and_return(Actors::BaseActor::Result.new(success: false, code: :validation_failed, errors: ['no']))
+
+      result = nil
+      expect do
+        ApplicationRecord.transaction { result = comment.save(files: [upload]) }
+      end.not_to(change { [Post.count, ActiveStorage::Blob.count] })
+      expect(result).not_to be_success
+      expect(result.errors).to eq(['no'])
+      expect(post).not_to be_persisted
+    end
+
+    it 'refuses the comment when the storage takes no bytes' do
+      comment = described_class.parse(body: 'x', format: 'plain')
+      comment.build(ticket: ticket, current_user: user)
+      allow(ActiveStorage::Blob.service).to receive(:upload).and_raise(Errno::ENOSPC)
+
+      result = nil
+      expect do
+        ApplicationRecord.transaction { result = comment.save(files: [upload]) }
+      end.not_to(change { [Post.count, ActiveStorage::Blob.count] })
+      expect(result.code).to eq(:files_not_stored)
+    end
+
+    it 'holds a comment to the limit of a comment, 20 files' do
+      stub_const('Lalabase::UploadLimits::MAX_FILES_PER_REQUEST',
+                 Lalabase::UploadLimits::MAX_FILES_PER_REQUEST.merge(post: 1))
+      comment = described_class.parse(body: 'x', format: 'plain')
+      comment.build(ticket: ticket, current_user: user)
+      result = nil
+      expect { result = comment.save(files: [upload, upload]) }.not_to change(Post, :count)
+      expect(result.code).to eq(:too_many_files)
+    end
+  end
 end
