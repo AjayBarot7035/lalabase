@@ -628,5 +628,33 @@ RSpec.describe 'API V1 comment format', :ci_guard, type: :request do
         expect(response).to have_http_status(:unprocessable_content)
       end.not_to(change { posts_count })
     end
+
+    # An empty list is no upload. Taken for one, the comment ran inside the
+    # upload's transaction, where a post written before a failure of the actor
+    # counted as committed: answered 201, committed without its read marks.
+    it 'treats an empty or null list as a comment without files' do
+      ticket
+      original = Rails.application.config.x.actors.reraise_unexpected
+      Rails.application.config.x.actors.reraise_unexpected = false
+      allow(Notifications::MarkTicketRead).to receive(:call).and_raise(StandardError, 'boom')
+      expect do
+        [[], nil].each do |files|
+          post "/api/v1/tickets/#{ticket.id}/posts", params: { post: { body: 'x' }, files: files }.to_json,
+                                                     headers: headers(key: "empty-#{files.inspect}", json: true)
+          expect(response).to have_http_status(:internal_server_error)
+        end
+      end.not_to(change { posts_count })
+    ensure
+      Rails.application.config.x.actors.reraise_unexpected = original
+    end
+
+    it 'writes a text comment when the list is empty' do
+      ticket
+      expect do
+        post "/api/v1/tickets/#{ticket.id}/posts", params: { post: { body: 'x' }, files: [] }.to_json,
+                                                   headers: headers(json: true)
+      end.to change { posts_count }.by(1)
+      expect(response).to have_http_status(:created)
+    end
   end
 end

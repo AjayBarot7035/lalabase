@@ -7,8 +7,10 @@ module Api
     module PostUploads
       private
 
+      # No files (absent, null, empty) is a write without files, as before 1.30.
       def post_uploads
-        files = params.fetch(:files, [])
+        files = params[:files]
+        return [] if files.blank?
         return files if uploads?(files)
 
         raise ActionController::ParameterMissing, :files

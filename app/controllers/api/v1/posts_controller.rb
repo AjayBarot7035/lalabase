@@ -59,8 +59,10 @@ module Api
 
       # Like a reply, commit the files, comment and remembered response
       # together. A concurrent retry waits for that response before lookup.
+      # Only with files: without them Posts::Comment#save takes a persisted post
+      # for a committed one, which inside this transaction it is not yet.
       def one_upload_per_key(&block)
-        return yield unless params.key?(:files)
+        return yield if params[:files].blank?
 
         # Post's after_commit callbacks need the ticket's tenant through commit.
         with_readable_ticket(params[:ticket_id]) do |ticket|
