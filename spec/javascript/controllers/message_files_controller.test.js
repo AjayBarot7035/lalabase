@@ -131,7 +131,20 @@ function fixture() {
 
   const tileOf = (file) => list.children.find((item) => item.title === file.name || item.find("span")?.textContent === file.name)
   const imageOf = (file) => tileOf(file)?.find("img") || null
-  return { controller, holder, list, made, revoked, tileOf, imageOf }
+  return { Controller, controller, holder, list, made, revoked, tileOf, imageOf }
+}
+
+// The form as a browser without a DataTransfer has it: the input is the field the picker
+// fills, and no file can be taken out.
+function readOnlyFixture(files) {
+  const setup = fixture()
+  Object.assign(setup.controller, {
+    canWrite: false,
+    hasInputTarget: true,
+    inputTarget: { files, value: "", matches: () => false, focus: () => {} }
+  })
+  setup.controller.render()
+  return setup
 }
 
 const picture = (name = "foto.png", type = "image/png") => ({ name, type, size: 10 })
@@ -257,4 +270,85 @@ test("a late error of a tile whose address was renewed leaves the new tile alone
   assert.equal(controller.previews.get(png), fresh)
   assert.equal(imageOf(png).src, fresh)
   assert.deepEqual(revoked, [made[0].address])
+})
+
+// Written out, not read from the constant: a type dropped from PREVIEW_TYPES would drop
+// out of a test that iterates over it, and a type added there is a decision of its own.
+const DRAWN_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/bmp"]
+
+test("draws every picture type a browser draws as a tile, and names no other", () => {
+  const { Controller, controller, made, imageOf } = fixture()
+  const pictures = DRAWN_TYPES.map((type, index) => picture(`bild-${index}`, type))
+
+  controller.add(pictures)
+
+  assert.equal(made.length, DRAWN_TYPES.length)
+  pictures.forEach((file, index) => assert.equal(imageOf(file)?.src, made[index].address, file.type))
+  assert.deepEqual([...Controller.PREVIEW_TYPES].sort(), [...DRAWN_TYPES].sort())
+})
+
+test("draws pictures of other types, and files without a type, as lines", () => {
+  const { controller, made, imageOf } = fixture()
+  const others = ["image/svg+xml", "image/heic", "image/tiff", "IMAGE/PNG", "", "application/pdf"]
+    .map((type, index) => picture(`datei-${index}`, type))
+
+  controller.add(others)
+
+  assert.equal(made.length, 0)
+  others.forEach((file) => assert.equal(imageOf(file), null, JSON.stringify(file.type)))
+})
+
+test("tells two pictures of one name apart: two addresses, and taking one out gives back its own", () => {
+  const { controller, made, revoked, list } = fixture()
+  const first = picture("foto.png")
+  const second = picture("foto.png")
+
+  controller.add([first, second])
+  assert.equal(made.length, 2)
+  assert.deepEqual(list.children.map((item) => item.find("img").src), made.map(({ address }) => address))
+
+  controller.remove({ params: { index: 1 } })
+  assert.deepEqual(revoked, [made[1].address])
+  assert.equal(list.children[0].find("img").src, made[0].address)
+})
+
+test("names the picture of a tile for a screen reader, in its tooltip and on its cross", () => {
+  const { controller, list } = fixture()
+  controller.add([picture("urlaub.webp", "image/webp")])
+
+  const tile = list.children[0]
+  assert.equal(tile.title, "urlaub.webp")
+  assert.equal(tile.find("img").alt, "")
+  assert.equal(tile.find("span").textContent, "urlaub.webp")
+  assert.match(tile.find("span").className, /\bsr-only\b/)
+  const cross = tile.find("button")
+  assert.equal(cross.attributes["aria-label"], "urlaub.webp entfernen")
+  assert.equal(cross.dataset.action, "message-files#remove")
+  assert.equal(cross.dataset.messageFilesIndexParam, "0")
+})
+
+test("draws tiles and lines without a cross where the input cannot be written", () => {
+  const png = picture()
+  const text = textFile()
+  const { list, imageOf } = readOnlyFixture([png, text])
+
+  assert.equal(list.children.length, 2)
+  assert.ok(imageOf(png))
+  assert.equal(list.children.some((item) => item.find("button")), false)
+})
+
+test("an error of a tile after the form went draws no line in its place", () => {
+  const { controller, list, imageOf } = fixture()
+  const png = picture()
+  controller.add([png])
+  const tile = list.children[0]
+  const image = imageOf(png)
+
+  // The form is gone and the tile still stands until the page draws something else: the
+  // address was given back, which is what makes the image fail.
+  controller.disconnect()
+  image.fire("error")
+
+  assert.equal(list.children[0], tile)
+  assert.equal(controller.previews.has(png), false)
 })

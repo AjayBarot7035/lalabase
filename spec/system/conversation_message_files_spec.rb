@@ -136,6 +136,26 @@ RSpec.describe 'Files sent with a message', type: :system do
       expect(gone).to be(true)
     end
 
+    it 'keeps the "+" clear of the text, and shows a picture that does not draw as the line with its name' do
+      open_conversation
+      # The "+" stands inside the field, left of where the text starts, between its top and bottom.
+      clear = find_by_id('conversation_reply').evaluate_script(<<~JS)
+        (() => {
+          const field = this.getBoundingClientRect()
+          const button = this.parentElement.querySelector('label').getBoundingClientRect()
+          const textStart = field.left + parseFloat(getComputedStyle(this).paddingLeft)
+          return button.left >= field.left && button.right <= textStart &&
+                 button.top >= field.top && button.bottom <= field.bottom
+        })()
+      JS
+      expect(clear).to be(true)
+
+      pick(file('kaputt.png', 'kein Bild'))
+      expect(page).to have_css('#conversation_composer [data-message-file] .bi-file-earmark + span', text: 'kaputt.png')
+      expect(page).to have_no_css('#conversation_composer [data-message-file] img')
+      expect(chips).to eq(['kaputt.png'])
+    end
+
     it 'sends files without text with Enter, and a second Enter while the first is under way sends nothing more' do
       open_conversation
       expect(page).to have_no_css('#conversation_composer button[type="submit"]', visible: true)
@@ -179,14 +199,22 @@ RSpec.describe 'Files sent with a message', type: :system do
 
     it 'keeps text and files after a refusal, and the corrected reply is one message' do
       open_conversation
-      pick(file('klein.txt', 'klein'), file('gross.txt', 'x' * 40))
+      picture = folder.join('bild.png')
+      FileUtils.cp(Rails.root.join('spec/fixtures/files/test_avatar.png'), picture)
+      pick(file('klein.txt', 'klein'), file('gross.txt', 'x' * 40), picture.to_s)
       stub_const('Lalabase::UploadLimits::MAX_FILE_BYTES', 10)
       find_by_id('conversation_reply').set('Zwei Dateien')
       find('#conversation_composer button[type="submit"]').click
 
       expect(page).to have_css('#conversation-composer-error', wait: 10)
       expect(find_by_id('conversation_reply').value).to eq('Zwei Dateien')
-      expect(chips).to eq(%w[klein.txt gross.txt])
+      expect(chips).to eq(%w[klein.txt gross.txt bild.png])
+      # The kept picture still draws: the form drawn anew gave its own address, and the one
+      # that went gave back only its own.
+      expect(page).to have_css("#conversation_composer [data-message-file][title='bild.png'] img") { |img|
+        img.evaluate_script('this.complete && this.naturalWidth > 0')
+      }
+      find("[data-message-file] button[aria-label*='bild.png']").click
       # The files are still there: the line that asks to pick them again stays away.
       expect(page).to have_no_css('[data-message-files-reselect]', visible: true)
       expect(messages_of(ada)).to eq([])
@@ -232,6 +260,8 @@ RSpec.describe 'Files sent with a message', type: :system do
       expect(page).to have_css('#ticket_pane #new_conversation_form')
       wait_for_stimulus('#new_conversation_form', 'message-files')
       pick_person(ben)
+      expect(page).to have_css('#new_conversation_form .relative > #conversation_body.message-files-field + label ' \
+                               "input[name='conversation[files][]']", visible: :all)
       pick(file('klein.txt', 'klein'), file('gross.txt', 'x' * 40), scope: :conversation)
       expect(chips('#new_conversation_form')).to eq(%w[klein.txt gross.txt])
       stub_const('Lalabase::UploadLimits::MAX_FILE_BYTES', 10)
