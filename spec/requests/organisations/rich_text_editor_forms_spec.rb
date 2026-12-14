@@ -88,6 +88,37 @@ RSpec.describe 'Rich text editor forms (Lexxy) and rendered images', type: :requ
     expect_lexxy_with_rule(editors.first, attachment_field: 'post[post_document_files][]')
   end
 
+  it 'keeps Lexxy strikethrough on the selected word when a saved comment appears in the timeline' do
+    post organisation_project_ticket_posts_path(organisation, project, ticket),
+         params: { post: { content: '<p>Termin <s>Montag</s> Dienstag</p>' } },
+         headers: { 'Accept' => 'text/vnd.turbo-stream.html' }
+
+    expect(response).to have_http_status(:ok)
+    comment = Nokogiri::HTML.fragment(response.body).at_css('.post-card .lexxy-content')
+    expect(comment.text.strip).to eq('Termin Montag Dienstag')
+    expect(comment.css('s').map(&:text)).to eq(['Montag'])
+  end
+
+  # Lexxy's own sanitization hook adds tables and media to the same list. Allowing <s>
+  # must extend that list, not replace it with the Action Text defaults.
+  it 'keeps the tags Lexxy allows next to the strikethrough and still drops unsafe markup' do
+    content = '<p><s>alt</s> <strong>neu</strong></p>' \
+              '<table><tbody><tr><th>Tag</th></tr><tr><td>Dienstag</td></tr></tbody></table>' \
+              '<p onclick="alert(1)">Text</p><script>alert(2)</script>'
+    post organisation_project_ticket_posts_path(organisation, project, ticket),
+         params: { post: { content: content } },
+         headers: { 'Accept' => 'text/vnd.turbo-stream.html' }
+
+    expect(response).to have_http_status(:ok)
+    comment = Nokogiri::HTML.fragment(response.body).at_css('.post-card .lexxy-content')
+    expect(comment.css('s').map(&:text)).to eq(['alt'])
+    expect(comment.css('strong').map(&:text)).to eq(['neu'])
+    expect(comment.css('table th').map(&:text)).to eq(['Tag'])
+    expect(comment.css('table td').map(&:text)).to eq(['Dienstag'])
+    expect(comment.css('script')).to be_empty
+    expect(comment.css('[onclick]')).to be_empty
+  end
+
   it 'renders the ticket description inside the zoom wrapper with a zoom link around the image' do
     get organisation_project_ticket_path(organisation, project, ticket)
     doc = Nokogiri::HTML.fragment(response.body)
