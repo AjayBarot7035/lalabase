@@ -9,12 +9,30 @@ import { snapshotEntries, VOLATILE_FIELDS } from "form_snapshot"
 // something that is not stored (unsaved). A click beside the surface never closes it. Focus
 // goes to the title.
 export default class extends Controller {
-  static targets = ["form", "title"]
+  static targets = ["form", "title", "subscribers"]
   static values = { unsavedMessage: String, unsaved: Boolean }
 
   connect() {
     this.snapshot = this.currentSnapshot()
     if (this.hasTitleTarget && !this.titleTarget.value) this.titleTarget.focus()
+  }
+
+  // Rebuild from the complete assignee list so unassigning someone makes them
+  // available again without silently opting them back in.
+  updateSubscribers({ currentTarget: assignees }) {
+    if (!this.hasSubscribersTarget) return
+
+    const subscribers = this.subscribersTarget
+    const selected = new Set(Array.from(subscribers.selectedOptions, option => option.value))
+    const options = Array.from(assignees.options)
+      .filter(option => !option.selected && option.value !== subscribers.dataset.autoSubscriberId)
+      .map(({ value, text }) => ({ value, text, selected: selected.has(value) }))
+
+    if (subscribers.slim) {
+      subscribers.slim.setData(options)
+    } else {
+      subscribers.replaceChildren(...options.map(o => new Option(o.text, o.value, false, o.selected)))
+    }
   }
 
   // Escape owner (lib/escape_owner.js): the lane behind stays open while this is true.

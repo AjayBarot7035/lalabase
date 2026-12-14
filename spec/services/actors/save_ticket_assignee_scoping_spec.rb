@@ -41,4 +41,18 @@ RSpec.describe Actors::SaveTicket do
 
     expect(result.resource.reload.assignees).not_to include(foreigner)
   end
+
+  it 'ignores subscriber_ids on an update even when the caller supplied eligible users' do
+    reader = member_in
+    create(:project_permission, user: reader, project: project, tickets_access: 'read_only')
+    ticket = create(:ticket, organisation: organisation, project: project, creator: creator)
+
+    result = described_class.call(project: project, id: ticket.id, current_user: creator,
+                                  params: { title: 'Revised', subscriber_ids: [reader.id] })
+
+    expect(result).to be_success
+    expect(ticket.reload.title).to eq('Revised')
+    expect(ticket.notification_subscriptions.pluck(:user_id, :source)).to eq([[creator.id, 'creator']])
+    expect(ticket.activities.where(action: 'subscriber_added')).to be_empty
+  end
 end

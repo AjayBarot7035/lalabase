@@ -979,12 +979,12 @@ class Organisations::TicketsController < Organisations::BaseController
   # errors; a failure the actor raised (a refused file, files not saved after the ticket)
   # carries its text in the result instead. Until then the surface came back without a
   # word, and an update answered as saved. An unexpected error gets a general text: its
-  # own is an exception's message. The tags, the assignees and the files to remove are no
+  # own is an exception's message. The tags, assignees, subscribers and files to remove are no
   # attributes of the ticket, so the form draws the chosen ones from here. It asks before it
   # closes where it holds something that is not stored: new files it never holds again, and
   # after "ticket saved, but not its files" the files to remove are all that is left.
   def keep_failed_form(result)
-    @chosen = ticket_params.slice(:assignee_ids, :tag_list, :remove_document_ids)
+    @chosen = ticket_params.slice(:assignee_ids, :subscriber_ids, :tag_list, :remove_document_ids)
     @unsaved = (result.code == :files_not_saved ? @chosen.slice(:remove_document_ids) : ticket_params.except(:ticket_document_files)).present?
     return if @ticket.errors.any?
 
@@ -1147,6 +1147,7 @@ class Organisations::TicketsController < Organisations::BaseController
     # validations guard it (parent in the same project, a saved ticket's parent is fixed),
     # not this filter.
     permitted = [:title, :content, :tag_list, :ticket_type, :parent_id, { assignee_ids: [] }]
+    permitted << { subscriber_ids: [] } if action_name == 'create'
 
     # Ticket document handling
     permitted << { ticket_document_files: [] }

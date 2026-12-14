@@ -2925,6 +2925,7 @@ de:
       searching: Suche läuft...
     slim_select:
       select_user_placeholder: Benutzer auswählen
+      search_users: Benutzer suchen
     smart_folder:
       confirm_delete: "Diesen Filter wirklich löschen?"
       folder_created: "Filter erstellt"

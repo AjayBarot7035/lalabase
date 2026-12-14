@@ -18,15 +18,18 @@ RSpec.describe NotificationSubscription, 'source' do
   end
 
   describe 'source validation' do
+    it 'keeps every source written by ticket creation' do
+      expect(described_class::SOURCES).to contain_exactly('creator', 'assignee', 'self', 'manual')
+    end
+
     it 'accepts valid source values' do
-      NotificationSubscription::SOURCES.each do |source|
+      described_class::SOURCES.each do |source|
         sub = described_class.new(
           user: user, subscribable: ticket, organisation: organisation,
           mode: 'follow', source: source,
           subscribed_by: source == 'manual' ? other_user : nil
         )
-        sub.valid?
-        expect(sub.errors[:source]).to be_empty, "Expected '#{source}' to be valid"
+        expect(sub).to be_valid, -> { "#{source}: #{sub.errors.full_messages.to_sentence}" }
       end
     end
 
@@ -36,7 +39,7 @@ RSpec.describe NotificationSubscription, 'source' do
         mode: 'follow', source: 'invalid'
       )
       expect(sub).not_to be_valid
-      expect(sub.errors[:source]).to be_present
+      expect(sub.errors.of_kind?(:source, :inclusion)).to be(true)
     end
 
     it 'allows nil source' do
@@ -56,7 +59,7 @@ RSpec.describe NotificationSubscription, 'source' do
         mode: 'follow', source: 'manual', subscribed_by: nil
       )
       expect(sub).not_to be_valid
-      expect(sub.errors[:subscribed_by]).to be_present
+      expect(sub.errors.of_kind?(:subscribed_by, :blank)).to be(true)
     end
 
     it 'does not require subscribed_by for non-manual sources' do
@@ -66,6 +69,58 @@ RSpec.describe NotificationSubscription, 'source' do
       )
       sub.valid?
       expect(sub.errors[:subscribed_by]).to be_empty
+    end
+  end
+
+  describe 'one subscription per person and item' do
+    it 'defaults to follow when the insert omits mode and source' do
+      described_class.insert!({ user_id: user.id, organisation_id: organisation.id,
+                                subscribable_type: 'Ticket', subscribable_id: ticket.id })
+
+      expect(described_class.find_by!(user: user, subscribable: ticket))
+        .to have_attributes(mode: 'follow', source: nil, subscribed_by_id: nil)
+    end
+
+    it 'reports a duplicate on user_id even when mode and source differ' do
+      described_class.create!(user: user, subscribable: ticket, mode: :mute, source: 'self')
+      duplicate = described_class.new(user: user, subscribable: ticket, mode: :follow, source: 'manual', subscribed_by: other_user)
+
+      expect(duplicate).not_to be_valid
+      expect(duplicate.errors.of_kind?(:user_id, :taken)).to be(true)
+    end
+
+    it 'also rejects a duplicate in PostgreSQL when the write skips model validation' do
+      described_class.create!(user: user, subscribable: ticket, mode: :mute)
+      duplicate = described_class.new(user: user, subscribable: ticket, mode: :follow)
+
+      expect do
+        described_class.transaction(requires_new: true) { duplicate.save!(validate: false) }
+      end.to raise_error(ActiveRecord::RecordNotUnique, /idx_subscription_uniqueness/)
+    end
+
+    it 'distinguishes different tickets and a project with the same UUID as a ticket' do
+      same_id = create(:ticket, id: project.id, project: project, organisation: organisation, creator: ticket.creator)
+      items = [ticket, same_id, project]
+
+      items.each { |item| described_class.create!(user: user, subscribable: item, organisation: organisation) }
+
+      expect(described_class.for_user(user).pluck(:subscribable_type, :subscribable_id))
+        .to contain_exactly(['Ticket', ticket.id], ['Ticket', project.id], ['Project', project.id])
+    end
+
+    it 'deletes the manual subscription with its ticket and leaves the other ticket alone' do
+      other_ticket = create(:ticket, project: project, organisation: organisation, creator: ticket.creator)
+      removed = described_class.subscribe_other(user: user, item: ticket, subscribed_by: other_user)
+      kept = described_class.create!(user: user, subscribable: other_ticket)
+
+      expect { ticket.destroy! }.to change { described_class.exists?(removed.id) }.from(true).to(false)
+      expect(described_class.exists?(kept.id)).to be(true)
+    end
+
+    it 'removes a manual subscription when the recipient is deleted' do
+      subscription = described_class.subscribe_other(user: user, item: ticket, subscribed_by: other_user)
+
+      expect { user.destroy! }.to change { described_class.exists?(subscription.id) }.from(true).to(false)
     end
   end
 

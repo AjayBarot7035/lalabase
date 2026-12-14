@@ -2704,6 +2704,7 @@ en:
       searching: Searching...
     slim_select:
       select_user_placeholder: Select user
+      search_users: Search users
     smart_folder:
       confirm_delete: "Do you really want to delete this filter?"
       folder_created: "Filter created"
