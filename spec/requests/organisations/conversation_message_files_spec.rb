@@ -200,7 +200,7 @@ RSpec.describe 'Files of a message sent from the web forms', :ci_guard, type: :r
       expect(template.at_css('textarea#conversation_reply').text).to include('Mein Text')
       expect(template.at_css('input[name="after"]')['value']).to eq('7')
       expect(template.at_css('input[name="seen_up_to"]')['value']).to eq('p1')
-      # The page keeps the paperclip it holds; the line for a page drawn anew stands in the answer
+      # The page keeps the "+" button it holds; the line for a page drawn anew stands in the answer
       # and the script hides it where it kept the files.
       expect(template.at_css('[data-message-files-reselect]')).to be_present
     end

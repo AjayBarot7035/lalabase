@@ -1071,12 +1071,15 @@ guard stood before the first reader did.
     read by `ConversationMessageFiles#message_files` (a list of uploaded files and nothing else:
     any other value is handed on as an entry the writer refuses, so the whole message is
     `invalid_file`). A message of files alone is sent like a text (the button, Enter on the
-    desk). The paperclip and the list of what was chosen are `message_files_controller.js`
-    with its rules in `lib/message_file_selection.js` (picks add up, a drop and a pasted picture
-    join, a cross takes one out, the limits of the server are checked before anything is sent).
-    * **A refused message keeps its files in the page**: the paperclip carries a key, new with
+    desk). The "+" at the left edge of the text field and the list of what was chosen are
+    `message_files_controller.js` with its rules in `lib/message_file_selection.js` (picks add
+    up, a drop and a pasted picture join, a cross takes one out, the limits of the server are
+    checked before anything is sent). A chosen picture the browser draws (`PREVIEW_TYPES`)
+    shows as a small tile of itself through an object URL of the page's own memory, revoked
+    when it leaves the list; nothing is sent for it (`img-src` allows `blob:`).
+    * **A refused message keeps its files in the page**: the "+" carries a key, new with
       every form drawn, the form sends it back (`message_files_key`), and the answer to a refusal
-      draws the paperclip with that key (`Current.kept_message_files`,
+      draws the "+" with that key (`Current.kept_message_files`,
       `ConversationsHelper#message_files_key`), so the page keeps the field it holds, with its
       files. Without a script the answer asks to choose the files again. A message that was sent,
       a draft thrown away and a change of "In" (another organisation) leave no file chosen.

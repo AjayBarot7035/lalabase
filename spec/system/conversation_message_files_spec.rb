@@ -3,7 +3,8 @@
 require 'rails_helper'
 
 # What: files sent with a message, in the reply field of a conversation and in the form that
-#   starts one (the paperclip, the list of what was chosen, message_files_controller.js).
+#   starts one (the "+" button, the list of what was chosen with a tile for a picture,
+#   message_files_controller.js).
 # Why: the selection lives in the page, not in the file input: it grows with every pick, a
 #   drop and a paste, keeps its order, and has to survive an answer that refuses the message
 #   (a reply's stream, the form in the lane of an organisation's list, the stream that puts
