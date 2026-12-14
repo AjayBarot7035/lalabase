@@ -52,7 +52,7 @@ export default class extends Controller {
   }
 
   // Empty: no text (whitespace is none) and no file. A field of the form that holds
-  // files says how many (data-draft-count, the paperclip of message_files_controller).
+  // files says how many (data-draft-count, the "+" button of message_files_controller).
   empty() {
     const noText = !this.hasFieldTarget || this.fieldTarget.value.trim() === ""
     return noText && this.fileCount() === 0

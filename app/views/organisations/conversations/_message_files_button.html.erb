@@ -1,6 +1,7 @@
 <%# locals: (scope:) %>
-<%# The paperclip of a message's files (message_files_controller.js, on the form):
-    a LABEL around the real file input, sr-only and not hidden (Safari ignores the
+<%# The "+" of a message's files (message_files_controller.js, on the form), drawn
+    inside the text field at its left edge (the caller wraps the field in a
+    `relative` box and gives the field room on the left, `message-files-field`): a LABEL around the real file input, sr-only and not hidden (Safari ignores the
     label of a display:none input), with no hidden field inside it. Without a script
     the input is the field the form sends, several files at once; with one, the
     files of every pick, drop and paste are kept by the controller and put into
@@ -17,7 +18,7 @@
 <% limits = Lalabase::UploadLimits %>
 <% numbers = limits.request_numbers %>
 <label id="message_files_<%= key %>"
-       class="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-cream-300 bg-surface-raised text-sm text-body hover:border-cream-400 hover:bg-cream-100 hover:text-heading focus-within:ring-2 focus-within:ring-ink focus-within:ring-offset-2 group-disabled:cursor-not-allowed group-disabled:opacity-50"
+       class="absolute left-1 top-1/2 inline-flex -translate-y-1/2 h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-lg text-heading hover:bg-cream-100 hover:text-heading focus-within:ring-2 focus-within:ring-ink group-disabled:cursor-not-allowed group-disabled:opacity-50"
        title="<%= t('views.organisations.conversations.files.attach') %>"
        data-turbo-permanent data-lane-draft data-draft-count="0"
        data-message-files-target="holder"
@@ -31,7 +32,7 @@
        data-text-remove="<%= t('views.organisations.conversations.files.remove', name: '%{name}') %>"
        data-text-moved="<%= t('views.organisations.conversations.files.moved') %>"
        data-text-too-large-request="<%= t('views.organisations.conversations.files.not_sent_too_large') %>">
-  <i class="bi bi-paperclip" aria-hidden="true"></i>
+  <i class="bi bi-plus-lg" aria-hidden="true"></i>
   <span class="sr-only"><%= t('views.organisations.conversations.files.attach') %></span>
   <input type="file" multiple name="<%= scope %>[files][]" class="sr-only"
          data-message-files-target="input" data-action="change->message-files#picked">

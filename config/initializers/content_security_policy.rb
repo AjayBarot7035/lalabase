@@ -13,7 +13,9 @@ Rails.application.configure do
     # vendor/assets) — no more CDN hosts needed. New CDN requests show up
     # as a CSP violation in the report.
     policy.font_src    :self, :data
-    policy.img_src     :self, :data, :https
+    # blob: the preview of a picture chosen for a message, before it is sent
+    # (message_files_controller.js, URL.createObjectURL).
+    policy.img_src     :self, :data, :blob, :https
     policy.object_src  :none
     policy.script_src  :self, :unsafe_inline
     policy.style_src   :self, :unsafe_inline

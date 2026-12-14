@@ -109,6 +109,32 @@ RSpec.describe 'Files sent with a message', type: :system do
       expect(input_count).to eq(0)
     end
 
+    it 'shows a chosen picture as a tile of itself, with the "+" inside the field, and gives its address back when it leaves' do
+      open_conversation
+      expect(page).to have_css('#conversation_composer .relative > #conversation_reply + label i.bi-plus-lg', visible: :all)
+      picture = folder.join('foto.png')
+      FileUtils.cp(Rails.root.join('spec/fixtures/files/test_avatar.png'), picture)
+      pick(picture.to_s, file('notiz.txt'))
+
+      expect(chips).to eq(['foto.png', 'notiz.txt'])
+      tile = find("#conversation_composer [data-message-file][title='foto.png'] img")
+      expect(tile[:src]).to start_with('blob:')
+      expect(page).to have_css('#conversation_composer [data-message-file] img', count: 1)
+      # The picture has drawn: the browser read it from the page's own memory.
+      expect(page).to have_css("#conversation_composer [data-message-file][title='foto.png'] img") { |img|
+        img.evaluate_script('this.complete && this.naturalWidth > 0')
+      }
+      address = tile[:src]
+
+      find("[data-message-file] button[aria-label*='foto.png']").click
+      expect(chips).to eq(['notiz.txt'])
+      gone = page.evaluate_async_script(<<~JS, address)
+        const [address, done] = arguments
+        fetch(address).then(() => done(false), () => done(true))
+      JS
+      expect(gone).to be(true)
+    end
+
     it 'sends files without text with Enter, and a second Enter while the first is under way sends nothing more' do
       open_conversation
       expect(page).to have_no_css('#conversation_composer button[type="submit"]', visible: true)

@@ -2,10 +2,10 @@
 <%# The reply field at the foot of a conversation. On a desk Enter sends and
     Shift+Enter is a new line (never while a character is being composed); on
     a phone Enter is a new line and the button sends. The button shows once
-    there is text or a file. A reply may carry files (the paperclip and the list
-    of what was chosen, message_files_controller.js), or be files alone. A reply
+    there is text or a file. A reply may carry files (the "+" inside the field and
+    the list of what was chosen, message_files_controller.js), or be files alone. A reply
     that was refused comes back with its text and the reason beside it, and
-    keeps its files: the answer draws the paperclip with the key the form sent,
+    keeps its files: the answer draws the "+" with the key the form sent,
     and the page keeps the one it holds (ConversationMessageFiles).
 
     Under the field stands the translate button (Neo::Translate::*, the form's
@@ -48,19 +48,21 @@
       <%= form.label :body, t('views.organisations.conversations.composer.label'), for: 'conversation_reply', class: 'sr-only' %>
       <% actions = ['input->neo-chat-composer#autogrow', 'input->neo-translate#edited'] %>
       <% actions << 'keydown->neo-chat-composer#submitOnEnter' if conversation_enter_sends?(viewport_mode) %>
+      <div class="relative">
       <%= form.text_area :body, id: 'conversation_reply', value: body, rows: (body.present? ? 2 : 1),
                                 placeholder: t('views.organisations.conversations.composer.placeholder'),
-                                class: 'people-input people-input--area',
+                                class: 'people-input people-input--area message-files-field',
                                 aria: { describedby: ['conversation-composer-hint', ('conversation-composer-error' if error.present?)].compact.join(' '),
                                         invalid: (error.present? || nil) },
                                 data: { neo_chat_composer_target: 'field', neo_translate_target: 'field',
                                         action: actions.join(' '), lane_draft: true } %>
+        <%= render 'organisations/conversations/message_files_button', scope: :post %>
+      </div>
     </div>
     <%= render 'organisations/conversations/message_files_list', scope: :post %>
     <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
       <div class="flex flex-wrap items-center gap-2">
         <%= render Neo::Translate::ControlComponent.new(user: current_user) %>
-        <%= render 'organisations/conversations/message_files_button', scope: :post %>
       </div>
       <%= render Neo::Buttons::ButtonComponent.new(variant: :primary, size: :medium, tag: :button, type: 'submit',
                                                     data: { neo_chat_composer_target: 'send' }) do %>

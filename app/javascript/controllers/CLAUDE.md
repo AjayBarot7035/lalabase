@@ -231,11 +231,11 @@ Conventions:
   `announcer`, standing from the first draw), never through the line: a line that arrives with
   its words inside a Turbo answer is not announced. A line is said once, the first draw after
   connect says nothing. Browser guard: `spec/system/conversation_after_send_spec.rb`.
-* `message_files` (2026-12-13): the paperclip and the list of chosen files of both forms of a
+* `message_files` (2026-12-13): the "+" button and the list of chosen files of both forms of a
   conversation (the reply, the form that starts one); the rules are `lib/message_file_selection.js`
-  (pinned by hand, Node tests). The files live on the paperclip, never in a snapshot: the input is
+  (pinned by hand, Node tests). The files live on the "+" button, never in a snapshot: the input is
   filled as the form is sent and emptied once the answer came. A refused form keeps them, because
-  the answer draws the paperclip with the key the form sent (`data-turbo-permanent`; in a Turbo
+  the answer draws the "+" button with the key the form sent (`data-turbo-permanent`; in a Turbo
   Stream the controller moves the old one in, where Turbo would only copy it). `lane_draft_guard`
   counts them as a draft, `conversation_compose` drops them when "In" changes (`moved`). Browser
   guard: `spec/system/conversation_message_files_spec.rb`.

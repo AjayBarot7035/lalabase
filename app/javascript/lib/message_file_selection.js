@@ -61,7 +61,7 @@ export function fillName(template, name) {
   return String(template || "").split("%{name}").join(String(name ?? ""))
 }
 
-// The limits the paperclip names (data-max-files, data-max-file-bytes,
+// The limits the "+" button names (data-max-files, data-max-file-bytes,
 // data-max-total-bytes).
 export function limitsOf(dataset) {
   return {
