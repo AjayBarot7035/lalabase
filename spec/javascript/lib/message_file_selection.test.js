@@ -88,7 +88,7 @@ test("puts the name into a text as it is, every time it stands there", () => {
   assert.equal(fillName("", "x"), "")
 })
 
-test("reads the limits from the "+" button", () => {
+test('reads the limits from the "+" button', () => {
   assert.deepEqual(limitsOf({ maxFiles: "20", maxFileBytes: "7", maxTotalBytes: "9" }),
     { maxFiles: 20, maxFileBytes: 7, maxTotalBytes: 9 })
   assert.deepEqual(limitsOf(undefined), { maxFiles: 0, maxFileBytes: 0, maxTotalBytes: 0 })

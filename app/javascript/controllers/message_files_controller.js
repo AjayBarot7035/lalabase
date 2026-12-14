@@ -250,6 +250,9 @@ export default class extends Controller {
     image.decoding = "async"
     image.src = preview
     image.addEventListener("error", () => {
+      // Only while the list still shows this address: a file taken out (or a form gone)
+      // has given it back already, and must not come back into the map.
+      if (this.previews.get(file) !== preview) return
       URL.revokeObjectURL(preview)
       this.previews.set(file, null)
       if (item.isConnected) item.replaceWith(this.line(file, index, removable))

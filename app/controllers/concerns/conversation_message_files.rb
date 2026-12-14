@@ -14,7 +14,7 @@
 # their names) is the writer's.
 #
 # A refused form keeps its files where the browser holds them: the field that
-# carries them (the "+" button of organisations/conversations/_message_files)
+# carries them (the "+" button, organisations/conversations/_message_files_button)
 # has an id with a key of its own, new with every form drawn. The form sends
 # that key back (`message_files_key`), and the answer to a refusal draws the
 # field with the same key, so the page keeps the field it holds, with its

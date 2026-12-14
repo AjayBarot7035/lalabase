@@ -21,8 +21,9 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
 ### Added
 
 - Messages can carry files. The reply field and the form that starts a conversation take
-  several files at once, by the paperclip, by dropping them on the form or by pasting a
-  picture; a message may consist of files alone. A message takes at most 20 files, each at
+  several files at once, by the "+" at the left edge of the text field, by dropping them on
+  the form or by pasting a picture; a message may consist of files alone. A chosen picture
+  shows as a small tile of itself before the message is sent. A message takes at most 20 files, each at
   most 50 MB, and everything sent with it, files and text, may be at most 116 MB, the limits
   of tickets and comments. A message that is refused keeps its chosen
   files in the form, so nobody has to pick them again. The files show below the text of the
