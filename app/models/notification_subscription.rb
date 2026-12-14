@@ -171,6 +171,23 @@ class NotificationSubscription < ApplicationRecord
       find_by(user: user, subscribable: item)
     end
 
+    # Follow rows for people chosen by subscribed_by, in one statement. Only missing
+    # rows are inserted: an existing creator, assignee or mute row keeps its mode and
+    # source. Choosing oneself is SOURCE_SELF, anybody else SOURCE_MANUAL. The caller
+    # checks access first (no validation runs). Returns the ids of the added users.
+    def add_followers(user_ids:, item:, subscribed_by:)
+      return [] if user_ids.empty?
+
+      rows = user_ids.map do |user_id|
+        own = user_id == subscribed_by.id
+        { user_id: user_id, organisation_id: item.organisation_id, mode: :follow,
+          source: own ? SOURCE_SELF : SOURCE_MANUAL, subscribed_by_id: own ? nil : subscribed_by.id }
+      end
+      item.notification_subscriptions
+          .insert_all(rows, unique_by: :idx_subscription_uniqueness, returning: %w[user_id])
+          .pluck('user_id')
+    end
+
     def subscribe_other(user:, item:, subscribed_by:)
       existing = find_by(user: user, subscribable: item)
       return nil if existing&.mode_mute?

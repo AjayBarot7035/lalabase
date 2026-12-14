@@ -18,7 +18,8 @@ export default class extends Controller {
   }
 
   // Rebuild from the complete assignee list so unassigning someone makes them
-  // available again without silently opting them back in.
+  // available again without silently opting them back in. The same rule draws the
+  // first list in _writing_surface.html.erb.
   updateSubscribers({ currentTarget: assignees }) {
     if (!this.hasSubscribersTarget) return
 

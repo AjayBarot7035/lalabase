@@ -67,21 +67,15 @@ module Actors
 
     private
 
-    # Check ticket access in bulk. Insert only missing subscriptions so a
-    # duplicate cannot replace a creator, assignee or mute, or add an activity.
+    # Check ticket access in bulk. Only rows that were actually added get an
+    # activity, so a duplicate of a creator or assignee subscription adds none.
     def subscribe_additional_users
       ids = Array(@ticket_params[:subscriber_ids]).compact_blank
       return if ids.empty?
 
       users = @project.assignable_users.where(id: ids).index_by(&:id)
-      rows = users.keys.map do |id|
-        own = id == @current_user.id
-        { user_id: id, organisation_id: @ticket.organisation_id, mode: :follow,
-          source: own ? NotificationSubscription::SOURCE_SELF : NotificationSubscription::SOURCE_MANUAL,
-          subscribed_by_id: own ? nil : @current_user.id }
-      end
-      added = @ticket.notification_subscriptions.insert_all(rows, unique_by: :idx_subscription_uniqueness, returning: %w[user_id])
-      added.pluck('user_id').each do |id|
+      added = NotificationSubscription.add_followers(user_ids: users.keys, item: @ticket, subscribed_by: @current_user)
+      added.each do |id|
         @ticket.track_subscriber_added(users.fetch(id)) unless id == @current_user.id
       end
     end
