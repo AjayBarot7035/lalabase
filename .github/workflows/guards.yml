@@ -460,6 +460,7 @@ jobs:
           spec/requests/api/people_parity_spec.rb
           spec/requests/api/glossary_parity_spec.rb
           spec/requests/api/v1/post_comment_format_spec.rb
+          spec/requests/api/v1/post_upload_concurrency_spec.rb
           spec/requests/api/v1/ticket_changes_spec.rb
           spec/requests/api/v1/ticket_changes_concurrency_spec.rb
           spec/requests/api/v1/ticket_update_concurrency_spec.rb

@@ -626,7 +626,34 @@ RSpec.describe 'API V1 comment format', :ci_guard, type: :request do
         allow(Actors::SavePostDocuments).to receive(:call).and_return(Actors::BaseActor::Result.new(success: false))
         with_file
         expect(response).to have_http_status(:unprocessable_content)
-      end.not_to(change { posts_count })
+      end.not_to(change { [posts_count, ActiveStorage::Blob.count] })
+    end
+
+    def files_of(count)
+      Array.new(count) { |i| Rack::Test::UploadedFile.new(StringIO.new("f#{i}"), 'text/plain', original_filename: "f#{i}.txt") }
+    end
+
+    it 'takes several files and refuses one over the limit of a comment' do
+      ticket
+      post "/api/v1/tickets/#{ticket.id}/posts", params: { post: { body: 'x' }, files: files_of(21) }, headers: headers
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(body['errors'].join).to include('20')
+      Prosopite.pause # one blob and one document per file, bounded by the limit
+      post "/api/v1/tickets/#{ticket.id}/posts", params: { post: { body: 'x' }, files: files_of(2) }, headers: headers
+      Prosopite.resume
+      expect(response).to have_http_status(:created)
+      ActsAsTenant.with_tenant(organisation) { expect(saved.post_documents.count).to eq(2) }
+    end
+
+    it 'stores no bytes for a ticket the token cannot read' do
+      other = create(:organisation)
+      foreign = ActsAsTenant.with_tenant(other) do
+        create(:ticket, project: create(:project, organisation: other), organisation: other, creator: create(:user))
+      end
+      expect do
+        post "/api/v1/tickets/#{foreign.id}/posts", params: { post: { body: 'x' }, files: files_of(1) }, headers: headers
+      end.not_to(change { [posts_count, ActiveStorage::Blob.count] })
+      expect(response).to have_http_status(:not_found)
     end
 
     # An empty list is no upload. Taken for one, the comment ran inside the

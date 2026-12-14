@@ -35,7 +35,7 @@ RSpec.describe Lalabase::UploadBodyLimit, :ci_guard do
       status, headers, body = answer(path, CONTENT_LENGTH: (limit + 1).to_s)
       expect(status).to eq(413), path
       expect(headers['content-type']).to eq('application/json')
-      expect(JSON.parse(body.join)['error']).to eq('body_too_large')
+      expect(JSON.parse(body.join)).to eq('error' => 'body_too_large', 'code' => 'invalid_input')
       expect(answer(path, HTTP_TRANSFER_ENCODING: 'chunked').first).to eq(411)
     end
     expect(reached).to be_empty

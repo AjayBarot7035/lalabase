@@ -181,10 +181,13 @@ RSpec.describe 'The files of a message in the JSON of a conversation', :ci_guard
           first ||= data
           expect(data).to eq(first)
         end
-        [part('ABCDE'), part('Zeile', 'neu.txt')].each do |changed|
+        html = Rack::Test::UploadedFile.new(StringIO.new('Zeile'), 'text/html', original_filename: 'notiz.txt')
+        [part('ABCDE'), part('Zeile', 'neu.txt'), html].each do |changed|
           post path, params: { files: [changed, part('Zwei', 'z.txt')] }, headers: auth
           expect(response.parsed_body['error']).to eq('idempotency_key_reused')
         end
+        post path, params: { files: [part('Zwei', 'z.txt'), part] }, headers: auth
+        expect(response.parsed_body['error']).to eq('idempotency_key_reused')
       end.to change(ConversationPostFile.unscoped, :count).by(2)
       get "#{path}/#{first['id']}/files/#{first['files'].first['id']}", headers: bearer
       expect(response.body).to eq('Zeile')
