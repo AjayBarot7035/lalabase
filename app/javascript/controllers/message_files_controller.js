@@ -250,12 +250,15 @@ export default class extends Controller {
     image.decoding = "async"
     image.src = preview
     image.addEventListener("error", () => {
-      // Only while the list still shows this address: a file taken out (or a form gone)
-      // has given it back already, and must not come back into the map.
-      if (this.previews.get(file) !== preview) return
-      URL.revokeObjectURL(preview)
-      this.previews.set(file, null)
-      if (item.isConnected) item.replaceWith(this.line(file, index, removable))
+      // The address is given back only while the map still holds it: a file taken out
+      // (or a form gone) has given it back already and must not come back into the map.
+      if (this.previews.get(file) === preview) {
+        URL.revokeObjectURL(preview)
+        this.previews.set(file, null)
+      }
+      // The tile in the list becomes the line, also when an older tile of the same
+      // picture failed first; never a tile whose address was made anew.
+      if (item.isConnected && this.previews.get(file) === null) item.replaceWith(this.line(file, index, removable))
     }, { once: true })
     const name = document.createElement("span")
     name.className = "sr-only"
