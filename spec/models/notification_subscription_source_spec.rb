@@ -124,6 +124,46 @@ RSpec.describe NotificationSubscription, 'source' do
     end
   end
 
+  describe '.add_followers' do
+    let(:third_user) { create(:user).tap { |u| create(:membership, user: u, organisation: organisation, role: admin_role, active: true) } }
+
+    def rows_of(item)
+      described_class.where(subscribable: item).pluck(:user_id, :mode, :source, :subscribed_by_id)
+    end
+
+    it 'inserts manual follows for others and a self follow for the chooser, on this item and organisation' do
+      added = described_class.add_followers(user_ids: [user.id, other_user.id], item: ticket, subscribed_by: other_user)
+
+      expect(added).to contain_exactly(user.id, other_user.id)
+      expect(rows_of(ticket)).to include([user.id, 'follow', 'manual', other_user.id], [other_user.id, 'follow', 'self', nil])
+      expect(described_class.where(user_id: [user.id, other_user.id]).pluck(:organisation_id).uniq).to eq([organisation.id])
+    end
+
+    it 'keeps an existing mute and an existing creator row and returns only the users it added' do
+      described_class.create!(user: user, subscribable: ticket, mode: :mute, source: 'self')
+      creator_row = described_class.find_or_create_by!(user: ticket.creator, subscribable: ticket) { |s| s.source = 'creator' }
+
+      added = described_class.add_followers(user_ids: [user.id, ticket.creator.id, third_user.id], item: ticket, subscribed_by: other_user)
+
+      expect(added).to eq([third_user.id])
+      expect(described_class.find_by!(user: user, subscribable: ticket)).to have_attributes(mode: 'mute', source: 'self', subscribed_by_id: nil)
+      expect(creator_row.reload).to have_attributes(mode: 'follow', source: 'creator', subscribed_by_id: nil)
+    end
+
+    it 'sends no statement and returns nothing for an empty list' do
+      ticket # created before counting
+      statements = []
+      callback = ->(*, payload) { statements << payload[:sql] unless payload[:name] == 'SCHEMA' }
+
+      result = ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') do
+        described_class.add_followers(user_ids: [], item: ticket, subscribed_by: other_user)
+      end
+
+      expect(result).to eq([])
+      expect(statements).to be_empty
+    end
+  end
+
   describe '.system_subscribe with source' do
     it 'sets source when creating new subscription' do
       sub = described_class.system_subscribe(
