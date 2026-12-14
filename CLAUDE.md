@@ -1517,8 +1517,9 @@ guard stood before the first reader did.
     open a file through the door above and the chain of the page, asked again at every read; a
     read-only token reads. A missing, foreign, closed or withdrawn file, a file without bytes
     and a preview of what has none answer one JSON 404 `{"error":"not_found","code":"not_found"}`
-    (`no-store`, no `Content-Type` of the file), never a redirect or a signed address. POST stays
-    text: no token takes or takes back a file. ⚠️ An answer stored for an `Idempotency-Key`
+    (`no-store`, no `Content-Type` of the file), never a redirect or a signed address. API 1.30.0 accepts actual multipart `files[]` on starts and replies
+    (`conversations.upload`) and ticket comments (`posts.upload`, text required). Only the page
+    takes a file back. PostUploads fingerprints each file by name, type, size and SHA-256. ⚠️ An answer stored for an `Idempotency-Key`
     before 1.29 is replayed as it was, without the new fields. Guards:
     `spec/requests/api/v1/conversation_post_files_spec.rb`, `conversation_posts_files_spec.rb`
     (both `:ci_guard`), `spec/requests/conversation_files_end_to_end_spec.rb` (`:ci_guard`: the

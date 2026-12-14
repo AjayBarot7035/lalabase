@@ -24,9 +24,8 @@ module Api
     # the fingerprint sorts only the top-level keys, so another encoding of the
     # same request is a mismatch (safe: it writes nothing). With a key the body is
     # parsed even where the action ignores it, so malformed JSON answers 400 there.
-    # A multipart body is never repeatable (the upload's temp path is in the
-    # fingerprint); reduce files to name, size and digest when an upload endpoint
-    # arrives.
+    # PostUploads fingerprints the files of a multipart write by their
+    # contents and metadata, independently of their temporary paths.
     module Idempotent
       extend ActiveSupport::Concern
 

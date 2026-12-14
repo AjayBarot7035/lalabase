@@ -122,8 +122,10 @@ module Api
       # small picture of an image). `preview` says the instance makes such a
       # picture of the file's kind; the request may still answer 404 (bytes gone,
       # an image it does not decode). One 404 for every refusal, a read-only
-      # token reads. No file is written over a token.
-      API_VERSION = '1.29.0'
+      # token reads.
+      # 1.30.0 adds multipart files[] to conversations.create and
+      # conversations.post (conversations.upload) and posts.create (posts.upload).
+      API_VERSION = '1.30.0'
 
       # name => [verb, path as the router spells it]
       ENDPOINTS = {
@@ -210,7 +212,7 @@ module Api
       FEATURES = %w[idempotency error_codes tickets.paging time_sessions.book posts.plain
                     meetings.glossary_replacements app_sessions notifications.arrival
                     notifications.filters notifications.listed_elsewhere tickets.embeds
-                    notifications.bundles notifications.lines].freeze
+                    notifications.bundles notifications.lines conversations.upload posts.upload].freeze
 
       def self.names
         (ENDPOINTS.keys + FEATURES).sort

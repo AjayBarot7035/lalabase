@@ -27,7 +27,7 @@ module Lalabase
   #
   # The answer names the limits in German and in English: this runs before the
   # session, so the language of the person is not known yet. A Turbo form gets a
-  # flash as a Turbo Stream (the form and its text stay), everything else the
+  # flash as a Turbo Stream (the form and its text stay), the API gets JSON, the rest the
   # static page public/413.html (Lalabase::ErrorPages).
   class UploadBodyLimit < BodyLimit
     # controller => actions that take files in their body.
@@ -37,7 +37,10 @@ module Lalabase
       'organisations/documents' => %w[create update create_version],
       # A message of a conversation: the reply, and the first message of a new one.
       'organisations/conversation_posts' => %w[create],
-      'organisations/conversations' => %w[create]
+      'organisations/conversations' => %w[create],
+      'api/v1/conversations' => %w[create],
+      'api/v1/conversation_posts' => %w[create],
+      'api/v1/posts' => %w[create]
     }.freeze
 
     TURBO_STREAM = 'text/vnd.turbo-stream.html'
@@ -73,6 +76,8 @@ module Lalabase
       return @app.call(env) unless reason && upload_door?(env)
 
       announce(env, reason)
+      return api_error(reason) if normalized_path(env).start_with?('/api/v1/')
+
       reason == :length_unknown ? length_required : too_large(env)
     end
 
@@ -98,6 +103,11 @@ module Lalabase
         declared: env['CONTENT_LENGTH'].presence || 'none',
         method: env['REQUEST_METHOD'], path: normalized_path(env)
       )
+    end
+
+    def api_error(reason)
+      body = Api::V1::ErrorBody.build(error: reason, code: 'invalid_input').to_json
+      [reason == :length_unknown ? 411 : 413, { 'content-type' => 'application/json', 'content-length' => body.bytesize.to_s }, [body]]
     end
 
     def length_required

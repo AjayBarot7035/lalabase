@@ -92,7 +92,8 @@ module Conversations
       new(files: files).call
     end
 
-    def initialize(files:)
+    def initialize(files:, context: CONTEXT)
+      @context = context
       @files = files
       @blobs = nil
       @written = false
@@ -101,7 +102,7 @@ module Conversations
 
     def call
       refuse!(:invalid_file) unless @files.is_a?(Array) && @files.all? { |file| upload?(file) || entry?(file) }
-      FileUploads::Batch.call(context: CONTEXT, files: @files)
+      FileUploads::Batch.call(context: @context, files: @files)
       self
     end
 
@@ -130,7 +131,7 @@ module Conversations
 
       sources = []
       @files.each { |file| sources << source_of(file) }
-      FileUploads::Batch.call(context: CONTEXT, files: sources)
+      FileUploads::Batch.call(context: @context, files: sources)
       @blobs = sources.map { |source| stored_blob(source) }
     ensure
       sources&.each { |source| source[:spool]&.close! }

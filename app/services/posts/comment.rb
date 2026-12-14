@@ -77,8 +77,10 @@ module Posts
     # with the same Idempotency-Key, whose store keeps only successes, would
     # write the comment a second time. A rollback marks the post new again, so
     # a persisted post was committed.
-    def save
+    def save(files: [])
       raise ArgumentError, 'build the comment before saving it' if @actor.nil?
+
+      return save_with_uploads(files) if files.any?
 
       result = @actor.call
       return result if result.success? || !@actor.record.persisted?
@@ -87,6 +89,20 @@ module Posts
     end
 
     private
+
+    # The API wraps uploads and the key in one transaction. Copy the bytes
+    # before commit so a storage failure rolls back the entire comment. Even
+    # a persisted post here has yet to commit, so every actor failure counts.
+    def save_with_uploads(files)
+      batch = Conversations::MessageFiles.new(files: files, context: :post).call
+      batch.store!
+      result = @actor.call
+      return result unless result.success?
+
+      Actors::SavePostDocuments.call(post: @actor.record, files: batch.blobs)
+    rescue Actors::ActorError => e
+      Actors::BaseActor::Result.new(success: false, code: e.code, errors: e.messages)
+    end
 
     def refusal_for(body)
       return :format_not_string unless @format.is_a?(String)
