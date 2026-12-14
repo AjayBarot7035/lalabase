@@ -88,6 +88,17 @@ RSpec.describe 'Rich text editor forms (Lexxy) and rendered images', type: :requ
     expect_lexxy_with_rule(editors.first, attachment_field: 'post[post_document_files][]')
   end
 
+  it 'keeps Lexxy strikethrough on the selected word when a saved comment appears in the timeline' do
+    post organisation_project_ticket_posts_path(organisation, project, ticket),
+         params: { post: { content: '<p>Termin <s>Montag</s> Dienstag</p>' } },
+         headers: { 'Accept' => 'text/vnd.turbo-stream.html' }
+
+    expect(response).to have_http_status(:ok)
+    comment = Nokogiri::HTML.fragment(response.body).at_css('.post-card .lexxy-content')
+    expect(comment.text.strip).to eq('Termin Montag Dienstag')
+    expect(comment.css('s').map(&:text)).to eq(['Montag'])
+  end
+
   it 'renders the ticket description inside the zoom wrapper with a zoom link around the image' do
     get organisation_project_ticket_path(organisation, project, ticket)
     doc = Nokogiri::HTML.fragment(response.body)
