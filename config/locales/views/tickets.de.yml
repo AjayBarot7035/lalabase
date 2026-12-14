@@ -406,7 +406,9 @@ de:
           description_label: Beschreibung
           description_hint: Screenshots und Text im Wechsel, Bilder direkt einfügen oder hineinziehen.
           assigned_users: Zugewiesene Benutzer
-          select_user_prompt: Benutzer auswählen
+          notify_others: Zusätzlich benachrichtigen
+          notify_hint: Zugewiesene erhalten automatisch Updates.
+          notify_hint_with_creator: Updates gehen automatisch an dich und alle zugewiesenen Benutzer.
           attachments_label: Anhänge
           add_attachments: Dateien anhängen
           remove_attachment: Entfernen

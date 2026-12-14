@@ -406,7 +406,9 @@ en:
           description_label: Description
           description_hint: Screenshots and text in turns; paste or drag images straight in.
           assigned_users: Assigned users
-          select_user_prompt: Select user
+          notify_others: Also notify
+          notify_hint: Assigned users automatically receive updates.
+          notify_hint_with_creator: You and all assigned users automatically receive updates.
           attachments_label: Attachments
           add_attachments: Attach files
           remove_attachment: Remove

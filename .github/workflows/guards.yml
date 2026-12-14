@@ -696,6 +696,8 @@ jobs:
           spec/requests/ticket_column_pins_spec.rb
           spec/models/activity_spec.rb
           spec/models/notification_scopes_spec.rb
+          spec/models/notification_subscription_source_spec.rb
+          spec/models/ticket_assignment_spec.rb
           spec/models/notification_bulk_transition_guard_spec.rb
           spec/models/notification_bulk_transition_spec.rb
           spec/models/notification_unread_signals_spec.rb
@@ -739,6 +741,7 @@ jobs:
           spec/requests/organisations/time_sessions_title_spec.rb
           spec/requests/organisations/first_use_reduced_chrome_spec.rb
           spec/system/ticket_first_use_button_spec.rb
+          spec/system/ticket_writing_surface_spec.rb
           spec/system/turbo_double_click_spec.rb
           spec/requests/organisations/tickets_edited_view_spec.rb
           spec/requests/organisations/tickets_selection_spec.rb
@@ -750,6 +753,7 @@ jobs:
           spec/services/tickets/bulk_summary_spec.rb
           spec/services/tickets/changes_spec.rb
           spec/services/actors/apply_ticket_changes_spec.rb
+          spec/services/actors/save_ticket_assignee_scoping_spec.rb
           spec/services/actors/undo_ticket_bulk_run_spec.rb
           spec/services/notifications/fanout_service_bulk_run_spec.rb
           spec/models/ticket_bulk_run_spec.rb

@@ -7,7 +7,7 @@ require 'rails_helper'
 #        changed (otherwise a confirm asks first), closed by a save that shows the new
 #        ticket - and KEEPS showing it when another ticket was open before.
 # Type:  System spec with headless Chrome (doc/inline_bilder_paket_3_plan.md, P3-E3,
-#        2026-08-23). Runs by hand: spec/system is not in the CI list.
+#        2026-08-23).
 # Why:   The request spec pins the server side (frames, streams). The protection against
 #        losing a half-written description is client-side (neo_writing_surface_controller,
 #        form snapshot) and only a real browser can show that Escape on a touched form
@@ -50,6 +50,99 @@ RSpec.describe 'Ticket writing surface', type: :system do
     visit_when_ready organisation_project_tickets_path(organisation, project)
     find('a[href*="/tickets/new"][data-turbo-frame="writing_surface"]', match: :first).click
     expect(page).to have_css('turbo-frame#writing_surface .writing-surface', wait: 10)
+  end
+
+  # SlimSelect appends both lists to the body. Toggle via the arrow so a click
+  # cannot land on a moving chip or race the delayed outside-click listener.
+  def with_people_picker(field, &block)
+    find("#{field} .ss-arrow").click
+    within('.ss-content.ss-open-below, .ss-content.ss-open-above', &block)
+    find("#{field} .ss-arrow").click
+  end
+
+  def unassign(field, person)
+    with_people_picker(field) do
+      find('.ss-option[aria-selected="true"]', text: person.display_name).click
+    end
+    expect(page).to have_no_css("#{field} .ss-value-text", text: person.display_name)
+  end
+
+  it 'keeps additional subscribers separate as people are assigned and unassigned' do
+    anna, ben = ActsAsTenant.with_tenant(organisation) do
+      role = user.role_in_organisation(organisation)
+      %w[Anna Ben].map do |name|
+        person = create(:user, first_name: name)
+        create(:membership, user: person, organisation: organisation, role: role)
+        person
+      end
+    end
+    open_surface
+    fill_in 'ticket_title', with: 'Mit Benachrichtigung'
+    subscribers = '#ticket_subscriber_ids + .ss-main'
+    assignees = '#ticket_assignee_ids + .ss-main'
+
+    with_people_picker(subscribers) do
+      find('.ss-option', text: anna.display_name).click
+      find('.ss-option', text: ben.display_name).click
+    end
+    expect(page).to have_css("#{subscribers} .ss-value-text", count: 2)
+
+    with_people_picker(assignees) { find('.ss-option', text: anna.display_name).click }
+    expect(page).to have_no_css("#{subscribers} .ss-value-text", text: anna.display_name)
+    expect(page).to have_css("#{subscribers} .ss-value-text", text: ben.display_name)
+    with_people_picker(subscribers) do
+      expect(page).to have_css('.ss-option', text: ben.display_name)
+      expect(page).to have_no_css('.ss-option', text: anna.display_name)
+      expect(page).to have_no_css('.ss-option', text: user.display_name)
+    end
+
+    unassign(assignees, anna)
+    with_people_picker(subscribers) { expect(page).to have_css('.ss-option', text: anna.display_name) }
+    expect(page).to have_no_css("#{subscribers} .ss-value-text", text: anna.display_name)
+    find('.writing-surface button[type="submit"]').click
+
+    expect(page).to have_no_css('.writing-surface')
+    ActsAsTenant.with_tenant(organisation) do
+      created = project.tickets.find_by!(title: 'Mit Benachrichtigung')
+      expect(created.assignees).to be_empty
+      expect(created.notification_subscriptions.following.pluck(:user_id)).to contain_exactly(user.id, ben.id)
+    end
+  end
+
+  it 'rebuilds an empty list when one of two assignees becomes eligible again' do
+    user.notification_settings.update('auto_follow_created' => false)
+    colleague = create(:user, first_name: 'Marie')
+    ActsAsTenant.with_tenant(organisation) do
+      create(:membership, user: colleague, organisation: organisation, role: user.role_in_organisation(organisation))
+    end
+    open_surface
+    assignees = '#ticket_assignee_ids + .ss-main'
+    subscribers = '#ticket_subscriber_ids + .ss-main'
+    with_people_picker(assignees) do
+      find('.ss-option', text: user.display_name).click
+      find('.ss-option', text: colleague.display_name).click
+    end
+    expect(page).to have_css("#{assignees} .ss-value-text", count: 2)
+
+    with_people_picker(subscribers) do
+      expect(page).to have_css('.ss-list', text: I18n.t('stimulus.search.no_results'))
+      expect(page).to have_no_css('.ss-option')
+    end
+
+    unassign(assignees, user)
+    with_people_picker(subscribers) do
+      expect(page).to have_no_css('.ss-option', text: colleague.display_name)
+      find('.ss-option', text: user.display_name).click
+    end
+
+    # An empty title replaces the whole form, including both SlimSelect instances.
+    find('.writing-surface button[type="submit"]').click
+    expect(page).to have_css('.writing-surface__errors')
+    expect(page).to have_css("#{assignees} .ss-value-text", text: colleague.display_name)
+    expect(page).to have_css("#{subscribers} .ss-value-text", text: user.display_name)
+    unassign(assignees, colleague)
+    with_people_picker(subscribers) { expect(page).to have_css('.ss-option', text: colleague.display_name) }
+    expect(page).to have_css("#{subscribers} .ss-value-text", text: user.display_name)
   end
 
   it 'opens from the list, closes on Escape when untouched, asks when touched, and saves' do

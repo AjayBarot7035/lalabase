@@ -28,6 +28,8 @@ export default class extends Controller {
         select: selectEl,
         settings: {
           placeholderText: I18n.t('stimulus.slim_select.select_user_placeholder'),
+          searchPlaceholder: I18n.t('stimulus.slim_select.search_users'),
+          searchText: I18n.t('stimulus.search.no_results'),
           allowDeselect: true,
           closeOnSelect: false
         }

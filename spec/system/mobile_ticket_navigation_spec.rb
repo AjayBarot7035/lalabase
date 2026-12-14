@@ -177,6 +177,9 @@ RSpec.describe 'Mobile ticket navigation', type: :system do
     find('.mobile-header a[aria-label="Neues Ticket"]').click
     within '#writing_surface' do
       fill_in 'ticket[title]', with: 'Unterwegs angelegt'
+      expect(page).to have_css('#ticket_subscriber_ids + .ss-main')
+      editor = find('.writing-surface__editor').native.rect
+      expect(find('label[for="ticket_assignee_ids"]').native.rect.y).to be >= editor.y + editor.height
       find('button[type="submit"]').click
     end
     expect(page).to have_css('.mobile-ticket-title', text: 'Unterwegs angelegt')

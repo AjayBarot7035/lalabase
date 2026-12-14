@@ -16,7 +16,7 @@
 module Actors
   class SaveTicket < BaseActor
     # Keys of the form that are no attributes of the ticket: synced after its write.
-    SYNCED_KEYS = %i[assignee_ids ticket_document_files remove_document_ids].freeze
+    SYNCED_KEYS = %i[assignee_ids subscriber_ids ticket_document_files remove_document_ids].freeze
 
     def initialize(project:, params:, current_user:, id: nil)
       super()
@@ -40,14 +40,14 @@ module Actors
           ActiveRecord::Base.transaction do
             if check_current_user
               assignee_ids = @ticket_params[:assignee_ids]
-              ticket_params_without_assignees = @ticket_params.except(*SYNCED_KEYS)
+              attributes = @ticket_params.except(*SYNCED_KEYS)
 
               if @ticket.id.present?
                 @ticket.updater = @current_user
-                @ticket.update!(ticket_params_without_assignees)
+                @ticket.update!(attributes)
               else
                 @ticket.creator = @current_user
-                @ticket.assign_attributes(ticket_params_without_assignees)
+                @ticket.assign_attributes(attributes)
                 @ticket.save!
               end
             end
@@ -57,6 +57,7 @@ module Actors
           enqueue_embedding_processing if @ticket.create_embeddings?
           # The files last: where storing them fails, only their change is missing.
           TicketAssignmentSync.call(ticket: @ticket, assignee_ids: assignee_ids, is_new_ticket: is_new_ticket) if assignee_ids
+          subscribe_additional_users if is_new_ticket
           sync_documents(files)
 
           success(@ticket)
@@ -65,6 +66,19 @@ module Actors
     end
 
     private
+
+    # Check ticket access in bulk. Only rows that were actually added get an
+    # activity, so a duplicate of a creator or assignee subscription adds none.
+    def subscribe_additional_users
+      ids = Array(@ticket_params[:subscriber_ids]).compact_blank
+      return if ids.empty?
+
+      users = @project.assignable_users.where(id: ids).index_by(&:id)
+      added = NotificationSubscription.add_followers(user_ids: users.keys, item: @ticket, subscribed_by: @current_user)
+      added.each do |id|
+        @ticket.track_subscriber_added(users.fetch(id)) unless id == @current_user.id
+      end
+    end
 
     def check_current_user
       member = @current_user.present? && @current_user.member_of_organisation?(@project.organisation)

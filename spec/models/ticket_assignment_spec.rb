@@ -83,35 +83,18 @@ RSpec.describe TicketAssignment, type: :model do
       end
     end
 
-    it 'is affected when the associated user is destroyed' do
+    it 'removes the assignment and its subscription when the assignee is deleted' do
       ActsAsTenant.with_tenant(organisation) do
         ticket = create(:ticket)
         user = create(:user)
         assignment = create(:ticket_assignment, ticket: ticket, user: user)
+        subscription = NotificationSubscription.find_by!(user: user, subscribable: ticket, source: 'assignee')
 
-        # In the current model, destroying a user might:
-        # 1. Destroy the ticket assignment (if dependent: :destroy is set on user.ticket_assignments)
-        # 2. Nullify the user_id (if dependent: :nullify is set)
-        # 3. Raise an error (if no dependent option is set and there's a foreign key constraint)
+        user.destroy!
 
-        # Determine which behavior is implemented
-        begin
-          user.destroy
-          # If we get here, either the assignment was destroyed or nullified
-
-          if TicketAssignment.exists?(assignment.id)
-            # Assignment still exists, so it was nullified
-            reloaded_assignment = TicketAssignment.find(assignment.id)
-            expect(reloaded_assignment.user_id).to be_nil
-          else
-            # Assignment was destroyed
-            expect(TicketAssignment.exists?(assignment.id)).to be_falsey
-          end
-        rescue ActiveRecord::InvalidForeignKey
-          # If this error is raised, it means there's a foreign key constraint
-          # but no dependent option set, which is a valid implementation too
-          expect { user.destroy }.to raise_error(ActiveRecord::InvalidForeignKey)
-        end
+        expect(TicketAssignment.exists?(assignment.id)).to be(false)
+        expect(NotificationSubscription.exists?(subscription.id)).to be(false)
+        expect(Ticket.exists?(ticket.id)).to be(true)
       end
     end
   end

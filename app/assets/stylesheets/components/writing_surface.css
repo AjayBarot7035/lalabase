@@ -90,7 +90,6 @@ body:has(.writing-surface) {
 .writing-surface__main {
   display: flex;
   flex-direction: column;
-  min-height: 0;
 }
 
 .writing-surface__meta {
@@ -198,6 +197,9 @@ body:has(.writing-surface) {
   }
 
   .writing-surface__main {
+    /* Only the two-column layout can shrink the editor row. On phones the
+       people fields start below the editor and scroll with it. */
+    min-height: 0;
     overflow: hidden;
   }
 

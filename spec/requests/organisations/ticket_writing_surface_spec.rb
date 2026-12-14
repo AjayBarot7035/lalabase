@@ -8,8 +8,8 @@ require 'rails_helper'
 # Why:   Three forms (index modal, dashboard modal, inline header edit) became one partial.
 #        Every caller now goes through tickets#new / tickets#edit with the `modal` frame
 #        and gets its answer as Turbo Streams; this spec pins both directions and the
-#        field set (title, description, assignees, attributes, tags, attachments, source).
-RSpec.describe 'Ticket writing surface', type: :request do
+#        field set (title, description, assignees, subscribers, attributes, tags, attachments, source).
+RSpec.describe 'Ticket writing surface', :ci_guard, type: :request do
   let(:organisation) { create(:organisation) }
   let(:user) { create(:user) }
   let(:project) do
@@ -44,7 +44,7 @@ RSpec.describe 'Ticket writing surface', type: :request do
       expect(surface['data-neo-writing-surface-unsaved-message-value']).to be_present
       form = surface.at_css('form')
       expect(form['action']).to eq(organisation_project_tickets_path(organisation, project))
-      %w[ticket[title] ticket[content] ticket[assignee_ids][] ticket[ticket_document_files][] source].each do |name|
+      %w[ticket[title] ticket[content] ticket[assignee_ids][] ticket[subscriber_ids][] ticket[ticket_document_files][] source].each do |name|
         expect(form.at_css(%([name="#{name}"]))).to be_present, name
       end
       expect(form.at_css('lexxy-editor')['data-controller']).to include('neo-rich-text-embeds')
@@ -72,6 +72,7 @@ RSpec.describe 'Ticket writing surface', type: :request do
       form = surface.at_css('form')
       expect(form['action']).to eq(organisation_project_ticket_path(organisation, project, ticket))
       expect(form.at_css('[name="_method"]')['value']).to eq('patch')
+      expect(form.at_css('[name="ticket[subscriber_ids][]"]')).to be_nil
       expect(form.at_css('[name="ticket[title]"]')['value']).to eq('Fallbeschreibung')
       expect(form.at_css('lexxy-editor')['value']).to include('Schritt 1')
     end
@@ -119,13 +120,20 @@ RSpec.describe 'Ticket writing surface', type: :request do
   # 2026-12-04 it read the raw first and last name, which is " " for a member who came
   # through the invitation form (it asks for no name): the member stood in the list as
   # an empty option at its end and could not be found.
-  describe 'the people of the assignee field' do
+  describe 'assignees and additional subscribers' do
     let(:admin_role) { Membership.find_by!(user: user, organisation: organisation).role }
 
     def member(**attributes)
       create(:user, **attributes).tap do |person|
         create(:membership, user: person, organisation: organisation, role: admin_role)
       end
+    end
+
+    def ticket_reader(active: true)
+      person = create(:user)
+      create(:membership, user: person, organisation: organisation, role: create(:role, organisation: organisation), active: active)
+      create(:project_permission, user: person, project: project, tickets_access: 'read_only')
+      person
     end
 
     def assignee_options
@@ -139,6 +147,129 @@ RSpec.describe 'Ticket writing surface', type: :request do
     def open_new_form
       get new_organisation_project_ticket_path(organisation, project, source: 'index_page'), headers: frame_headers
       expect(response).to have_http_status(:ok)
+    end
+
+    it 'places an empty multi-select directly after assignments and offers active readers only' do
+      reader = ticket_reader
+      ticket_reader(active: false)
+      create(:user, organisation: organisation)
+      open_new_form
+
+      fields = surface.css('.writing-surface__meta select').first(2)
+      expect(fields.pluck('name')).to eq(%w[ticket[assignee_ids][] ticket[subscriber_ids][]])
+      expect(fields.last.key?('multiple')).to be(true)
+      expect(fields.last.css('option').pluck('value')).to eq([reader.id])
+      expect(fields.last.css('option[selected]')).to be_empty
+      expect(surface.text).to include(I18n.t('views.organisations.tickets.writing_surface.notify_hint_with_creator'))
+    end
+
+    it 'offers only eligible members and keeps the remaining choices after a validation error' do
+      assignee = member
+      subscriber = member(first_name: 'Erika', last_name: 'Musterfrau')
+      unselected = member
+      outsider = create(:user, organisation: organisation)
+
+      expect do
+        post organisation_project_tickets_path(organisation, project),
+             params: { ticket: { title: '', assignee_ids: [assignee.id], subscriber_ids: [assignee.id, subscriber.id, outsider.id] } },
+             headers: stream_headers
+      end.not_to(change { ActsAsTenant.with_tenant(organisation) { NotificationSubscription.count } })
+
+      expect(surface.at_css('.writing-surface__errors')).to be_present
+      expect(surface.css('#ticket_assignee_ids option[selected]').pluck('value')).to eq([assignee.id])
+      expect(surface.css('#ticket_subscriber_ids option').pluck('value')).to contain_exactly(subscriber.id, unselected.id)
+      expect(surface.css('#ticket_subscriber_ids option[selected]').pluck('value')).to eq([subscriber.id])
+    end
+
+    it 'preserves automatic subscriptions and adds only distinct project members as manual subscribers' do
+      assignee = member
+      first = member
+      second = ticket_reader
+      inactive = ticket_reader(active: false)
+      outsider = create(:user, organisation: organisation)
+      other_org = create(:organisation)
+      foreign = ActsAsTenant.with_tenant(other_org) { create(:user, organisation: other_org) }
+      ids = ['', first.id, first.id, second.id, assignee.id, user.id, outsider.id, inactive.id, foreign.id]
+
+      post organisation_project_tickets_path(organisation, project),
+           params: { ticket: { title: 'Updates', assignee_ids: [assignee.id], subscriber_ids: ids } },
+           headers: stream_headers
+
+      expect(response).to have_http_status(:ok)
+      ActsAsTenant.with_tenant(organisation) do
+        created = project.tickets.find_by!(title: 'Updates')
+        expect(created.assignee_ids).to eq([assignee.id])
+        expect(created.notification_subscriptions.following.pluck(:user_id, :source, :subscribed_by_id)).to contain_exactly(
+          [user.id, 'creator', nil], [assignee.id, 'assignee', nil], [first.id, 'manual', user.id], [second.id, 'manual', user.id]
+        )
+        expect(created.activities.where(action: 'subscriber_added').pluck(:secondary_id, :actor_id))
+          .to contain_exactly([first.id, user.id], [second.id, user.id])
+      end
+    end
+
+    it 'leaves everyone unsubscribed when automatic following is off and both fields are cleared' do
+      user.notification_settings.update('auto_follow_created' => false)
+      member
+      post organisation_project_tickets_path(organisation, project),
+           params: { ticket: { title: 'Ohne Updates', assignee_ids: [''], subscriber_ids: [''] } }, headers: stream_headers
+
+      ActsAsTenant.with_tenant(organisation) do
+        created = project.tickets.find_by!(title: 'Ohne Updates')
+        expect(created.notification_subscriptions).to be_empty
+        expect(created.activities.where(action: 'subscriber_added')).to be_empty
+      end
+    end
+
+    it 'lets the creator follow just this ticket when automatic following is off' do
+      user.notification_settings.update('auto_follow_created' => false)
+      open_new_form
+      expect(surface.css('#ticket_subscriber_ids option').pluck('value')).to include(user.id)
+      expect(surface.text).to include(I18n.t('views.organisations.tickets.writing_surface.notify_hint'))
+
+      post organisation_project_tickets_path(organisation, project),
+           params: { ticket: { title: 'Einmalig', subscriber_ids: [user.id] } }, headers: stream_headers
+
+      ActsAsTenant.with_tenant(organisation) do
+        created = project.tickets.find_by!(title: 'Einmalig')
+        expect(created.notification_subscriptions.following.pluck(:user_id, :source, :subscribed_by_id)).to eq([[user.id, 'self', nil]])
+        expect(created.activities.where(action: 'subscriber_added')).to be_empty
+        expect(user.reload.ticket_auto_follow_created?).to be(false)
+      end
+    end
+
+    it 'strips subscriber_ids from an edit before passing the changes to the actor' do
+      reader = ticket_reader
+      allow(Actors::SaveTicket).to receive(:new).and_call_original
+
+      patch organisation_project_ticket_path(organisation, project, ticket),
+            params: { ticket: { title: 'Korrektur', subscriber_ids: [reader.id] } }, headers: stream_headers
+
+      expect(ticket.reload.title).to eq('Korrektur')
+      # The actor also ignores subscriber_ids on update, masking a missing parameter filter.
+      expect(Actors::SaveTicket).to have_received(:new) do |**arguments|
+        expect(arguments.fetch(:params)).not_to have_key(:subscriber_ids)
+      end
+    end
+
+    it 'delivers the next comment once to the assignee and the additional reader only' do
+      assignee = member
+      reader = ticket_reader
+      member # Can read the ticket but was not selected.
+      post organisation_project_tickets_path(organisation, project),
+           params: { ticket: { title: 'Rückfrage', assignee_ids: [assignee.id], subscriber_ids: [reader.id] } }, headers: stream_headers
+      created = ActsAsTenant.with_tenant(organisation) { project.tickets.find_by!(title: 'Rückfrage') }
+
+      post organisation_project_ticket_posts_path(organisation, project, created),
+           params: { post: { content: 'Was fehlt noch?' } }, headers: stream_headers
+      expect(response).to have_http_status(:ok)
+
+      ActsAsTenant.with_tenant(organisation) do
+        event = created.activities.find_by!(action: 'post_added').outbox_events.sole
+        Prosopite.pause { event.process! } # Fanout writes once per recipient.
+        expect(event).to be_processed
+        comments = Notification.channel_in_app.where(notifiable: created, event_type: 'ticket_commented')
+        expect(comments.pluck(:recipient_id)).to contain_exactly(assignee.id, reader.id)
+      end
     end
 
     it 'names a member without a name by the email they show' do
@@ -166,6 +297,7 @@ RSpec.describe 'Ticket writing surface', type: :request do
       open_new_form
 
       expect(assignee_labels).to include(erika.id => 'Erika M.')
+      expect(surface.at_css("#ticket_subscriber_ids option[value='#{erika.id}']").text).to eq('Erika M.')
     end
 
     it 'lists the viewer first and the others by the name shown' do
