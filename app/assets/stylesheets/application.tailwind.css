@@ -739,6 +739,9 @@
   .people-input { @apply box-border w-full rounded-lg border border-cream-400 bg-surface-raised px-2.5 py-2 text-sm text-heading focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink; }
   .people-input--area { @apply resize-y leading-normal; }
   .people-input--locked { @apply bg-cream-100 text-cream-700; }
+  /* A text field with the "+" of a message's files inside it, at its left edge
+     (organisations/conversations/_message_files_button). */
+  .message-files-field { @apply block pl-10; }
   .people-form__actions { @apply flex items-center gap-4 pt-0.5; }
   /* The additional details (PersonDetail): kind, label and remove button on
      one line, the value below across the first two columns. */

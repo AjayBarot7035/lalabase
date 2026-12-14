@@ -4,7 +4,7 @@ import {
 } from "message_file_selection"
 
 // The files of a message of a conversation, on the form that sends it (the reply,
-// organisations/conversations/_composer, and the first message, _compose). The paperclip
+// organisations/conversations/_composer, and the first message, _compose). The "+" button
 // (_message_files_button) is a label around the real file input; the list
 // (_message_files_list) shows what was chosen.
 //
@@ -14,23 +14,33 @@ import {
 // is sent. The limits are the server's (the texts name them); an addition that breaks
 // one adds nothing and says why (lib/message_file_selection.js).
 //
-// Where the files are kept: on the paperclip itself (holder.messageFiles), not in the
+// Where the files are kept: on the "+" button itself (holder.messageFiles), not in the
 // input. The input is filled as the form is sent, before Turbo reads the form, and
 // emptied once the answer came: so a snapshot Turbo takes of the page (a copy of the
 // DOM) holds no file, and neither does a draft, a translation (it sends the text alone)
 // or another form.
 //
-// A refused form keeps its files. The answer draws the paperclip again with the key the
-// form sent (ConversationMessageFiles), and the page keeps the paperclip it holds: Turbo
+// A refused form keeps its files. The answer draws the "+" button again with the key the
+// form sent (ConversationMessageFiles), and the page keeps the "+" button it holds: Turbo
 // moves an element marked data-turbo-permanent into a page or a frame it draws, and this
 // controller puts it back into a Turbo Stream, where Turbo would only copy it
 // (streamRender). A message that was sent comes back with another key, and so with an
-// empty paperclip.
+// empty "+" button.
+//
+// A picture a browser draws (PREVIEW_TYPES) shows as a small tile of itself, through an
+// address of the page's own memory (URL.createObjectURL): nothing is sent for it. The
+// address is given back once the file leaves the list or the form goes. A picture that
+// does not draw after all falls back to the line with its name.
 //
 // Without a DataTransfer the input cannot be written: it stays the field the picker
 // fills, one choice at a time, and a drop or a paste says that it cannot add.
 export default class extends Controller {
   static targets = ["holder", "input", "list", "status", "reselect", "body"]
+
+  initialize() {
+    // The address of each picture's tile (null: a picture that did not draw).
+    this.previews = new Map()
+  }
 
   connect() {
     this.onStreamRender = this.streamRender.bind(this)
@@ -40,6 +50,7 @@ export default class extends Controller {
   }
 
   disconnect() {
+    this.releasePreviews(new Set())
     document.removeEventListener("turbo:before-stream-render", this.onStreamRender)
     window.removeEventListener("turbo:before-visit", this.onVisit, true)
   }
@@ -50,7 +61,7 @@ export default class extends Controller {
     this.render()
   }
 
-  // Asked once per form, of the input the paperclip holds.
+  // Asked once per form, of the input the "+" button holds.
   get writable() {
     if (this.canWrite === undefined && this.hasInputTarget) this.canWrite = this.constructor.writable(this.inputTarget)
     return this.canWrite === true
@@ -129,7 +140,7 @@ export default class extends Controller {
   }
 
   // The answer came: the input is emptied again (the files stay chosen until a sent
-  // message draws a new paperclip). A 413 nobody explained (the plain text of a limit in
+  // message draws a new "+" button). A 413 nobody explained (the plain text of a limit in
   // front of the application) is said here, so a refusal never looks like nothing.
   // Sent stays set after a success: Turbo marks the form idle when the answer arrives,
   // before it draws it, and a second Enter in that moment would send the same message
@@ -191,10 +202,10 @@ export default class extends Controller {
     this.changed()
   }
 
-  // A stream that draws this form again with the paperclip it holds (the answer to a
+  // A stream that draws this form again with the "+" button it holds (the answer to a
   // refused reply, the lane above the organisations): Turbo copies a permanent element
   // into a stream, and a copy has no files. Once the stream is drawn, the copy gives way
-  // to the paperclip itself.
+  // to the "+" button itself.
   streamRender(event) {
     if (!this.hasHolderTarget) return
     const holder = this.holderTarget
@@ -217,10 +228,50 @@ export default class extends Controller {
     if (!this.hasListTarget) return
 
     const removable = this.writable
+    this.releasePreviews(new Set(files))
     this.listTarget.replaceChildren(...files.map((file, index) => this.item(file, index, removable)))
   }
 
   item(file, index, removable) {
+    const preview = this.previewOf(file)
+    return preview ? this.tile(file, index, removable, preview) : this.line(file, index, removable)
+  }
+
+  // A picture: the tile of itself, its name for a screen reader and in the tooltip, the
+  // cross in its corner.
+  tile(file, index, removable, preview) {
+    const item = document.createElement("li")
+    item.className = "relative h-16 w-16 shrink-0 overflow-hidden rounded-md border border-cream-300 bg-surface-raised"
+    item.dataset.messageFile = ""
+    item.title = file.name
+    const image = document.createElement("img")
+    image.className = "h-full w-full object-cover"
+    image.alt = ""
+    image.decoding = "async"
+    image.src = preview
+    image.addEventListener("error", () => {
+      // The address is given back only while the map still holds it: a file taken out
+      // (or a form gone) has given it back already and must not come back into the map.
+      if (this.previews.get(file) === preview) {
+        URL.revokeObjectURL(preview)
+        this.previews.set(file, null)
+      }
+      // The tile in the list becomes the line, also when an older tile of the same
+      // picture failed first; never a tile whose address was made anew.
+      if (item.isConnected && this.previews.get(file) === null) item.replaceWith(this.line(file, index, removable))
+    }, { once: true })
+    const name = document.createElement("span")
+    name.className = "sr-only"
+    name.textContent = file.name
+    item.append(image, name)
+    if (removable) {
+      item.append(this.removeButton(file, index,
+        "absolute right-0.5 top-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-ink/70 text-xs text-white hover:bg-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"))
+    }
+    return item
+  }
+
+  line(file, index, removable) {
     const item = document.createElement("li")
     item.className = "inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md border border-cream-300 bg-surface-raised py-0.5 pl-2 text-xs text-body"
     item.dataset.messageFile = ""
@@ -233,21 +284,42 @@ export default class extends Controller {
     name.title = file.name
     item.append(icon, name)
     if (removable) {
-      const button = document.createElement("button")
-      button.type = "button"
-      button.className = "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-cream-100 hover:text-heading focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
-      button.setAttribute("aria-label", fillName(this.text("remove"), file.name))
-      button.dataset.action = "message-files#remove"
-      button.dataset.messageFilesIndexParam = String(index)
-      const cross = document.createElement("i")
-      cross.className = "bi bi-x-lg"
-      cross.setAttribute("aria-hidden", "true")
-      button.append(cross)
-      item.append(button)
+      item.append(this.removeButton(file, index,
+        "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-cream-100 hover:text-heading focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"))
     } else {
       item.classList.add("pr-2")
     }
     return item
+  }
+
+  removeButton(file, index, className) {
+    const button = document.createElement("button")
+    button.type = "button"
+    button.className = className
+    button.setAttribute("aria-label", fillName(this.text("remove"), file.name))
+    button.dataset.action = "message-files#remove"
+    button.dataset.messageFilesIndexParam = String(index)
+    const cross = document.createElement("i")
+    cross.className = "bi bi-x-lg"
+    cross.setAttribute("aria-hidden", "true")
+    button.append(cross)
+    return button
+  }
+
+  // The address of a picture's tile, made once per file; none for anything else.
+  previewOf(file) {
+    if (!this.constructor.PREVIEW_TYPES.includes(file.type)) return null
+    if (!this.previews.has(file)) this.previews.set(file, URL.createObjectURL(file))
+    return this.previews.get(file)
+  }
+
+  // Gives back the address of every file that is no longer in the list.
+  releasePreviews(kept) {
+    for (const [file, address] of this.previews) {
+      if (kept.has(file)) continue
+      if (address) URL.revokeObjectURL(address)
+      this.previews.delete(file)
+    }
   }
 
   focusAfter(index, before) {
@@ -273,6 +345,9 @@ export default class extends Controller {
   disabled() {
     return !this.hasInputTarget || this.inputTarget.matches(":disabled")
   }
+
+  // Pictures every browser we serve draws; an SVG or a HEIC stays a line with its name.
+  static PREVIEW_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/bmp"]
 
   static REFUSALS = { too_many: "tooMany", too_large: "tooLarge", too_large_together: "tooLargeTogether" }
 

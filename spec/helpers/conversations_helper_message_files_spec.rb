@@ -3,7 +3,7 @@
 require 'rails_helper'
 
 # What:  ConversationsHelper#message_files_key and #message_files_reselect?, which the
-#        paperclip of both forms of a conversation reads.
+#        "+" button of both forms of a conversation reads.
 # Why:   the key of a refused form belongs to the form that was refused (`scope`): the
 #        reply (:post) and the form that starts a conversation (:conversation) can stand
 #        on one page, and a key kept for one must never name the field of the other, or

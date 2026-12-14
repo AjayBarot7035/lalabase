@@ -200,7 +200,7 @@ RSpec.describe 'Files of a message sent from the web forms', :ci_guard, type: :r
       expect(template.at_css('textarea#conversation_reply').text).to include('Mein Text')
       expect(template.at_css('input[name="after"]')['value']).to eq('7')
       expect(template.at_css('input[name="seen_up_to"]')['value']).to eq('p1')
-      # The page keeps the paperclip it holds; the line for a page drawn anew stands in the answer
+      # The page keeps the "+" button it holds; the line for a page drawn anew stands in the answer
       # and the script hides it where it kept the files.
       expect(template.at_css('[data-message-files-reselect]')).to be_present
     end
@@ -361,6 +361,26 @@ RSpec.describe 'Files of a message sent from the web forms', :ci_guard, type: :r
       expect(response).to have_http_status(:unprocessable_content)
       expect(response.body).not_to include('x.txt')
       expect(html.at_css('input[type=file][name="conversation[files][]"]')['value']).to be_nil
+    end
+  end
+
+  describe 'the preview of a chosen picture' do
+    def directive(policy, name)
+      policy.to_s.split(';').map(&:split).find { |words| words.first == name }.to_a.drop(1)
+    end
+
+    # The tile shows the picture from the page's own memory (URL.createObjectURL), so the
+    # policy lets an image come from blob:, and only an image: a script or a frame from
+    # such an address would run what the person dropped on the page.
+    it 'lets an image come from blob: on the page of a conversation, and nothing else' do
+      get organisation_conversation_path(organisation, conversation)
+
+      expect(response).to have_http_status(:ok)
+      policy = response.headers['Content-Security-Policy-Report-Only'] || response.headers['Content-Security-Policy']
+      expect(directive(policy, 'img-src')).to include('blob:')
+      %w[default-src script-src style-src connect-src frame-src object-src].each do |name|
+        expect(directive(policy, name)).not_to include('blob:'), name
+      end
     end
   end
 end

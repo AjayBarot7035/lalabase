@@ -5,7 +5,7 @@
     the page could not keep (a full page without a script) says that they have to
     be chosen again; the script hides that line where it kept them. %>
 <div class="flex min-w-0 flex-col gap-1.5">
-  <ul class="flex min-w-0 flex-wrap gap-1.5 empty:hidden" aria-label="<%= t('views.organisations.conversations.files.list') %>"
+  <ul class="flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden" aria-label="<%= t('views.organisations.conversations.files.list') %>"
       data-message-files-target="list"></ul>
   <p class="text-xs text-danger empty:hidden" role="status" data-message-files-target="status"></p>
   <% if message_files_reselect?(scope) %>

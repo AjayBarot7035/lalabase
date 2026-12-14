@@ -234,7 +234,7 @@ export default class extends Controller {
   }
 
   // Whether one of the fields holds text, or files (a field that holds files says how
-  // many in data-draft-count: the paperclip of a message, message_files_controller).
+  // many in data-draft-count: the "+" button of a message, message_files_controller).
   // Pure, for node:test.
   static hasDraft(fields) {
     return Array.from(fields).some((field) =>

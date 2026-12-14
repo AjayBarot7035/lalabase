@@ -88,14 +88,14 @@ test("puts the name into a text as it is, every time it stands there", () => {
   assert.equal(fillName("", "x"), "")
 })
 
-test("reads the limits from the paperclip", () => {
+test('reads the limits from the "+" button', () => {
   assert.deepEqual(limitsOf({ maxFiles: "20", maxFileBytes: "7", maxTotalBytes: "9" }),
     { maxFiles: 20, maxFileBytes: 7, maxTotalBytes: 9 })
   assert.deepEqual(limitsOf(undefined), { maxFiles: 0, maxFileBytes: 0, maxTotalBytes: 0 })
 })
 
 // A number the page cannot read is no limit of 0 by accident but on purpose: read as NaN,
-// every comparison with it is false, and the paperclip would take any number of files of
+// every comparison with it is false, and the "+" button would take any number of files of
 // any size, which the server then refuses only after the upload.
 test("limits it cannot read take no file, rather than every file", () => {
   const limits = limitsOf({ maxFiles: "zwanzig", maxFileBytes: "", maxTotalBytes: "viel" })
