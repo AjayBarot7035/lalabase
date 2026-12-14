@@ -49,21 +49,19 @@
       <% actions = ['input->neo-chat-composer#autogrow', 'input->neo-translate#edited'] %>
       <% actions << 'keydown->neo-chat-composer#submitOnEnter' if conversation_enter_sends?(viewport_mode) %>
       <div class="relative">
-      <%= form.text_area :body, id: 'conversation_reply', value: body, rows: (body.present? ? 2 : 1),
-                                placeholder: t('views.organisations.conversations.composer.placeholder'),
-                                class: 'people-input people-input--area message-files-field',
-                                aria: { describedby: ['conversation-composer-hint', ('conversation-composer-error' if error.present?)].compact.join(' '),
-                                        invalid: (error.present? || nil) },
-                                data: { neo_chat_composer_target: 'field', neo_translate_target: 'field',
-                                        action: actions.join(' '), lane_draft: true } %>
+        <%= form.text_area :body, id: 'conversation_reply', value: body, rows: (body.present? ? 2 : 1),
+                                  placeholder: t('views.organisations.conversations.composer.placeholder'),
+                                  class: 'people-input people-input--area message-files-field',
+                                  aria: { describedby: ['conversation-composer-hint', ('conversation-composer-error' if error.present?)].compact.join(' '),
+                                          invalid: (error.present? || nil) },
+                                  data: { neo_chat_composer_target: 'field', neo_translate_target: 'field',
+                                          action: actions.join(' '), lane_draft: true } %>
         <%= render 'organisations/conversations/message_files_button', scope: :post %>
       </div>
     </div>
     <%= render 'organisations/conversations/message_files_list', scope: :post %>
     <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-      <div class="flex flex-wrap items-center gap-2">
-        <%= render Neo::Translate::ControlComponent.new(user: current_user) %>
-      </div>
+      <%= render Neo::Translate::ControlComponent.new(user: current_user) %>
       <%= render Neo::Buttons::ButtonComponent.new(variant: :primary, size: :medium, tag: :button, type: 'submit',
                                                     data: { neo_chat_composer_target: 'send' }) do %>
         <%= t('views.organisations.conversations.composer.submit') %>

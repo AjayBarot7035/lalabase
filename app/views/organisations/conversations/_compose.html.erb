@@ -116,7 +116,7 @@
                                         action: 'input->neo-translate#edited' } %>
       <%= render 'organisations/conversations/message_files_button', scope: :conversation %>
     </div>
-    <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+    <div class="mt-1">
       <%= render Neo::Translate::ControlComponent.new(user: current_user) %>
     </div>
     <%= render 'organisations/conversations/message_files_list', scope: :conversation %>

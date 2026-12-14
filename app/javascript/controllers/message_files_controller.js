@@ -37,6 +37,11 @@ import {
 export default class extends Controller {
   static targets = ["holder", "input", "list", "status", "reselect", "body"]
 
+  initialize() {
+    // The address of each picture's tile (null: a picture that did not draw).
+    this.previews = new Map()
+  }
+
   connect() {
     this.onStreamRender = this.streamRender.bind(this)
     this.onVisit = this.visitProposed.bind(this)
@@ -242,10 +247,11 @@ export default class extends Controller {
     const image = document.createElement("img")
     image.className = "h-full w-full object-cover"
     image.alt = ""
+    image.decoding = "async"
     image.src = preview
     image.addEventListener("error", () => {
-      this.undrawable.add(file)
-      this.releasePreviews(new Set(this.files.filter((kept) => kept !== file)))
+      URL.revokeObjectURL(preview)
+      this.previews.set(file, null)
       if (item.isConnected) item.replaceWith(this.line(file, index, removable))
     }, { once: true })
     const name = document.createElement("span")
@@ -253,9 +259,8 @@ export default class extends Controller {
     name.textContent = file.name
     item.append(image, name)
     if (removable) {
-      const button = this.removeButton(file, index)
-      button.className = "absolute right-0.5 top-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-ink/70 text-xs text-white hover:bg-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-      item.append(button)
+      item.append(this.removeButton(file, index,
+        "absolute right-0.5 top-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-ink/70 text-xs text-white hover:bg-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"))
     }
     return item
   }
@@ -273,18 +278,18 @@ export default class extends Controller {
     name.title = file.name
     item.append(icon, name)
     if (removable) {
-      const button = this.removeButton(file, index)
-      button.className = "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-cream-100 hover:text-heading focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
-      item.append(button)
+      item.append(this.removeButton(file, index,
+        "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-cream-100 hover:text-heading focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"))
     } else {
       item.classList.add("pr-2")
     }
     return item
   }
 
-  removeButton(file, index) {
+  removeButton(file, index, className) {
     const button = document.createElement("button")
     button.type = "button"
+    button.className = className
     button.setAttribute("aria-label", fillName(this.text("remove"), file.name))
     button.dataset.action = "message-files#remove"
     button.dataset.messageFilesIndexParam = String(index)
@@ -297,8 +302,7 @@ export default class extends Controller {
 
   // The address of a picture's tile, made once per file; none for anything else.
   previewOf(file) {
-    if (!this.constructor.PREVIEW_TYPES.includes(file.type) || this.undrawable.has(file)) return null
-    if (typeof URL.createObjectURL !== "function") return null
+    if (!this.constructor.PREVIEW_TYPES.includes(file.type)) return null
     if (!this.previews.has(file)) this.previews.set(file, URL.createObjectURL(file))
     return this.previews.get(file)
   }
@@ -307,19 +311,9 @@ export default class extends Controller {
   releasePreviews(kept) {
     for (const [file, address] of this.previews) {
       if (kept.has(file)) continue
-      URL.revokeObjectURL(address)
+      if (address) URL.revokeObjectURL(address)
       this.previews.delete(file)
     }
-  }
-
-  get previews() {
-    if (!this._previews) this._previews = new Map()
-    return this._previews
-  }
-
-  get undrawable() {
-    if (!this._undrawable) this._undrawable = new WeakSet()
-    return this._undrawable
   }
 
   focusAfter(index, before) {
