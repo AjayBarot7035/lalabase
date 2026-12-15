@@ -108,7 +108,7 @@
               <%# The plus at its end creates a project, for whoever may (it stood behind
                   the label of the projects section until 2026-12-11; the row took the
                   label's place and its plus). %>
-              <%= render 'common/navigation_item', name: t('navigation.projects'), path: organisation_projects_path(organisation_id: current_organisation.id), icon: 'bi bi-grid', active: controller_name == 'projects' && action_name == 'index',
+              <%= render 'common/navigation_item', name: t('navigation.projects'), path: organisation_projects_path(organisation_id: current_organisation.id), icon: 'bi bi-grid', active: projects_list_active?,
                          action_path: (new_organisation_project_path(organisation_id: current_organisation.id) if policy(Project).create?), action_label: t('navigation.new_project') %>
             <% end %>
             <% if can_view_times %>

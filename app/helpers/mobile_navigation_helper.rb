@@ -101,7 +101,7 @@ module MobileNavigationHelper
   def mobile_active_destination
     return 'projects' if mobile_project || (controller_name == 'mobile_navigation' && action_name == 'projects')
     # The list of all projects (the page behind the sidebar's "Projekte"): the same destination.
-    return 'projects' if controller_name == 'projects' && action_name == 'index'
+    return 'projects' if projects_list_active?
     return 'start' if controller_name == 'briefings'
     return 'inbox' if controller_name == 'notifications'
     return 'times' if controller_name == 'time_sessions'

@@ -1,7 +1,7 @@
 <% groups = sidebar_project_groups %>
 <% pinned_sections_map = current_user.sidebar_pins.pins_for(current_organisation)['sections'] %>
 
-<% any_project = groups[:pinned].any? || groups[:active].any? || groups[:rest].any? %>
+<% any_project = sidebar_any_project? %>
 <div id="sidebar-project-list">
   <%# Deliberately NO horizontal padding on this container: every row sets its
       own padding (chevron left, pins flush right, children indented).

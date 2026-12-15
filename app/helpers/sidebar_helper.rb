@@ -10,8 +10,14 @@ module SidebarHelper
   # common/_sidebar_project_list the list), so the row never stands without its list or the list
   # without its row. Until 2026-12-15 each asked it in a form of its own.
   def sidebar_projects_section?
+    sidebar_any_project? || policy(Project).create?
+  end
+
+  # Whether the sidebar lists a project at all (pinned, active or the rest). Without one the list
+  # shows the first-run link to create a project instead (common/_sidebar_project_list).
+  def sidebar_any_project?
     groups = sidebar_project_groups
-    groups[:pinned].any? || groups[:active].any? || groups[:rest].any? || policy(Project).create?
+    groups[:pinned].any? || groups[:active].any? || groups[:rest].any?
   end
 
   # Determines the active sidebar tab based on controller and action.

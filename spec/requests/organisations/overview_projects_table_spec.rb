@@ -214,7 +214,7 @@ RSpec.describe 'Overview widget "Projekte"', :ci_guard, type: :request do
       expect(link.text.strip).to eq('2,0 h')
       query = Rack::Utils.parse_nested_query(URI.parse(link['href']).query)
       expect(query).to include('project_id_filter' => project_x.id, 'date_range' => 'all',
-                               'status_filters' => %w[in_billing without_billing])
+                               'status_filters' => %w[without_billing in_billing])
     end
 
     # The total sums the rows the table shows, and no list shows exactly those: the time list

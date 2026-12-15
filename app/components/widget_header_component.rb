@@ -8,8 +8,8 @@
 # one component makes the header impossible to diverge again.
 #
 # Style intent: the title wears the section label of the app (.section-label,
-# F51 of the Belegungstabelle), the same shape as "PROJEKTE" in the
-# sidebar and the summary heading of the ticket timeline. It is INK
+# F51 of the Belegungstabelle), the same shape as "VERWALTUNG" in the
+# management sidebar and the summary heading of the ticket timeline. It is INK
 # (text-cream-900), one clear step darker than the cream-600 sub-labels that sit
 # INSIDE a widget, so it reads as the card's anchor. Nothing stands in front of
 # it: the "//" marker was a leftover of an older design and was removed.

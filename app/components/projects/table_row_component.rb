@@ -43,10 +43,6 @@ module Projects
     # What a cell without a figure shows (a count of zero, or no last activity).
     EMPTY_SIGN = '—'
 
-    # The two billing states of a time booking that is not billed yet: already in a billing, or in
-    # none (Projects::Portfolio counts both). The link of the hours narrows the time list to these.
-    UNBILLED_STATUS_FILTERS = %w[in_billing without_billing].freeze
-
     # Whether a table draws the column of the hours: only for a reader with time access in some
     # project of the organisation. Portfolio scopes the hours of everybody else to zero, and a
     # column of zeros would read as "nothing to bill" instead of "not yours to see". Asked by the
@@ -162,10 +158,12 @@ module Projects
       open_tickets_path(due_date: 'overdue')
     end
 
+    # The time list narrowed to the project and to the two billing states of a booking that is
+    # not billed yet (already in a billing, or in none: Projects::Portfolio counts both), over all
+    # time, as the overview's other hours link there (Overview::PortfolioLinks).
     def unbilled_hours_path
-      helpers.organisation_time_sessions_path(
-        organisation, project_id_filter: project.id, status_filters: UNBILLED_STATUS_FILTERS, date_range: 'all'
-      )
+      helpers.time_list_path(organisation, project: project, date_range: 'all',
+                                           status_filters: Overview::PortfolioLinks::UNBILLED_STATUS_KEYS)
     end
 
     def pin_label

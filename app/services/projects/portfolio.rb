@@ -79,8 +79,6 @@ module Projects
 
     # @return [Array<Row>] one row per project, in the order of `projects`
     def call
-      return [] if projects.empty?
-
       projects.map { |project| row_for(project) }
     end
 
@@ -126,7 +124,7 @@ module Projects
     def unbilled_minutes
       @unbilled_minutes ||= TimeSessionPolicy::Scope.new(
         user, TimeSession.where(project_id: project_ids, organisation: organisation)
-      ).resolve.where(billed: false).group(:project_id).sum(:duration)
+      ).resolve.unbilled.group(:project_id).sum(:duration)
     end
 
     def unread_counts

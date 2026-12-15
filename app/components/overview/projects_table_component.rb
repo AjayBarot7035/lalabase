@@ -100,8 +100,4 @@ class Overview::ProjectsTableComponent < ViewComponent::Base
   def total_unbilled
     project_rows.sum(&:unbilled_hours).round(1)
   end
-
-  def current_organisation
-    organisation
-  end
 end
