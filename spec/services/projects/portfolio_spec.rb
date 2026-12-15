@@ -113,6 +113,8 @@ RSpec.describe Projects::Portfolio do
   end
 
   describe Projects::Portfolio::Row do
+    include ActiveSupport::Testing::TimeHelpers
+
     def row(open: 0, unread: 0, unbilled: 0.0, last_activity_at: nil, open_moved_at: nil)
       described_class.new(project: alpha, open_count: open, overdue_count: 0, unbilled_hours: unbilled,
                           unread_count: unread, last_activity_at: last_activity_at,
@@ -133,6 +135,14 @@ RSpec.describe Projects::Portfolio do
 
       it 'is false for open tickets that moved just inside STALE_DAYS' do
         expect(row(open: 1, open_moved_at: (stale_days - 1).days.ago)).not_to be_stale
+      end
+
+      # The boundary itself: exactly STALE_DAYS ago is not yet stale, a second more is.
+      it 'turns stale only once the latest open ticket moved more than STALE_DAYS ago' do
+        freeze_time do
+          expect(row(open: 1, open_moved_at: stale_days.days.ago)).not_to be_stale
+          expect(row(open: 1, open_moved_at: stale_days.days.ago - 1.second)).to be_stale
+        end
       end
 
       it 'is true for open tickets of which none ever moved' do

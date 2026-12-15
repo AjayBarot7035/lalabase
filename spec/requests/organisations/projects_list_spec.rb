@@ -183,6 +183,17 @@ RSpec.describe 'The projects page', :ci_guard, type: :request do
         .to eq(['unpinned', 'false', I18n.t('navigation.pin_project', locale: :de)])
     end
 
+    # A phone keeps the name, the two counts and the pin; head and cells hide together.
+    it 'hides the hours and the date on a narrow screen, and nothing else' do
+      doc = page_for(admin)
+
+      hidden_cells = row(doc, alpha).css('td').select { |cell| cell['class'].split.include?('hidden') }
+      expect(hidden_cells.pluck('data-column')).to eq(%w[unbilled last_activity])
+      expect(hidden_cells.map { |cell| cell['class'] }).to all(include('sm:table-cell'))
+      hidden_heads = doc.css('[data-projects-table] thead th').select { |head| head['class'].split.include?('hidden') }
+      expect(hidden_heads.map { |head| head.at_css('[data-projects-sort]')['data-projects-sort'] }).to eq(%w[unbilled activity])
+    end
+
     describe 'the date of the last activity' do
       before { ticket(alpha, 'Open', updated_at: Time.utc(2026, 3, 4, 12)) }
 
@@ -395,11 +406,12 @@ RSpec.describe 'The projects page', :ci_guard, type: :request do
       form = row(doc, alpha).at_css('form')
       expect(form.at_css('input[name="pinned"]')['value']).to eq('1')
 
-      pin(reader, beta)
+      # Alpha pinned first, so it stands behind beta: pinned again, it would move to the front.
       pin(reader, alpha)
+      pin(reader, beta)
       pin_from_page(reader, alpha, { pinned: '1' })
 
-      expect(reader.reload.sidebar_pins.pins_for(organisation)['projects']).to eq([alpha.id.to_s, beta.id.to_s])
+      expect(reader.reload.sidebar_pins.pins_for(organisation)['projects']).to eq([beta.id.to_s, alpha.id.to_s])
       list = Nokogiri::HTML.fragment(stream(ProjectsListing::LIST_FRAME_ID))
       expect(list.at_css("tr[data-project-row='#{alpha.id}'] [data-project-pin]")['data-project-pin']).to eq('pinned')
       expect(list.at_css("tr[data-project-row='#{alpha.id}'] input[name='pinned']")['value']).to eq('0')
@@ -408,6 +420,19 @@ RSpec.describe 'The projects page', :ci_guard, type: :request do
       pin_from_page(reader, alpha, { pinned: '0' })
 
       expect(reader.reload.sidebar_pins.project_pinned?(organisation, alpha.id)).to be false
+    end
+
+    it 'changes nothing for a value that names no state, where a toggle would guess' do
+      pin(reader, alpha)
+
+      # Five requests in a row: Prosopite would take the same lookups of each for one N+1.
+      Prosopite.pause do
+        ['true', '', 'x'].each { |value| pin_from_page(reader, alpha, { pinned: value }) }
+        pin_from_page(reader, alpha, { pinned: ['0'] })
+        pin_from_page(reader, beta, { pinned: { 'state' => '1' } })
+      end
+
+      expect(reader.reload.sidebar_pins.pins_for(organisation)['projects']).to eq([alpha.id.to_s])
     end
 
     it 'names in the answer no project the reader may not see' do

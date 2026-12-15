@@ -119,6 +119,13 @@ RSpec.describe Projects::Listing do
       expect(names('q' => 'a', 'sort' => 'name')).to eq(['Alpha', 'Beta', 'gamma Werk'])
     end
 
+    # Both sides are compared in lower case: a lower-case term finds a capitalised name, and a
+    # capitalised term a lower-case one.
+    it 'finds a capitalised name by a lower-case term, and the other way round' do
+      expect(names('q' => 'alp')).to eq(['Alpha'])
+      expect(names('q' => 'WERK')).to eq(['gamma Werk'])
+    end
+
     it 'ignores blanks around the term and a term of blanks alone' do
       expect(names('q' => '  beta ')).to eq(['Beta'])
       expect(listing('q' => '   ').query).to be_nil

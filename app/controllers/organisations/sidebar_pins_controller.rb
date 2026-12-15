@@ -4,6 +4,9 @@ module Organisations
   class SidebarPinsController < BaseController
     include ProjectsListing
 
+    # The states a pin form may name (`pinned`), see #set_project_pin.
+    PIN_STATES = { '1' => true, '0' => false }.freeze
+
     skip_after_action :verify_authorized
     skip_after_action :verify_policy_scoped
 
@@ -75,13 +78,14 @@ module Organisations
     # A row of the projects page names the state it offers (`pinned`: 1 pins, 0 unpins), because
     # the row can be stale: a pin set in the sidebar of the same page, or in another tab, does not
     # draw the list again, and a toggle would then do the opposite of what the row's button says.
-    # A state that holds already changes nothing (a pinned project keeps its place). The sidebar's
-    # own pin names no state and toggles, as it did before.
+    # A state that holds already changes nothing (a pinned project keeps its place), and neither
+    # does a value that names no state: guessing would be the toggle again. The sidebar's own pin
+    # names no state and toggles, as it did before.
     def set_project_pin(project)
       pins = current_user.sidebar_pins
       pinned = pins.project_pinned?(current_organisation, project.id)
-      wanted = { '1' => true, '0' => false }.fetch(params[:pinned].to_s, !pinned)
-      return if wanted == pinned
+      wanted = params.key?(:pinned) ? PIN_STATES[params[:pinned]] : !pinned
+      return if wanted.nil? || wanted == pinned
 
       wanted ? pins.pin_project!(current_organisation, project.id) : pins.unpin_project!(current_organisation, project.id)
     end
