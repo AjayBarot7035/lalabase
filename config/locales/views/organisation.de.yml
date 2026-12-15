@@ -75,9 +75,6 @@ de:
             pinned: Noch nichts angepinnt. Die Stecknadel am Anfang einer Zeile stellt ein Projekt in die Seitenleiste.
             open: In keinem Projekt ist gerade ein Ticket offen.
             archived: Nichts archiviert. Archivierte Projekte sammeln sich hier und lassen sich von hier aus wiederherstellen.
-          archived_projects: Archivierte Projekte
-          archived_badge: Archiviert
-          archived_by: von
           delete_project_title: Projekt unwiderruflich löschen
           delete_project_warning: Diese Aktion kann nicht rückgängig gemacht werden. Alle Tickets, Dokumente, Notizen, Zeiteinträge und Custom Fields werden unwiderruflich gelöscht.
           delete_project_confirm_hint: Bitte geben Sie den Projektnamen

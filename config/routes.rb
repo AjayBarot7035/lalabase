@@ -602,7 +602,11 @@ Rails.application.routes.draw do
     # The archive was a page of the management area until 2026-12-15. It is the archived
     # tab of the projects page now (Projects::Listing::ARCHIVED_TAB); bookmarks of the
     # old address lead there. Who may see it is asked there, not here.
-    get 'archives', to: redirect('/org/%{organisation_id}/projects?show=archived')
+    get 'archives', to: redirect { |path_params, _request|
+      Rails.application.routes.url_helpers.organisation_projects_path(
+        path_params[:organisation_id], show: Projects::Listing::ARCHIVED_TAB
+      )
+    }
 
     # The AI area's entry point (doc/ki_bereich_navigation_plan.md S2). The hub is the
     # single "KI" tab of the management bar; the three pages below keep their own routes

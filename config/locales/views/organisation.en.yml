@@ -75,9 +75,6 @@ en:
             pinned: Nothing pinned yet. The pin at the start of a row puts a project into the sidebar.
             open: No project has an open ticket right now.
             archived: Nothing archived. Archived projects collect here and can be restored from here.
-          archived_projects: Archived Projects
-          archived_badge: Archived
-          archived_by: by
           delete_project_title: Permanently delete project
           delete_project_warning: This action cannot be undone. All tickets, documents, notes, time entries and custom fields will be permanently deleted.
           delete_project_confirm_hint: Please enter the project name
