@@ -27,6 +27,90 @@ RSpec.describe Inbox::ActivityLine, :ci_guard do
     expect(line_for(ghost).actor_name).to eq('ghost.team')
   end
 
+  describe '#short_label' do
+    def ticket_line(type, payload = {})
+      described_class.new(instance_double(Notification, actor: build(:user, first_name: 'Nina', last_name: 'Beispiel'),
+                                                        notifiable_type: 'Ticket', event_type: type, payload: payload))
+    end
+
+    { 'ticket_commented' => ['+ Kommentar', '+ Comment'], 'ticket_assigned' => ['dir zugewiesen', 'assigned to you'],
+      'ticket_unassigned' => ['hat dich entfernt', 'removed you'], 'ticket_blocker' => ['Blocker gemeldet', 'Blocker reported'],
+      'mention' => ['erwähnt dich', 'mentioned you'], 'document_added' => ['+ Dokument', '+ Document'],
+      'project_announcement' => %w[Ankündigung Announcement], 'system_message' => ['Systemnachricht', 'System message'] }.each do |type, (de, en)|
+      it "words #{type} in both languages" do
+        line = ticket_line(type, 'assignment_for_recipient' => true)
+        expect(I18n.with_locale(:de) { line.short_label(single: true) }).to eq(de)
+        expect(I18n.with_locale(:en) { line.short_label(single: true) }).to eq(en)
+      end
+    end
+
+    it 'does not address watchers or guess who an older assignment was for' do
+      [false, nil].each do |value|
+        line = ticket_line('ticket_assigned', 'assignment_for_recipient' => value)
+        expect(line.short_label(single: true)).to eq('Zuweisung')
+        expect(line.row_sentence(single: true)).to eq('Nina Beispiel hat das Ticket zugewiesen')
+      end
+      expect(ticket_line('ticket_unassigned').short_label(single: true)).to eq('Zuweisung entfernt')
+    end
+
+    it 'shows the historical status label only for a single change and leaves the shared words alone' do
+      params = { 'to_status' => 'done', 'to_status_label' => { 'de' => 'Fertig', 'en' => 'Complete' } }
+      line = ticket_line('ticket_status_changed', 'parameters' => params)
+      expect(line.short_label(single: true)).to eq('Status: Fertig')
+      expect(line.row_sentence(single: true)).to eq('Nina Beispiel hat den Status geändert: Fertig')
+      expect(line.who_did_what).to eq('Nina Beispiel hat den Status geändert')
+      expect(I18n.with_locale(:en) { line.short_label(single: true) }).to eq('Status: Complete')
+      expect(line.short_label(single: false)).to eq('Status geändert')
+      expect(line.row_sentence(single: false)).not_to include('Fertig')
+    end
+
+    it 'never prints internal keys or malformed values' do
+      [{ 'to_status' => 'done' }, { 'to_status_label' => [] }, { 'to_status_label' => '  ' }, nil].each do |params|
+        expect(ticket_line('ticket_status_changed', 'parameters' => params).short_label(single: true)).to eq('Status geändert')
+      end
+    end
+
+    it 'tells the affected reader that the ticket was assigned to or taken from them' do
+      expect(ticket_line('ticket_assigned', 'assignment_for_recipient' => true).row_sentence(single: true))
+        .to eq('Nina Beispiel hat dir das Ticket zugewiesen')
+      expect(ticket_line('ticket_unassigned', 'assignment_for_recipient' => true).row_sentence(single: true))
+        .to eq('Nina Beispiel hat dir das Ticket abgenommen')
+    end
+
+    it "takes the default language's status label when the reader's is missing" do
+      line = ticket_line('ticket_status_changed', 'parameters' => { 'to_status_label' => { 'de' => 'Fertig', 'en' => '' } })
+      expect(I18n.with_locale(:en) { line.short_label(single: true) }).to eq('Status: Fertig')
+    end
+
+    it 'folds field and watcher edits into one general edit, and names a created or moved ticket' do
+      %w[custom_attributes_changed subscriber_added subscriber_removed].each do |action|
+        expect(ticket_line('system_message', 'action' => action).short_label(single: true)).to eq('Ticket geändert')
+      end
+      expect(ticket_line('system_message', 'action' => 'created').short_label(single: true)).to eq('Ticket angelegt')
+      expect(ticket_line('system_message', 'action' => 'moved').short_label(single: true)).to eq('Ticket verschoben')
+    end
+
+    it 'keeps a system message without an actor a system message, whatever its action' do
+      line = described_class.new(instance_double(Notification, actor: nil, notifiable_type: 'Ticket',
+                                                               event_type: 'system_message', payload: { 'action' => 'created' }))
+      expect(line.short_label(single: true)).to eq('Systemnachricht')
+    end
+
+    it 'words a bulk change by its own sentence, not the event type' do
+      line = ticket_line('tickets_bulk_changed')
+      expect(line.short_label(single: true)).to eq('Tickets geändert')
+      expect(line.row_sentence(single: true)).to eq('Nina Beispiel hat mehrere Tickets geändert')
+    end
+
+    it 'distinguishes a general edit and a priority change from their event types' do
+      expect(ticket_line('ticket_status_changed', 'action' => 'updated').short_label(single: true)).to eq('Ticket geändert')
+      expect(ticket_line('ticket_blocker', 'action' => 'priority_changed').short_label(single: true)).to eq('Priorität geändert')
+      edit = ticket_line('system_message', 'action' => 'description_changed')
+      expect(edit.short_label(single: true)).to eq('Beschreibung geändert')
+      expect(edit.row_sentence(single: true)).to eq('Nina Beispiel hat die Beschreibung geändert')
+    end
+  end
+
   # The time of a line is when the row's latest event happened (happened_at): a row
   # created days ago whose latest event came a moment ago says so, and a row the fanout
   # wrote late (it arrived a moment ago, last_event_at) names the time of its event.
@@ -86,6 +170,23 @@ RSpec.describe Inbox::ActivityLine, :ci_guard do
       expect(line.who_did_what).to eq("Kai Kollege #{line.event_words}")
       # The row of the list keeps the words of the event type.
       expect(line.label).to eq(I18n.t('views.organisations.notifications.event_short.document_added'))
+    end
+
+    it 'uses the document shortcut for an actual upload while preserving the full sentence' do
+      line = event_line('document_created', { 'document_title' => 'Angebot' })
+      expect(line.short_label(single: true)).to eq('+ Dokument')
+      expect(line.row_sentence(single: true)).to eq('Kai Kollege hat eine Datei hinzugefügt')
+    end
+
+    it "words a project's ticket events as the ticket's own, never as an assignment or announcement" do
+      created = event_line('ticket_created', { 'ticket_title' => 'Login' }, event_type: 'ticket_assigned')
+      expect(created.short_label(single: true)).to eq('Ticket angelegt')
+      expect(created.row_sentence(single: true)).to eq('Kai Kollege hat das Ticket angelegt')
+      %w[ticket_moved_in ticket_moved_out].each do |action|
+        moved = event_line(action, { 'ticket_title' => 'Login' })
+        expect(moved.short_label(single: true)).to eq('Ticket verschoben')
+        expect(I18n.with_locale(:en) { moved.row_sentence(single: true) }).to eq('Kai Kollege moved the ticket')
+      end
     end
 
     it 'keeps the words of the event type for an action without a text of its own' do

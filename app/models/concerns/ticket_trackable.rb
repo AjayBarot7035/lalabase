@@ -116,6 +116,19 @@ module TicketTrackable
     )
   end
 
+  # Capture the project's wording at the time of the change, in both languages.
+  # An inbox can span tenants and must not read field definitions per row.
+  def status_change_parameters(from, to)
+    parameters = { from_status: from, to_status: to }
+    return parameters if to.blank?
+
+    status = attribute_definitions.find { |definition| definition.name == 'status' }
+    option = status&.allowed_values&.find { |entry| entry['value'] == to }
+    labels = option&.fetch('labels', nil)
+    parameters[:to_status_label] = labels.slice('de', 'en').compact_blank if labels.is_a?(Hash)
+    parameters
+  end
+
   private
 
   # Special change handlers for tickets
@@ -170,11 +183,7 @@ module TicketTrackable
         attribute_changes: {
           status: [old_attrs['status'], new_attrs['status']]
         },
-        parameters: {
-          from_status: old_attrs['status'],
-          to_status: new_attrs['status'],
-          display_name: display_title
-        }
+        parameters: status_change_parameters(old_attrs['status'], new_attrs['status']).merge(display_name: display_title)
       )
     end
 

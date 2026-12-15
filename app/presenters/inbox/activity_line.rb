@@ -24,6 +24,11 @@ module Inbox
     OBJECT_TITLE_KEYS = %w[note_title document_title meeting_title ticket_title].freeze
     # Every parameter that names what an event on a project is about, titles first.
     OBJECT_NAME_KEYS = (OBJECT_TITLE_KEYS + %w[user_name chat_title folder_name view_name]).freeze
+    # A project's events about one of its tickets (ProjectTrackable). Their event
+    # types are coarse buckets (ticket_created falls back to ticket_assigned), so
+    # the list words them by action, with the words of a ticket's own row.
+    PROJECT_TICKET_ACTIONS = { 'ticket_created' => 'created', 'ticket_moved_in' => 'moved',
+                               'ticket_moved_out' => 'moved' }.freeze
 
     def initialize(notification)
       @notification = notification
@@ -46,16 +51,52 @@ module Inbox
     # event card has a text for it: the event type of such a row is a coarse
     # bucket ("document added" for a note, "announcement" for a new member).
     def event_words
-      action = project_parameters && @notification.payload['action'].to_s
-      return label unless Inbox::LaneKind::WORDED_CARDS.include?(action)
+      return label unless worded_project_event?
 
-      I18n.t("views.organisations.notifications.pane.event_card.#{action}.what")
+      I18n.t("views.organisations.notifications.pane.event_card.#{@notification.payload['action']}.what")
     end
 
     # Who did what: a notification without an actor (a system message) names
     # the event alone.
     def who_did_what
       @notification.actor ? "#{actor_name} #{event_words}" : event_words
+    end
+
+    # Only the list uses these short words. The pane, REST and MCP keep their
+    # sentences. A status belongs to one change, never to an entire bundle.
+    def short_label(single:)
+      return event_words if Conversations::HandoverRequest.row?(@notification)
+
+      if worded_project_event?
+        return I18n.t('views.organisations.notifications.event_short_row.document_added') if @notification.payload['action'] == 'document_created'
+
+        return event_words
+      end
+      return I18n.t("views.organisations.notifications.event_short_row.#{project_ticket_key}") if project_ticket_key
+
+      if (status = single_status(single))
+        return I18n.t('views.organisations.notifications.event_short_row.status', status: status)
+      end
+
+      I18n.t("views.organisations.notifications.event_short_row.#{row_key}", default: event_words)
+    end
+
+    # Keep the actor and a complete sentence in the accessible name, including
+    # the distinction between an assignment to the reader and one they watched.
+    def row_sentence(single:)
+      return I18n.t("notifications.line.#{project_ticket_key}", actor: actor_name) if project_ticket_key
+
+      if assignment_action
+        audience = for_recipient? ? 'you' : 'unnamed'
+        return I18n.t("notifications.line.#{assignment_action}.#{audience}", actor: actor_name)
+      end
+
+      return Notifications::RowLine.new(@notification, viewer: nil).text if ticket_edit? || Notifications::RowLine::EVENT_WORDS.include?(row_key)
+      if (status = single_status(single))
+        return "#{who_did_what}: #{status}"
+      end
+
+      who_did_what
     end
 
     # The title of the object a project's event is about, or nil.
@@ -89,6 +130,70 @@ module Inbox
     end
 
     private
+
+    def worded_project_event?
+      project_parameters && Inbox::LaneKind::WORDED_CARDS.include?(@notification.payload['action'])
+    end
+
+    def project_ticket_key
+      PROJECT_TICKET_ACTIONS[@notification.payload['action']] if project_parameters
+    end
+
+    # Only a ticket's own row is an assignment: a project's ticket_created shares
+    # the event type through the legacy fallback.
+    def assignment_action
+      return unless Notifications::RowLine.ticket_row?(@notification)
+
+      case @notification.event_type
+      when EVENT_TYPE_TICKET_ASSIGNED then 'assigned'
+      when EVENT_TYPE_TICKET_UNASSIGNED then 'unassigned'
+      end
+    end
+
+    def for_recipient?
+      @notification.payload['assignment_for_recipient'] == true
+    end
+
+    # Older event types cover several actions. The action names the actual edit.
+    def ticket_edit?
+      return false unless Notifications::RowLine.ticket_row?(@notification)
+
+      action = @notification.payload['action']
+      case @notification.event_type
+      when EVENT_TYPE_TICKET_STATUS_CHANGED then action == 'updated'
+      when EVENT_TYPE_TICKET_BLOCKER then action == 'priority_changed'
+      when EVENT_TYPE_SYSTEM_MESSAGE
+        @notification.actor && (Notifications::RowLine::QUIET_ACTIONS.include?(action) || %w[created moved].include?(action))
+      end
+    end
+
+    # The key of the short words. It does not depend on the locale, so it is kept.
+    def row_key
+      return @row_key if defined?(@row_key)
+
+      @row_key = if ticket_edit?
+                   action = @notification.payload['action']
+                   %w[custom_attributes_changed subscriber_added subscriber_removed].include?(action) ? 'updated' : action
+                 elsif assignment_action && !for_recipient?
+                   "#{assignment_action}_other"
+                 else
+                   @notification.event_type
+                 end
+    end
+
+    # The status of a single change, or nil. Read per call: it follows I18n.locale.
+    def single_status(single)
+      status_label if single && row_key == EVENT_TYPE_TICKET_STATUS_CHANGED
+    end
+
+    def status_label
+      params = @notification.payload['parameters']
+      return unless params.is_a?(Hash)
+
+      label = params['to_status_label']
+      label = label[I18n.locale.to_s].presence || label[I18n.default_locale.to_s] if label.is_a?(Hash)
+      label.presence if label.is_a?(String)
+    end
 
     # The parameters of the event, for a notification about a project only.
     def project_parameters

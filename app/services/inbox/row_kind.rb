@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # The kind icon of a row of the inbox list: what the row is about (a conversation, a
-# ticket, a note ...), one Bootstrap icon before its title.
+# ticket, a note ...), shown instead of an avatar for a row without an actor.
 # Entry point: icon
 #
 # The one owner of that map. Decided by the row's notifiable_type, and for a row that

@@ -299,7 +299,7 @@ RSpec.describe 'Row actions of the inbox above the organisations', :ci_guard, :r
       act(:mark_read, north_row, state_filters: %w[unread read])
 
       row = redrawn_list.at_css(%(.inbox-row[data-notification-id="#{north_row.id}"]))
-      expect(row.at_css('.inbox-row__meta-text').text).to start_with('Nordwind GmbH')
+      expect(row.at_css('.inbox-row__meta-text').text).to end_with(' · Nordwind GmbH')
     end
 
     it 'counts again: the pill, the select and the sidebar' do

@@ -111,6 +111,30 @@ de:
           mention: hat dich erwähnt
           system_message: Systemnachricht
           conversation_posted: hat dir geschrieben
+        event_short_row:
+          ticket_commented: "+ Kommentar"
+          ticket_assigned: dir zugewiesen
+          ticket_unassigned: hat dich entfernt
+          assigned_other: Zuweisung
+          unassigned_other: Zuweisung entfernt
+          ticket_status_changed: Status geändert
+          status: "Status: %{status}"
+          ticket_blocker: Blocker gemeldet
+          priority_changed: Priorität geändert
+          updated: Ticket geändert
+          created: Ticket angelegt
+          moved: Ticket verschoben
+          title_changed: Titel geändert
+          description_changed: Beschreibung geändert
+          project_announcement: Ankündigung
+          document_added: "+ Dokument"
+          mention: erwähnt dich
+          system_message: Systemnachricht
+          tickets_bulk_changed: Tickets geändert
+          tickets_bulk_moved: Tickets verschoben
+          tickets_bulk_deleted: Tickets gelöscht
+          index_completed: Code-Index bereit
+          index_failed: Code-Index fehlgeschlagen
         actions:
           mark_read: Als gelesen
           mark_unread: Als ungelesen

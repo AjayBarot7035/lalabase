@@ -411,7 +411,7 @@ class Notification < ApplicationRecord
 
   # Performance-optimized scope for notification center.
   # avatar_attachment/blob: every row draws the actor through
-  # Neo::Users::NameComponent in circle mode, whose attached? check is one
+  # Neo::Users::AvatarComponent, whose attached? check is one
   # query per actor without the preload (S2, doc/user_display_name_avatar_plan.md).
   scope :for_notification_center, lambda {
     includes(:notifiable, :project, actor: { avatar_attachment: :blob })

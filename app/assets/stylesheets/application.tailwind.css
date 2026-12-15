@@ -811,11 +811,10 @@
   .inbox-period { @apply pb-1 pt-3.5 text-xs font-semibold text-muted; }
   .inbox-period:first-child { @apply pt-2.5; }
 
-  /* The row: the ticket first, who did what and where small below it. */
-  .inbox-row { @apply items-start gap-2.5; }
-  .inbox-row__gutter { @apply relative h-[1.125rem] w-4 flex-none; }
-  .inbox-row__dot { @apply absolute left-1 top-[5px]; }
-  .inbox-row__check { @apply absolute left-0 top-px hidden h-4 w-4 cursor-pointer rounded border-2 border-stroke; }
+  /* The avatar spans both lines. Only the second line makes room for the menu. */
+  .inbox-row { @apply relative gap-2.5; }
+  .inbox-row__gutter { @apply relative flex h-4 w-4 flex-none items-center justify-center; }
+  .inbox-row__check { @apply hidden h-4 w-4 cursor-pointer rounded border-2 border-stroke; }
   /* The checkbox shows on hover, while the row's link has focus (the keyboard's
      hover: Shift+Tab reaches it), and in selection mode. */
   .inbox-row:focus-within .inbox-row__check, .inbox-selecting .inbox-row__check { display: block; }
@@ -841,38 +840,52 @@
   @media (pointer: coarse) {
     .inbox-selecting .inbox-row__gutter::after { content: ''; @apply absolute -inset-3.5; }
   }
-  .inbox-row__link { @apply flex min-w-0 flex-1 flex-col gap-0.5 text-heading no-underline; }
+  .inbox-row__link {
+    @apply grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-0.5 text-heading no-underline;
+    container: inbox-link / inline-size;
+  }
+  .inbox-row__avatar, .inbox-row__kind { @apply row-span-2 self-center; }
+  .inbox-row__kind { @apply inline-flex h-8 w-8 items-center justify-center rounded-[5px] border border-cream-300 bg-cream-200 text-muted; }
   .inbox-row__line { @apply flex min-w-0 items-baseline gap-2.5; }
   .inbox-row__title { @apply min-w-0 flex-1 truncate text-sm; }
-  /* What the row is about (Inbox::RowKind): flat, muted, 14 px, part of the row's link
-     and no control of its own. */
-  .inbox-row__kind { @apply shrink-0 text-sm leading-none text-muted; }
   .inbox-row--unread .inbox-row__title { @apply font-semibold; }
   .inbox-row__time { @apply flex-none whitespace-nowrap text-xs text-muted; }
-  .inbox-row__meta { @apply text-xs text-muted; }
-  .inbox-row__meta-text { @apply min-w-0 truncate; }
+  .inbox-row__compact { display: none; }
+  @container inbox-link (max-width: 25rem) {
+    .inbox-row__relative { display: none; }
+    .inbox-row__compact { display: inline; }
+  }
+  .inbox-row__meta { @apply min-h-4 pr-7 text-xs text-muted; }
+  .inbox-row__meta-text { @apply min-w-0 flex-1 truncate; }
+  .inbox-row__action { @apply text-heading; }
   .inbox-row__new { @apply flex-none rounded px-1.5 text-[11px] font-semibold text-heading; background-color: rgb(var(--btn-primary)); }
   .dark .inbox-row__new { @apply text-ink; }
+  /* The mobile list distinguishes one from several unread events. The link's
+     accessible name still gives the exact count. Both dots yield to the checkbox. */
+  @media (max-width: 1023px) {
+    .inbox-row__new { display: none; }
+    .inbox-row:has(.inbox-row__new) .inbox-row__dot { @apply mr-2.5; }
+    .inbox-row:has(.inbox-row__new) .inbox-row__dot::after {
+      content: '';
+      @apply block h-full w-full translate-x-2.5 rounded-full bg-inherit;
+    }
+  }
   .inbox-row__archived { @apply flex-none rounded border border-cream-300 px-1.5 text-[11px] text-muted; }
   .inbox-row--archived .inbox-row__title { @apply text-muted; }
   .inbox-row--checked { background-color: rgb(var(--selected-row)); }
-  /* The "···" of a row takes the place of the time, the way the checkbox
-     takes the unread dot's: on hover, on focus and while its menu is open.
-     Hidden by opacity, not display, so Tab still reaches it. */
-  .inbox-row { position: relative; }
-  .inbox-row__menu { @apply absolute right-1 top-1.5 opacity-0; }
-  .inbox-row:focus-within .inbox-row__menu, .inbox-row__menu[open] { opacity: 1; }
-  .inbox-row:where(:has(.inbox-row__menu)):focus-within .inbox-row__time, .inbox-row:has(.inbox-row__menu[open]) .inbox-row__time { visibility: hidden; }
+  /* Keep the time still, even with an open menu. Touch always shows the
+     trigger. On desktop keep it reachable by Tab while hidden. */
+  .inbox-row__menu { @apply absolute bottom-1 right-1 leading-none; }
+  .inbox-row__menu .more-menu__trigger { @apply flex h-6; }
   @media (hover: hover) and (pointer: fine) {
-    .inbox-row:hover .inbox-row__menu { opacity: 1; }
-    .inbox-row:where(:has(.inbox-row__menu)):hover .inbox-row__time { visibility: hidden; }
+    .inbox-row:not(:hover, :focus-within, :has(.inbox-row__menu[open])) .inbox-row__menu { @apply pointer-events-none opacity-0; }
+    .inbox-row:not(:hover, :focus-within, :has(.inbox-row__menu[open])) .inbox-row__meta { padding-right: 0; }
   }
-  /* No hover on a touch screen: the "···" stands there always, and the time
-     moves left of it. Exactly where the hover above does not apply. */
+  /* Exactly where the hover above does not apply. */
   @media not all and (hover: hover) and (pointer: fine) {
-    .inbox-row__menu { opacity: 1; }
-    .inbox-row .inbox-row__time, .inbox-row:focus-within .inbox-row__time { visibility: visible; }
-    .inbox-row__line:first-child { padding-right: 2rem; }
+    .inbox-row__menu { @apply bottom-0 right-0; }
+    .inbox-row__menu .more-menu__trigger { @apply h-7 w-11; }
+    .inbox-row__meta { @apply pr-10; }
   }
 
   .inbox-empty { @apply py-12; }

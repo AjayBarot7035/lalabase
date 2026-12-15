@@ -91,12 +91,13 @@ RSpec.describe 'The inbox row of a request to hand over', :ci_guard, type: :requ
 
       get organisation_notifications_path(organisation, state_filters: every_state)
       expect(response).to have_http_status(:ok)
-      expect(meta_of(html, row)).to eq("Ada Admin #{words}")
+      expect(meta_of(html, row)).to eq(words)
+      expect(listed_row(html, row).at_css('.inbox-row__link')['aria-label']).to include("Ada Admin #{words}")
       expect(title_of(html, row)).to eq('Nord GmbH') # titled by its subject, as every row is
       names_no_conversation(response.body)
 
       get organisation_notifications_path(organisation, state_filters: every_state, locale: 'en')
-      expect(meta_of(html, row)).to eq("Ada Admin #{words(:en)}")
+      expect(meta_of(html, row)).to eq(words(:en))
       expect(words(:en)).to eq('asks you to hand over your conversations')
       expect(words).to eq('bittet dich, deine Unterhaltungen zu übergeben')
     end
@@ -112,7 +113,8 @@ RSpec.describe 'The inbox row of a request to hand over', :ci_guard, type: :requ
       get all_inboxes_path(state_filters: every_state)
 
       expect(response).to have_http_status(:ok)
-      expect(meta_of(html, row)).to end_with("Ada Admin #{words}")
+      expect(meta_of(html, row)).to eq(words)
+      expect(listed_row(html, row).at_css('.inbox-row__link')['aria-label']).to include("Nord GmbH, Ada Admin #{words}")
       names_no_conversation(response.body)
     end
 

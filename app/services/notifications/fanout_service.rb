@@ -557,7 +557,7 @@ module Notifications
         priority: score >= 80 ? :high : :normal,
         state: :queued,
         score: score,
-        payload: build_payload
+        payload: build_payload(recipient)
       }
 
       group_builder = GroupKeyBuilder.new(
@@ -605,7 +605,7 @@ module Notifications
       end
     end
 
-    def build_payload
+    def build_payload(recipient)
       # GDPR: No PII (names, emails) in payload. Consumers resolve names
       # via activity.secondary and activity.actor at display time.
       payload = {
@@ -613,6 +613,10 @@ module Notifications
         action: @activity.action,
         parameters: @activity.parameters || {}
       }
+
+      # Watchers receive assignments too. Record only whether this reader is
+      # the one affected, so the list can say "you" without loading the activity.
+      payload[:assignment_for_recipient] = @activity.secondary_id == recipient.id if RowLine::ASSIGNMENTS.include?(@activity.action) && @activity.secondary_type == 'User'
 
       # A notification remains ticket-scoped, but its comment group must retain
       # every post it represents. Reactions can then consume the exact unread
