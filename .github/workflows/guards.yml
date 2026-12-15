@@ -1200,6 +1200,7 @@ jobs:
           spec/services/actors/invite_to_conversation_spec.rb
           spec/services/actors/invite_to_conversation_concurrency_spec.rb
           spec/requests/organisations/conversation_address_invitations_spec.rb
+          spec/system/conversation_address_invitation_spec.rb
           spec/components/neo/people_field_component_spec.rb
           spec/system/conversation_recipient_field_spec.rb
           spec/requests/organisations/roles_guest_role_spec.rb

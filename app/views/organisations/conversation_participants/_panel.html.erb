@@ -85,17 +85,20 @@
     <p class="text-xs text-muted" data-conversation-no-candidates><%= t('views.organisations.conversation_participants.panel.no_candidates') %></p>
   <% end %>
 
-  <% if invited %>
-    <p class="people-callout mt-3" role="status" data-conversation-invited><%= t('views.organisations.conversation_participants.panel.invited', address: invited) %></p>
-  <% end %>
-  <% if invite_error %>
-    <p id="conversation_invite_error_<%= token %>" class="people-callout people-callout--danger mt-3" role="alert" data-conversation-invite-error><%= invite_error %></p>
+  <% if invite_error && !invitable %>
+    <p class="people-callout people-callout--danger mt-3" role="alert" data-conversation-invite-error><%= invite_error %></p>
   <% end %>
   <% if invitable %>
     <%= form_with url: organisation_conversation_invitations_path(current_organisation, conversation),
                   scope: :invitation, class: 'conversation-head__form border-t border-cream-200 pt-3',
                   data: { conversation_invite_form: true } do |form| %>
       <%= hidden_field_tag :conversation_view, token, id: nil %>
+      <% if invited %>
+        <p class="people-callout" role="status" data-conversation-invited><%= t('views.organisations.conversation_participants.panel.invited', address: invited) %></p>
+      <% end %>
+      <% if invite_error %>
+        <p id="conversation_invite_error_<%= token %>" class="people-callout people-callout--danger" role="alert" data-conversation-invite-error><%= invite_error %></p>
+      <% end %>
       <%= form.label :email, t('views.organisations.conversation_participants.panel.invite_label'), for: "conversation_invite_#{token}" %>
       <%= form.email_field :email, value: invite_address.presence, id: "conversation_invite_#{token}", class: 'people-input',
                            required: true, maxlength: Conversations::GuestInvitation::MAX_ADDRESS_LENGTH, autocomplete: 'off',
