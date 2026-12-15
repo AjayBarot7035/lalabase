@@ -73,7 +73,7 @@ RSpec.describe 'Inbox above the organisations (System)', type: :system do
 
       find('#sidebar .sidebar-layer__trigger').click
       within('#account-layer') { click_link I18n.t("navigation.#{entry}") }
-      within('#sidebar [data-account-sidebar]') { click_link I18n.t('navigation.account_back') }
+      within('#sidebar [data-account-sidebar]') { click_link I18n.t('navigation.account_return.inbox') }
 
       expect(page).to have_current_path(selected_url)
       expect(page).to have_css('.inbox-lane-content', text: 'Paket fehlt')

@@ -278,12 +278,38 @@ module NavigationHelper
     end
   end
 
-  # Where "Zurück" of an account page leads (navigation plan D5): the page the reader came
-  # from, kept as a path by AccountReturn when the account area was entered, else the
-  # reader's home (ApplicationController#user_home_path).
-  def account_return_path
-    stored = session[AccountReturn::SESSION_KEY]
-    ReturnPath.path?(stored) ? stored : user_home_path(current_user)
+  # The label follows the same Rails route as the destination. Only the open
+  # ticket's number needs the page itself, as it can change inside a frame.
+  ACCOUNT_RETURN_SECTIONS = {
+    'briefings' => :overview, 'organisations' => :overview, 'mobile_navigation' => :more,
+    'notifications' => :inbox, 'all_inboxes' => :inbox,
+    'conversations' => :messages, 'all_conversations' => :messages,
+    'people' => :people, 'all_people' => :people,
+    'meetings' => :meetings, 'meetings_overview' => :meetings,
+    'time_sessions' => :times, 'time_session_groups' => :times,
+    'knowledge' => :knowledge, 'documentation' => :documentation
+  }.freeze
+
+  def account_return_key(name, action)
+    return action == 'index' ? :projects : :project if name == 'projects'
+    return action == 'index' ? :tickets : :ticket if name == 'tickets'
+    return :management if NavigationHelper.section_key_for(name)
+
+    ACCOUNT_RETURN_SECTIONS.fetch(name, :back)
+  end
+
+  def account_return_destination
+    @account_return_destination ||= resolve_account_return
+  end
+
+  def resolve_account_return
+    path = account_return_path
+    return [user_home_path(current_user), :home] unless path
+
+    route = Rails.application.routes.recognize_path(path.split('?', 2).first)
+    [path, account_return_key(route[:controller].split('/').last, route[:action])]
+  rescue ActionController::RoutingError
+    [user_home_path(current_user), :home]
   end
 
   # True on any organisation-management page: a section, or a page below one. It switches

@@ -70,11 +70,12 @@ Reading order for understanding a list page:
    in the management sidebar. ⚠️ A `before_action` must never call `helpers` here: the proxy
    is memoized and would retain the instance variables from that moment (before the subclass's `@project`
    and others); `NavigationHelper.section_key_for` answers the section question.
-   `account_return.rb` (15 November 2026, in `ApplicationController`): the same for the account area,
-   “Back” on an account page (`NavigationHelper#account_return_path`). It remembers the first account page's Referer;
-   another account page retains it, entry from elsewhere replaces it, and
-   without a valid Referer it falls back to `user_home_path`. `NavigationHelper::ACCOUNT_PAGES` identifies
-   account pages (module function `account_page?`, no `helpers`).
+   `account_return.rb` in `ApplicationController` keeps the first account page's local
+   GET referer. `NavigationHelper#account_return_destination` pairs it with a label,
+   falling back to `user_home_path` on direct entry. `account_return_controller.js`
+   keeps the full destination per user and tab across account pages. Only short
+   paths enter the session cookie as a fallback. `NavigationHelper::ACCOUNT_PAGES`
+   identifies account pages (module function `account_page?`, no `helpers`).
    Both share `return_path.rb` (`ReturnPath`): same host, a path only, never a path starting
    with `//`, the single size limit `MAX_RETURN_PATH_BYTES` for the session cookie.
    A third return-path implementation must include `ReturnPath` instead of copying the checks.

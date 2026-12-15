@@ -40,11 +40,9 @@ de:
         title: Rechnungskonten
         intro: Ein Rechnungskonto bündelt eine oder mehrere Organisationen und bekommt
           eine Rechnung.
-        back: Zurück zur Übersicht
         empty: Du bist für kein Rechnungskonto verantwortlich.
       show:
         title: Rechnung
-        back: Zurück zur Übersicht
         subtitle: Die unten genannten Organisationen werden über dieses Konto gemeinsam
           abgerechnet.
         claim_title: Für dieses Rechnungskonto ist noch niemand verantwortlich

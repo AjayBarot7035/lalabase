@@ -1599,7 +1599,24 @@ en:
     invite_member: Invite member
     account_section: My Account
     billing_accounts: Billing accounts
-    account_back: Back
+    account_return:
+      more: "To More"
+      home: "Home"
+      overview: "To overview"
+      project: "To project"
+      projects: "To projects"
+      tickets: "To tickets"
+      ticket: "To ticket"
+      numbered_ticket: "To ticket #%{number}"
+      inbox: "To inbox"
+      messages: "To messages"
+      people: "To people"
+      meetings: "To meetings"
+      times: "To time tracking"
+      knowledge: "To knowledge"
+      documentation: "To docs"
+      management: "To settings"
+      back: "Back"
     delete_account: Delete account
     tasks: Tickets
     team: Team

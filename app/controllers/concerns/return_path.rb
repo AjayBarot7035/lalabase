@@ -12,10 +12,13 @@ module ReturnPath
   # paths, leaving room for authentication, flash and the encrypted cookie's encoding.
   MAX_RETURN_PATH_BYTES = 512
 
-  # True for a value that may be followed as a way back: a path of this host, within the limit.
+  def self.local_path?(value)
+    value.is_a?(String) && value.start_with?('/') && !value.start_with?('//') && !value.match?(/[\\\x00-\x1f]/)
+  end
+
+  # The size limit applies to the cookie, including when reading an old value.
   def self.path?(value)
-    value.is_a?(String) && value.start_with?('/') && !value.start_with?('//') &&
-      value.bytesize <= MAX_RETURN_PATH_BYTES
+    local_path?(value) && value.bytesize <= MAX_RETURN_PATH_BYTES
   end
 
   private

@@ -29,11 +29,9 @@ en:
       index:
         title: Billing accounts
         intro: A billing account bundles one or more organisations and receives one invoice.
-        back: Back to the overview
         empty: You are not responsible for any billing account.
       show:
         title: Billing
-        back: Back to the overview
         subtitle: The organisations listed below are invoiced together through this account.
         claim_title: Nobody is responsible for this billing account yet
         claim_hint: Take it over to maintain the billing address and tax details. This
