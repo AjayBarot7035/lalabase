@@ -451,22 +451,43 @@ RSpec.describe 'Inviting an address from the participants panel', :ci_guard, typ
 
     # A part of a hand-made form can name a charset of its own. The refusal draws what was
     # typed into the field again, as text the page can hold, whatever the part called it.
-    it 'asks for a full address for a part that names another charset, and draws it as text' do
-      conversation
-      before = written
-      body = "--grenze\r\nContent-Disposition: form-data; name=\"invitation[email]\"\r\n" \
-             "Content-Type: text/plain; charset=ISO-8859-1\r\n\r\nj\xF6rg@example.com\r\n" \
-             "--grenze\r\nContent-Disposition: form-data; name=\"conversation_view\"\r\n\r\n#{token}\r\n--grenze--\r\n"
+    describe 'a part of the form that names another charset' do
+      def invite_in_charset(charset, bytes)
+        body = "--grenze\r\nContent-Disposition: form-data; name=\"invitation[email]\"\r\n" \
+               "Content-Type: text/plain; charset=#{charset}\r\n\r\n".b + bytes.b +
+               "\r\n--grenze\r\nContent-Disposition: form-data; name=\"conversation_view\"\r\n\r\n#{token}\r\n--grenze--\r\n".b
+        post organisation_conversation_invitations_path(organisation, conversation),
+             params: body, headers: stream_headers.merge('CONTENT_TYPE' => 'multipart/form-data; boundary=grenze')
+      end
 
-      post organisation_conversation_invitations_path(organisation, conversation),
-           params: body.b, headers: stream_headers.merge('CONTENT_TYPE' => 'multipart/form-data; boundary=grenze')
+      def expect_asked_for_a_full_address(kept:)
+        expect(response).to have_http_status(:unprocessable_content)
+        panel = drawn('conversation_people_panel')
+        expect(invite_error(panel)).to eq(I18n.t('services.actors.conversations.invalid_invitation'))
+        expect(invite_field(panel)['value']).to eq(kept)
+      end
 
-      expect(response).to have_http_status(:unprocessable_content)
-      panel = drawn('conversation_people_panel')
-      expect(invite_error(panel)).to eq(I18n.t('services.actors.conversations.invalid_invitation'))
-      expect(invite_field(panel)['value']).to eq('jörg@example.com')
-      expect(written).to eq(before)
-      expect(invitation_mails).to be_empty
+      it 'asks for a full address and draws what was typed as text' do
+        conversation
+        before = written
+
+        invite_in_charset('ISO-8859-1', "j\xF6rg@example.com")
+
+        expect_asked_for_a_full_address(kept: 'jörg@example.com')
+        expect(written).to eq(before)
+        expect(invitation_mails).to be_empty
+      end
+
+      # Ruby knows the charset and has nothing that converts it: the field starts empty.
+      it 'asks for a full address and keeps nothing of a charset nothing converts' do
+        conversation
+        before = written
+
+        invite_in_charset('EUC-TW', "\xA4\xA1@example.com")
+
+        expect_asked_for_a_full_address(kept: nil)
+        expect(written).to eq(before)
+      end
     end
 
     it 'asks for a full address for a value that is no text, and for a form that names none' do

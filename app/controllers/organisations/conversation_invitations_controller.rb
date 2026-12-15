@@ -85,9 +85,12 @@ module Organisations
 
     # What was typed, for the field of a refusal: text only, and as text the page can
     # hold. A part of a hand-made form can name a charset of its own, and drawn in that
-    # one beside the page's own text it would be an error of the template.
+    # one beside the page's own text it would be an error of the template. A charset
+    # nothing converts leaves the field empty.
     def typed_again(typed)
       typed.encode(Encoding::UTF_8, invalid: :replace, undef: :replace) if typed.is_a?(String)
+    rescue EncodingError
+      nil
     end
 
     def answer_invited(typed)
