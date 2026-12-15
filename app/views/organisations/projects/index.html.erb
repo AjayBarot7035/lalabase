@@ -12,37 +12,35 @@
     reached through the name of the row. %>
 <% list_url = organisation_projects_path(current_organisation) %>
 <div class="projects-page" data-projects-page>
-  <div class="people-head">
-    <%= render NeoTitleBoxComponent.new(title: t('views.organisations.projects.index.title'), variant: :organisation, margin_bottom: nil) do |box| %>
-      <% if policy(Project).create? %>
-        <% box.with_title_action do %>
-          <%= render Neo::Buttons::IconButtonComponent.new(
-                variant: :primary, icon: 'plus-lg', size: :medium,
-                url: new_organisation_project_path(organisation_id: current_organisation.id),
-                title: t('navigation.new_project')
-              ) %>
+  <%= render NeoOrganisationHeaderComponent.new(title: t('views.organisations.projects.index.title')) do |box| %>
+    <% if policy(Project).create? %>
+      <% box.with_title_action do %>
+        <%= render Neo::Buttons::IconButtonComponent.new(
+              variant: :primary, icon: 'plus-lg', size: :medium,
+              url: new_organisation_project_path(organisation_id: current_organisation.id),
+              title: t('navigation.new_project')
+            ) %>
+      <% end %>
+    <% end %>
+
+    <% box.with_list_tabs(search: true) do %>
+      <%= render 'organisations/projects/tabs', listing: @listing %>
+
+      <%= render NeoListSearchComponent.new(
+        url: list_url, name: :q, value: @listing.query,
+        input_id: 'projects-search', frame: ProjectsListing::LIST_FRAME_ID, form_class: 'projects-search',
+        label: t('views.organisations.projects.index.search_label'),
+        placeholder: t('views.organisations.projects.index.search_placeholder'),
+        turbo_action: 'replace', wrapper_class: 'ms-auto'
+      ) do %>
+        <%# The search form sends the tab and the order along, so a search keeps them;
+            the term itself is the form's own field. %>
+        <% @listing.state_for('q' => nil).each do |key, value| %>
+          <%= hidden_field_tag key, value, id: nil %>
         <% end %>
       <% end %>
     <% end %>
-  </div>
-
-  <div class="people-tools list-tab-bar filter-bar">
-    <%= render 'organisations/projects/tabs', listing: @listing %>
-
-    <%= render NeoListSearchComponent.new(
-      url: list_url, name: :q, value: @listing.query,
-      input_id: 'projects-search', frame: ProjectsListing::LIST_FRAME_ID, form_class: 'projects-search',
-      label: t('views.organisations.projects.index.search_label'),
-      placeholder: t('views.organisations.projects.index.search_placeholder'),
-      turbo_action: 'replace', wrapper_class: 'ms-auto'
-    ) do %>
-      <%# The search form sends the tab and the order along, so a search keeps them;
-          the term itself is the form's own field. %>
-      <% @listing.state_for('q' => nil).each do |key, value| %>
-        <%= hidden_field_tag key, value, id: nil %>
-      <% end %>
-    <% end %>
-  </div>
+  <% end %>
 
   <%= render 'organisations/projects/list', listing: @listing %>
 </div>

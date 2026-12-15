@@ -31,16 +31,16 @@
     <%= render 'organisations/projects/archived_table', projects: listing.archived_projects %>
   <% elsif listing.rows.any? %>
     <div class="overflow-x-auto">
-      <table class="projects-table" data-projects-table>
+      <table class="list-table projects-table" data-projects-table>
         <thead>
           <tr>
-            <th scope="col" class="column-head projects-table__pin border-b border-ink">
+            <th scope="col" class="column-head projects-table__pin">
               <span class="sr-only"><%= t('views.organisations.projects.index.pin_column') %></span>
             </th>
             <% columns.each do |column| %>
               <% active = listing.sort == column[:sort] %>
               <th scope="col"
-                  class="column-head <%= class_names('border-b border-ink whitespace-nowrap', padding, column[:align],
+                  class="column-head <%= class_names('whitespace-nowrap', padding, column[:align],
                                                      row_component::HIDDEN_WHEN_NARROW => column[:hide_when_narrow]) %>">
                 <%= link_to organisation_projects_path(current_organisation, listing.state_for('sort' => column[:sort])),
                             class: "inline-flex items-center gap-0.5 hover:text-heading #{'text-heading' if active}",
@@ -52,7 +52,7 @@
             <% end %>
           </tr>
         </thead>
-        <tbody class="divide-y divide-cream-200">
+        <tbody>
           <% listing.rows.each do |row| %>
             <%= render row_component.new(
                   row: row, organisation: current_organisation, user: current_user, variant: :projects_page,

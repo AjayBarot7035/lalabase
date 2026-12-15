@@ -13,6 +13,8 @@ require 'rails_helper'
 #       Measured in a browser, because the offset is a sum of paddings in
 #       several places that no single file shows.
 RSpec.describe 'Page title edge', type: :system do
+  include AllPeopleHelpers
+
   before { Prosopite.pause }
   after  { Prosopite.resume }
 
@@ -69,6 +71,64 @@ RSpec.describe 'Page title edge', type: :system do
       expect([measured['title_left'], measured['title_top']])
         .to eq([reference['title_left'], reference['title_top']]), "title of #{name}: #{measured.inspect}"
       expect(measured['list_left']).to eq(measured['title_left']), "#{list_selector} of #{name}: #{measured.inspect}"
+    end
+  end
+
+  # The filter bar can have more rows below the tabs. Compare the divider
+  # of the tab row itself with the one below the organisation switcher.
+  def tab_offsets_from_sidebar
+    sidebar = find('#sidebar [data-sidebar-header]')
+    tab = first('main [role="tablist"] [role="tab"], main nav [data-controller="tab-strip"] a, main [data-all-people-count]', minimum: 1)
+    page.evaluate_script(<<~JS, sidebar, tab)
+      ((sidebar, tab) => {
+        const row = tab.closest('.list-tab-bar, [data-fb-tabrow], nav');
+        const divider = el => {
+          const width = parseFloat(getComputedStyle(el).borderBottomWidth);
+          if (!width) throw new Error('Missing divider on ' + el.className);
+          return el.getBoundingClientRect().bottom - width;
+        };
+        const label = el => {
+          const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+            acceptNode: node => node.textContent.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP
+          });
+          const text = document.createRange();
+          text.selectNodeContents(words.nextNode());
+          return text.getBoundingClientRect().top;
+        };
+        return { divider: divider(row) - divider(sidebar), label: label(tab) - label(sidebar.querySelector('summary')) };
+      })(arguments[0], arguments[1])
+    JS
+  end
+
+  it 'aligns the tab labels and dividers with the organisation switcher in the sidebar' do
+    join_organisation(user, create(:organisation), admin: true)
+    # A participant suggestion must leave the tabs in place, too.
+    ActsAsTenant.with_tenant(organisation) do
+      meeting = create(:meeting, project: project, organisation: organisation)
+      create(:meeting_participant, meeting: meeting, display_name: user.display_name)
+    end
+    meetings = organisation_meetings_path(organisation)
+    project_meetings = organisation_project_meetings_path(organisation, project)
+    paths = [
+      all_inboxes_path,
+      all_conversations_path,
+      all_people_path,
+      organisation_conversations_path(organisation),
+      organisation_notifications_path(organisation, state_filters: %w[read unread]),
+      organisation_projects_path(organisation),
+      organisation_time_sessions_path(organisation),
+      meetings,
+      project_meetings,
+      organisation_people_path(organisation),
+      organisation_glossary_terms_path(organisation),
+      organisation_memberships_path(organisation)
+    ]
+    paths.each do |path|
+      visit path
+      expect_landed_on(path)
+      expect(page).to have_css('main h2', text: I18n.t('views.organisations.meetings.claim.heading')) if [meetings, project_meetings].include?(path)
+      offsets = tab_offsets_from_sidebar
+      expect(offsets).to eq('divider' => 0, 'label' => 0), "Offsets from sidebar at #{path}: #{offsets.inspect}"
     end
   end
 
@@ -342,38 +402,83 @@ RSpec.describe 'Page title edge', type: :system do
     page.driver.browser.execute_cdp('Emulation.clearDeviceMetricsOverride')
   end
 
-  # The column heads (user, 2026-11-11): Personen wears the head of "Alle
-  # Meetings" (.column-head, F43), in its type and at its distance from the
-  # tab row and from the ink line below. Until then it had two plain words of
-  # its own, 18 px under the tab row and 2 px above the line.
-  def column_head(path, head_row, label)
-    visit path
-    expect(page).to have_css(label)
+  it 'gives global titles the same top inset on phones, without reserving a subtitle' do
+    join_organisation(user, create(:organisation), admin: true)
+    page.driver.browser.execute_cdp('Emulation.setDeviceMetricsOverride', width: 390, height: 844, deviceScaleFactor: 1, mobile: true)
+    [all_inboxes_path, all_conversations_path, all_people_path].each do |path|
+      visit path
+      expect_landed_on(path)
+      title = find('main h1')
+      bar = find('main .list-tab-bar')
+      expect(page.evaluate_script('arguments[0].getBoundingClientRect().top', title)).to eq(16), path
+      expect(page.evaluate_script('arguments[0].getBoundingClientRect().top', bar)).to eq(48), path
+    end
+  ensure
+    page.driver.browser.execute_cdp('Emulation.clearDeviceMetricsOverride')
+  end
+
+  # Measure the rendered words as well as their cells. The people directory
+  # has linked list rows and all the other lists have table cells.
+  def list_geometry
     page.evaluate_script(<<~JS)
-      (function () {
-        var tabs = document.querySelector('[role="tablist"]').getBoundingClientRect();
-        var row = document.querySelector(#{head_row.to_json}).getBoundingClientRect();
-        var element = document.querySelector(#{label.to_json});
-        var walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT,
-          { acceptNode: function (n) { return n.textContent.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP; } });
-        var word = walker.nextNode();
-        var range = document.createRange(); range.selectNodeContents(word);
-        var text = range.getBoundingClientRect();
-        var style = getComputedStyle(word.parentElement);
-        return { above: Math.round(text.top - tabs.bottom), below: Math.round(row.bottom - text.bottom),
-                 type: [style.fontFamily, style.fontSize, style.textTransform, style.letterSpacing] };
+      (() => {
+        const tabs = document.querySelector('main .list-tab-bar, main [data-fb-tabrow]');
+        const head = document.querySelector('main .people-columns, main .list-table thead tr');
+        const row = document.querySelector('main .people-columns + .people-list > .people-row, main .list-table tbody tr:not([data-ruled-line])');
+        const guide = document.querySelector('main .list-table [data-ruled-line] td');
+        const label = head.querySelector('.people-columns__link, [data-projects-sort], th.title-header, .all-people-table th:nth-child(2)');
+        const word = document.createTreeWalker(label, NodeFilter.SHOW_TEXT, {
+          acceptNode: node => node.textContent.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP
+        }).nextNode();
+        const range = document.createRange();
+        range.selectNodeContents(word);
+        const style = getComputedStyle(word.parentElement);
+        const rect = el => el.getBoundingClientRect();
+        const line = el => getComputedStyle(el.querySelector('th, td') || el).borderBottom;
+        return {
+          gap: rect(head).top - rect(tabs).bottom,
+          heights: [rect(head).height, rect(row).height],
+          above: Math.round(rect(range).top - rect(head).top),
+          below: Math.round(rect(head).bottom - rect(range).bottom),
+          type: [style.fontFamily, style.fontSize, style.fontWeight, style.textTransform, style.letterSpacing],
+          header: line(head), divider: line(row),
+          guide: guide && [line(guide), rect(guide).height, Math.round(rect(guide).width - rect(head).width)]
+        };
       })()
     JS
   end
 
-  it 'puts the column heads of Personen where "Alle Meetings" puts its own, in the same type' do
-    ActsAsTenant.with_tenant(organisation) { create(:meeting, organisation: organisation, project: project) }
-    reference = column_head(organisation_meetings_path(organisation), 'table.meeting-table thead tr',
-                            'table.meeting-table thead th:first-child')
-    measured = column_head(organisation_people_path(organisation), '.people-columns', '.people-columns__link')
+  it 'keeps column labels, row heights and rules consistent across global, organisation and project lists' do
+    join_organisation(user, create(:organisation), admin: true)
+    ActsAsTenant.with_tenant(organisation) do
+      create(:meeting, organisation: organisation, project: project, creator: user)
+      create(:ticket, project: project, creator: user)
+      create(:note, organisation: organisation, project: project, creator: user)
+    end
+    ruled = [
+      organisation_meetings_path(organisation),
+      organisation_project_tickets_path(organisation, project),
+      organisation_project_knowledge_index_path(organisation, project),
+      organisation_project_meetings_path(organisation, project)
+    ]
+    reference = nil
+    (ruled + [organisation_people_path(organisation), organisation_projects_path(organisation), all_people_path]).each do |path|
+      visit path
+      expect_landed_on(path)
+      expect(page).to have_css('main .list-table tbody tr:not([data-ruled-line]), main .people-columns + .people-list > .people-row')
+      expect(tab_offsets_from_sidebar['divider']).to eq(0), path
+      measured = list_geometry
+      guide = measured.delete('guide')
+      reference ||= measured
+      expect(measured).to eq(reference), path
+      expect(measured).to include('gap' => 14, 'heights' => [56, 56])
+      expect(measured['header']).to start_with('1px solid ')
+      expect(measured['divider']).to start_with('1px solid ')
+      expect(measured['header']).not_to eq(measured['divider'])
+      next unless ruled.include?(path)
 
-    expect(measured['type']).to eq(reference['type'])
-    expect(measured['above']).to be_within(1).of(reference['above']), "#{measured.inspect} against #{reference.inspect}"
-    expect(measured['below']).to be_within(1).of(reference['below']), "#{measured.inspect} against #{reference.inspect}"
+      colour = measured['divider'][/rgb\((.*)\)/, 1]
+      expect(guide).to eq(["1px solid rgba(#{colour}, 0.5)", 56, 0]), path
+    end
   end
 end

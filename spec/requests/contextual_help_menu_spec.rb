@@ -204,13 +204,7 @@ RSpec.describe 'Contextual help menu', type: :request do
     expect_contextual_help_trigger(response.body, :settings_appearance)
   end
 
-  # The "?" takes the height of its neighbours in the row (F40 of the
-  # Belegungstabelle): 40 px only beside another 40 px control (the 30 px view switch is
-  # none; the time list's 40 px groove left on 2026-11-11), the quiet 28 px trigger beside a "···" (the
-  # members' help stood beside their search until 2026-11-11 and is in their head now), and
-  # otherwise the 32 px of the head buttons (F1/F2). Until 2026-11-10 it was
-  # 40 px everywhere, a box bigger than "+" and "Glossar" beside it. The overview's gear
-  # was a framed 40 px box until 2026-11-19, and its "?" grew to match.
+  # The help and menu icons in page headers share the medium ghost button.
   describe 'the size of the trigger follows its row' do
     def help_triggers(body)
       label = I18n.t('components.contextual_help.label')
@@ -219,7 +213,6 @@ RSpec.describe 'Contextual help menu', type: :request do
 
     def form_of(trigger)
       classes = trigger['class'].to_s.split
-      return :quiet if classes.include?('more-menu__trigger')
       return :large if classes.include?('h-10')
       return :medium if classes.include?('h-8')
 
@@ -239,7 +232,7 @@ RSpec.describe 'Contextual help menu', type: :request do
       'Rollen/Rechte' => [:medium, -> { organisation_roles_path(organisation) }],
       'Name/Domain' => [:medium, -> { organisation_settings_path(organisation) }],
       'Konto' => [:medium, -> { edit_user_registration_path }],
-      'Mitteilungen' => [:quiet, -> { organisation_notifications_path(organisation, state_filters: ['unread']) }],
+      'Mitteilungen' => [:medium, -> { organisation_notifications_path(organisation, state_filters: ['unread']) }],
       'Mitglieder' => [:medium, -> { organisation_memberships_path(organisation) }]
     }.each do |page_name, (form, path)|
       it "#{page_name}: #{form}" do
@@ -250,6 +243,20 @@ RSpec.describe 'Contextual help menu', type: :request do
         expect(triggers).not_to be_empty
         expect(triggers.map { |trigger| form_of(trigger) }.uniq).to eq([form])
       end
+    end
+  end
+
+  it 'gives the native inbox menu and its adjacent help button the same icon, target and hover sizes' do
+    get organisation_notifications_path(organisation, state_filters: %w[read unread])
+
+    header = Nokogiri::HTML(response.body).at_css('.people-head')
+    menu = header.at_css('details > summary.more-menu__trigger')
+    help = header.at_css('[data-controller="dropdown"] > button')
+    expect(menu.at_css('i.bi-three-dots')).to be_present
+    expect(help.at_css('i.bi-question-lg')).to be_present
+    [menu, help].each do |trigger|
+      expect(trigger['class'].split).to include('h-8', 'w-8', 'text-sm', 'border-transparent', 'hover:bg-cream-100')
+      expect(trigger['aria-label']).to be_present
     end
   end
 

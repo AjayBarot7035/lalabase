@@ -31,6 +31,11 @@
   .mobile-app-screen { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; min-width: 0; }
   .mobile-app-screen > main { flex: 1; min-width: 0; margin: 0; padding: 0 16px; }
   .mobile-app-screen > main > div { margin-bottom: 0; }
+  /* Global lists have no fixed mobile header. Leave one page inset
+     whether the title is in the list column or directly on the page. */
+  .mobile-app-screen .layout--lane:has(.global-header) { margin-top: 0; }
+  .mobile-app-screen .labor-layout-view > .global-header { padding-top: 1rem; }
+  .global-header > .people-head { min-height: 2rem; align-items: flex-start; }
   .mobile-page-head { position: sticky; top: 0; z-index: 30; display: block; min-width: 0; background: rgb(var(--cream-100)); }
   .mobile-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 16px; }
   .mobile-heading { min-width: 0; flex: 1; }
@@ -77,7 +82,7 @@
   body.assistant-panel-open .mobile-app-screen > main { margin-inline-start: var(--assistant-panel-offset, 16rem); }
 }
 .mobile-tickets { list-style: none; margin: 0; padding: 0; }
-.mobile-ticket-row { display: flex; align-items: start; border-bottom: 1px solid rgb(var(--cream-300)); padding: 16px 0; gap: 8px; }
+.mobile-ticket-row { display: flex; align-items: start; padding: 16px 0; gap: 8px; }
 .mobile-ticket-content { flex: 1; min-width: 0; }
 .mobile-ticket-title { display: block; color: rgb(var(--ink)); font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
 .mobile-ticket-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 9px; margin-top: 6px; font-size: 12px; color: rgb(var(--cream-600)); }

@@ -5,10 +5,29 @@
 
 /* Shared pieces of every list page. */
 @layer components {
+  /* Page headers align the tab row with the sidebar
+     switcher. The title ends at 66 px, the switcher starts at 72 px and
+     ends after 44 px. The underline overlaps the divider by one pixel.
+     Measured in spec/system/page_title_edge_spec.rb. */
+  @screen lg {
+    /* The global lists have no subtitle. Reserve the same two lines
+       (30 + 20 px) and the same tool row even on a list without tabs. */
+    .page-header > .people-head { @apply items-start; min-height: 3.125rem; }
+    .page-header > .list-tab-bar { min-height: calc(3.125rem + 1px); }
+    .page-header > .page-tabs { @apply pt-1.5; }
+    .page-header > .page-tabs :is(.area-tab, [role="tab"]) {
+      @apply h-auto pt-3;
+      padding-bottom: calc(theme(spacing.3) - 1px);
+    }
+    .page-header > .page-tabs [data-fb-overflow] { @apply h-11; }
+    /* When there are no conditions the filter bar ends on the tab rule. */
+    .page-header > .page-tabs > [data-fb-tabrow] { @apply -mb-px; }
+  }
+
   /* The head of a column (user, 2026-11-11): small mono capitals in the muted
      tone, the one look of every table head and list head ("Alle Meetings",
-     the tickets, Wissen, Personen). Only the type lives here; the padding
-     stays with its table, because a head stands flush with its cells. Written
+     the tickets, Wissen, Personen). The list-table rules in layout.css own
+     the height and lines. Horizontal padding follows the column content. Written
      out by hand in each template it had drifted into five looks, and the
      people list had a sixth of its own. F43 in doc/belegungstabelle_oberflaeche.md;
      guard: spec/architecture/column_head_guard_spec.rb. */
@@ -430,7 +449,9 @@
 @layer components {
   .more-menu { position: relative; }
   .more-menu[open] { z-index: 30; }
-  .more-menu__trigger { @apply inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded text-cream-500 hover:bg-cream-200 hover:text-heading; list-style: none; }
+  .more-menu__trigger { @apply shrink-0 cursor-pointer; list-style: none; }
+  /* Page headers use IconButtonComponent. Rows and detail menus stay compact. */
+  .more-menu__trigger:not(.more-menu__trigger--header) { @apply inline-flex h-7 w-7 items-center justify-center rounded text-cream-500 hover:bg-cream-200 hover:text-heading; }
   .more-menu__trigger::-webkit-details-marker { display: none; }
   .more-menu__items { @apply absolute right-0 top-full z-30 mt-1 w-64 rounded-lg border border-cream-300 bg-surface-raised py-1 shadow-md; }
   .more-menu__items a, .more-menu__items button { @apply block w-full px-4 py-2 text-left text-sm text-heading hover:bg-cream-100; }
@@ -510,22 +531,19 @@
   .people-row__text { @apply flex min-w-0 flex-1 flex-col gap-0.5; }
   .people-row__name { @apply truncate text-sm font-medium text-heading; }
   .people-row__sub { @apply truncate text-xs text-muted; }
-  /* S2a: the column heads (Name, Zuletzt) sort the list; the ink line moves
-     from the list to the heads. Since 2026-11-11 they wear the column head
-     (.column-head, the type of "Alle Meetings") and its air: the words stand
-     as far below the tab row and above the ink line as the meetings' heads.
-     The active one in ink with its arrow. */
-  /* Measured against "Alle Meetings" (2026-11-11): the word 36 px below the tab
-     row and 21 px above the ink line; the arrow makes the line box taller. */
-  .people-columns { @apply flex items-center gap-3 border-b border-ink px-[var(--row-inset)] pb-[15px] pt-[31px]; }
-  /* Under the bar the heads keep the air the tools row gave them. */
+  /* The directory keeps its list semantics. Its headings and rows share
+     the table geometry in layout.css. */
+  .people-columns { @apply flex items-center gap-3 px-[var(--row-inset)]; }
+  /* Filter bars already have this gap. On tabs with no filters it only
+     belongs above column headings, never above the first row of an inbox. */
+  .list-header + turbo-frame :is(.people-columns, .list-table) { @apply mt-3.5; }
   /* The bar's divider is the line above the rows: a list right under it drops
      its own ink line (the glossary; the inbox does the same in its block). */
-  .list-tab-bar + turbo-frame > .people-list:first-child { border-top-width: 0; }
+  :is(.list-tab-bar, .list-header) + turbo-frame > .people-list:first-child { border-top-width: 0; }
   .people-columns + .people-list { border-top-width: 0; }
   /* The lists of the conversations (one organisation, above them) stand on the bar
      of their two views; the rows sit in the element that follows them live. */
-  .list-tab-bar + [data-controller~="conversation-list-live"] > #conversation_list > .people-list:first-child { border-top-width: 0; }
+  :is(.list-tab-bar, .list-header) + [data-controller~="conversation-list-live"] > #conversation_list > .people-list:first-child { border-top-width: 0; }
   /* Over the names: the small avatar (26 px) and the row's gap (12 px). It said 42 until 2026-11-19, 4 px beside the names. */
   .people-columns__head--name { @apply min-w-0 flex-1; padding-inline-start: 38px; }
   .people-columns__head--last { @apply w-[120px] flex-none text-end; }
@@ -555,10 +573,10 @@
      width, not the two-line row of the list beside a lane. Its heads wear the
      column head (.column-head, F43) with the air of .people-columns. On a
      narrow screen function and last contact leave: name and organisations stay. */
-  .all-people-count { @apply self-center whitespace-nowrap text-[13px] tabular-nums text-muted; }
-  .all-people-table { @apply mb-6 w-full table-fixed border-collapse; }
-  .all-people-table th { @apply border-b border-ink pb-[15px] pe-4 pt-[31px] text-start; }
-  .all-people-table td { @apply border-b border-cream-200 py-2.5 pe-4 align-middle text-sm text-heading; }
+  .all-people-count { @apply self-center whitespace-nowrap text-sm tabular-nums text-muted; }
+  .all-people-table { @apply mb-6 w-full table-fixed; }
+  .all-people-table th { @apply pe-4 text-start; }
+  .all-people-table td { @apply pe-4 text-sm text-heading; }
   .all-people-table :is(th, td):last-child { @apply pe-0 text-end; }
   .all-people-table__wide { @apply hidden sm:table-cell; }
   /* The tick in front of a row and the menu of a merged row behind it: two narrow
@@ -580,19 +598,6 @@
   .all-people-merge__hint { @apply text-muted; }
   .all-people-merge__clear { @apply ms-auto; }
   .all-people-merge button[disabled] { @apply cursor-not-allowed opacity-50; }
-  /* The table stands in the list column of the lane layout, where the rules of
-     the ticket table reach every table (layout.css, ".list table"): rows of one
-     height, cells cut to one line and clipped, a head with little air, black
-     rules and a black line under the table. Here a cell holds chips that wrap
-     and words that break, the menu of a row opens out of its cell, and the
-     table keeps its own head and lines (above), which follow the theme. */
-  .list table.all-people-table { overflow: visible; border-bottom: none !important; }
-  .list table.all-people-table tr { height: auto !important; min-height: 0 !important; }
-  .list table.all-people-table th { padding-top: 31px !important; padding-bottom: 15px !important; border-bottom-color: rgb(var(--ink)) !important; }
-  .list table.all-people-table tr td { height: auto !important; max-height: none !important; padding-top: 0.625rem !important; padding-bottom: 0.625rem !important; white-space: normal; overflow: visible; text-overflow: clip; }
-  .list table.all-people-table td,
-  .list table.all-people-table tr:last-child td { border-bottom: 1px solid rgb(var(--cream-200)) !important; }
-  .list table.all-people-table .all-people-row__last { white-space: nowrap; }
   /* Beside the open card the list has half the width: function and last
      contact leave, as on a narrow screen, and name and organisations stay
      readable (layout-toggle sets show-content on the page while the lane is open). */
@@ -682,12 +687,12 @@
   /* The two tables of the projects page (organisations/projects/_list, _archived_table). The
      row's surface ends at the list's lines and its content stands --row-inset inside, as in
      every list (layout.css has the same two rules for a table in a list column). */
-  .projects-table { @apply min-w-full border-collapse text-sm; }
+  .projects-table { @apply min-w-full text-sm; }
   .projects-table tr > :is(th, td):first-child { padding-inline-start: var(--row-inset); }
   .projects-table tr > :is(th, td):last-child { padding-inline-end: var(--row-inset); }
   /* The pin in front of the name: its button is 32 px wide and its sign 14, so the cell starts
      9 px earlier for the SIGN to stand on the inset. The name follows close behind. */
-  .projects-table tr > .projects-table__pin:first-child { @apply w-px py-1 pe-0; padding-inline-start: calc(var(--row-inset) - 9px); }
+  .projects-table tr > .projects-table__pin:first-child { @apply w-px pe-0; padding-inline-start: calc(var(--row-inset) - 9px); }
   .projects-table .projects-table__pin + :is(th, td) { @apply ps-1.5; }
 
   .people-empty { @apply flex flex-col items-start gap-2.5 pt-8; }

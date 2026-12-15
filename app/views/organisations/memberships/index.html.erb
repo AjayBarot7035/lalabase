@@ -17,7 +17,7 @@
       such conversations. %>
   <% if policy(ConversationSuccessorProposal).create? %>
     <details class="more-menu" data-members-head-menu>
-      <summary class="more-menu__trigger" title="<%= t('member_management.section_actions') %>" aria-label="<%= t('member_management.section_actions') %>"><i class="bi bi-three-dots" aria-hidden="true"></i></summary>
+      <%= render 'common/header_menu_trigger', label: t('member_management.section_actions') %>
       <div class="more-menu__items">
         <%= link_to t('member_management.succession.menu'), new_organisation_conversation_succession_path(@current_organisation) %>
       </div>

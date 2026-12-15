@@ -20,6 +20,20 @@
 - Stimulus: controllers in `app/javascript/controllers`, named `thing_controller.js`; data-attributes in kebab-case.
 - Tests/files: snake_case for files; classes/modules in CamelCase; controllers plural, models singular.
 
+## Page headers
+- Use `NeoOrganisationHeaderComponent` for organisation pages and global lists (`all_*`). Global lists leave the subtitle empty. The shared `settings_subnav` and `times_subnav` partials already use it. Use `NeoProjectLayoutHeaderComponent` with `with_filter_bar` for project lists.
+- Supply the title, optional badge and actions (`with_right_content` for tools, `with_title_action` for the primary action). The organisation name and the mobile title come from the shared title box.
+- Use medium ghost `Neo::Buttons::IconButtonComponent` controls for header tools (14 px icon, 32 px target), `common/header_menu_trigger` inside native details, and `common/contextual_help_menu` for help. Keep view choices on `NeoViewSwitchComponent`.
+- Choose at most one navigation slot. Use `with_area_tabs` for sections, `with_list_tabs` for list views or `with_filter_bar` for saved views and filters. A single area tab is hidden. Render notices below the complete header.
+- Leave spacing to the component. Keep the header and content in the same page block without extra margins, padding or gaps. On desktop the tab labels and divider align with the organisation switcher in the sidebar.
+- See `app/views/style_guide/headers.html.erb`. The architecture guard in `spec/architecture/organisation_header_guard_spec.rb` checks the templates and `spec/system/page_title_edge_spec.rb` measures the result in a browser.
+
+## List tables
+- Use `<table class="list-table ...">` with `column-head` on each column heading. Keep horizontal alignment and column widths in the view. Leave vertical spacing and rules to the shared CSS, including the last row. The linked people directory shares these styles through `people-columns` and `people-row`.
+- After a list header, render the results in the adjacent Turbo Frame. The default gap to a table is 14 px. Headers and short rows are 56 px tall. Let long content and phone cards grow as needed.
+- Meetings, tickets and knowledge keep their page size with `shared/ruled_rows`. Pass the missing count and the full column count. The decorative lines use the row divider at 50% opacity.
+- For a new list, add its populated route to the geometry check in `spec/system/page_title_edge_spec.rb`. The template check in `spec/architecture/column_head_guard_spec.rb` discovers lists by their navigation slots.
+
 ## Testing Guidelines
 - Frameworks: RSpec + Capybara + Shoulda Matchers + FactoryBot. Prefer fast unit tests; add request/system specs for flows.
 - Conventions: `*_spec.rb` under `spec/` (e.g., `spec/models/user_spec.rb`, `spec/system/login_spec.rb`). Component specs in `spec/components/`.

@@ -43,6 +43,7 @@
        it, named once: spec/system/list_row_inset_spec.rb measures them. The
        ticket list on a phone stays flush, there is less room. */
     --row-inset: 12px;
+    --list-row-height: 3.5rem;
   }
 
   /* Focus, app-wide (designer, 08.09.2026): the blue ring is replaced, never
@@ -1082,43 +1083,43 @@
     white-space: normal; /* Title column may be multi-line (title + compact metadata) */
   }
 
-  /* Table — no top border (the header carries the visual separation); the bottom line closes off the table */
-  /* ⚠️ NO surface of its own. It painted cream-50 on the shell's cream-100, so
-     the list read as a lighter card inside a darker frame - and the card was
-     table-shaped, which is why its head rule ended at a card width instead of
-     at the column's. The tone belongs to the content area (see
-     `main:has(.layout...)` at the top of this file); the rows lie on it, hover
-     (cream-100) and selection (cream-200) still a step up from it. */
-  .list table {
-    border: none !important;
-    border-bottom: 1px solid #000000 !important;
+  /* Full-page lists. The table owns the lines so they span all visible
+     columns, even with a detail lane open. The people directory keeps its
+     linked list rows and uses the same dimensions and theme colours. */
+  table.list-table {
     border-collapse: separate;
     border-spacing: 0;
-    border-radius: 0;
-    overflow: hidden;
   }
 
-  /* The row divider. rgba(0,0,0,0.08) was so faint that on a bright screen the
-     rows ran into one another; cream-300 is the app's own edge token, a touch
-     stronger and warm like everything around it (designer, 07.09.2026). */
-  .list table td {
-    border-bottom: 1px solid rgb(var(--cream-300)) !important;
-    border-top: none !important;
-    border-left: none !important;
-    border-right: none !important;
+  .list-table > thead > tr > th,
+  .people-columns {
+    border-bottom: 1px solid rgb(var(--stroke));
+    line-height: 1.5rem;
   }
 
-  .list table th {
-    border-bottom: 1px solid black !important;
-    border-top: none !important;
-    border-left: none !important;
-    border-right: none !important;
+  .list-table > :is(thead, tbody) > tr > :is(th, td) {
+    height: var(--list-row-height);
+    padding-block: 0;
+    vertical-align: middle;
   }
 
-  .list table tr:last-child td {
-    border-bottom: none !important;
+  .people-columns,
+  .people-columns + .people-list > .people-row {
+    min-height: var(--list-row-height);
+    padding-block: 0.5rem;
   }
-  
+
+  .list-table > tbody > tr > td,
+  .mobile-ticket-row,
+  .people-columns + .people-list > .people-row {
+    border-bottom: 1px solid rgb(var(--cream-200));
+  }
+
+  /* The short page keeps its ruling. Blank lines recede behind data. */
+  .list-table > tbody > tr[data-ruled-line] > td {
+    border-bottom-color: rgb(var(--cream-200) / 0.5);
+  }
+
   /* Adjustments for the header area */
   .title-header {
     white-space: nowrap;
@@ -1126,17 +1127,6 @@
     text-overflow: ellipsis;
   }
   
-  /* Table head: the air only. The type is the column head's (.column-head in
-     application.tailwind.css, F43), which every head cell of these tables
-     carries; it used to be set here a second time, in 0.7rem against the
-     cells' 11px (2026-11-11). cream-600 there, not a slate: slate is a COOL
-     grey, and it was the one cool thing left on a warm surface (designer,
-     07.09.2026). */
-  .list table th {
-    padding-top: 0.4rem !important;
-    padding-bottom: 0.4rem !important;
-  }
-
   /* The row inset (--row-inset): the first and the last cell of every row,
      heads included, whatever padding the template gives the cell. */
   .list table tr > :is(th, td):first-child { padding-inline-start: var(--row-inset); }
@@ -1155,39 +1145,20 @@
     table-layout: auto !important;
   }
   
-  /*
-   * IMPORTANT: Uniform row height for the ticket table.
-   * white-space/overflow prevent long cell content (e.g. assignees, status badges)
-   * from making the row taller than 3.5rem. CSS height on <td> only acts as min-height —
-   * without nowrap + overflow: hidden, rows would wrap on long text and bloat.
-   * Exception: .title-column has white-space: normal (title + compact metadata = 2 rows).
-   */
-  .list table tr td {
-    height: 3.5rem !important;
-    max-height: 3.5rem !important;
-    padding-top: 0 !important;
-    padding-bottom: 0 !important;
-    vertical-align: middle !important;
+  /* Ranked columns fold into the title when space is tight. */
+  .list-table:where([data-fit], [data-project-id]) tr td {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  
-  /* Make sure the row height stays uniform even when switching between content modes */
-  .list table tr {
-    box-sizing: border-box;
-    height: 3.5rem !important;
-    min-height: 3.5rem !important;
-  }
-  
+
   /* Hover effect for ticket rows */
   .ticket-row {
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    transition: background-color 0.15s ease;
   }
 
   @media (hover: hover) and (pointer: fine) {
     .ticket-row:hover {
-      transform: translateX(2px);
       background-color: rgb(var(--cream-100)); /* warm (cream-100) instead of cool #fafafa */
     }
 

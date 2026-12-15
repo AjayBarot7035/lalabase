@@ -175,18 +175,12 @@ RSpec.describe 'People above the organisations, the card', type: :system, inbox_
     end
   end
 
-  # Review of #197: in the list column of the lane layout the rules of the ticket table
-  # (layout.css, ".list table") took the head's air and drew its rule and the table's end
-  # in black, which the dark theme does not change.
-  it 'keeps the head and the lines the table has of its own in the list column' do
+  it 'uses the shared, theme-aware list lines through the last row' do
     visit_list
     style = ->(selector, property) { page.evaluate_script("getComputedStyle(document.querySelector(#{selector.to_json})).#{property}") }
 
-    expect([style.call('.all-people-table th', 'paddingTop'), style.call('.all-people-table th', 'paddingBottom')]).to eq(%w[31px 15px])
-    expect(style.call('.all-people-table th', 'borderBottomColor')).to eq(ink)
-    expect(style.call('.all-people-table', 'borderBottomStyle')).to eq('none')
-    # The rows: the table's own line under every cell, the last row included (the ticket
-    # table draws another tone and ends without a line; review of #206).
+    expect(style.call('.all-people-table th', 'borderBottomColor')).to eq(theme_colour('--stroke'))
+    expect(style.call('.all-people-table', 'borderBottomWidth')).to eq('0px')
     ['tbody tr:first-child td', 'tbody tr:last-child td'].each do |cell|
       line = %w[borderBottomStyle borderBottomWidth borderBottomColor].map { |property| style.call(".all-people-table #{cell}", property) }
       expect(line).to eq(['solid', '1px', theme_colour('--cream-200')]), "expected the table's own line at #{cell}"

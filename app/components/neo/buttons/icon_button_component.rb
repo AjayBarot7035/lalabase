@@ -55,7 +55,7 @@ module Neo
       def render_icon
         return plus_cross_svg(18) if primary? && @icon.to_s == 'plus-lg'
 
-        content_tag(:i, '', class: "bi bi-#{@icon}")
+        content_tag(:i, '', class: "bi bi-#{@icon}", aria: { hidden: true })
       end
     end
   end
