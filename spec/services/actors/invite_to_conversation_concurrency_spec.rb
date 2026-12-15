@@ -292,4 +292,33 @@ RSpec.describe Actors::InviteToConversation, 'beside other writes', :ci_guard do
       stop([inviting, accepting], [inviting_pid, accepting_pid], release)
     end
   end
+
+  describe 'beside the withdrawal of the invitation the conversation waits for' do
+    # The panel found the row of an invitation whose period ended here, and goes the way
+    # of "Erneut einladen". The withdrawal on the members page commits before the service
+    # holds the address: the row is gone and nothing is sent again. The address is then
+    # invited as one that had no row, never answered as invited with nothing waiting.
+    it 'invites the address afresh when the withdrawal commits between the look at the row and the locks' do
+      room = conversation_with(creator, inviter)
+      row = waiting_row(room, by: creator)
+      row.update_columns(sent_at: 4.days.ago)
+      row.invitation.update_columns(sent_at: 4.days.ago)
+      ready = Queue.new
+      release = Queue.new
+      hold(Conversations::GuestInvitation, :call, :invite, ready, release, before: true)
+
+      inviting, inviting_pid = in_thread(:invite) { invite(room) }
+      Timeout.timeout(10) { ready.pop }
+      Invitation.find(row.invitation_id).destroy!
+      release << true
+
+      expect(values_of(inviting)).to all(be_success)
+      expect(invitations.map(&:id)).not_to include(row.invitation_id)
+      expect(rows_of(room).map { |each| [each.invitation_id, each.added_by_id] }).to eq([[invitations.sole.id, inviter.id]])
+      expect(Conversation.find(room.id).waiting_invitations.pluck(:invitation_id)).to eq([invitations.sole.id])
+      expect(invitation_mails).to eq(1)
+    ensure
+      stop([inviting], [inviting_pid], release)
+    end
+  end
 end
