@@ -157,7 +157,8 @@ RSpec.describe 'column head guard' do
     tables = templates.select { |path| directories.include?(File.dirname(path)) }
                       .grep(%r{/(?:index|_list|_(?:\w+_)?(?:results|table))\.html\.erb\z})
     found = tables.filter_map do |path|
-      source = ColumnHeads.read(path).gsub(/<%#.*?%>|<!--.*?-->/m, '')
+      # A space, not nothing: removing a comment could join its neighbours into a new one.
+      source = ColumnHeads.read(path).gsub(/<%#.*?%>|<!--.*?-->/m, ' ')
       next unless source.match?(/<table\b/)
 
       source.scan(/<(?:table|thead|tbody|tr|th)\b/) do |tag|

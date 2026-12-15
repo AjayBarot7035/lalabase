@@ -15,7 +15,8 @@ RSpec.describe 'Organisation page headers', :ci_guard do
     files = root.glob('**/*.html.erb') + root.parent.glob('all_*/index.html.erb')
     files.to_h do |file|
       path = file.relative_path_from(root).to_s.delete_suffix('.html.erb')
-      [path, file.read.gsub(/<%#.*?%>|<!--.*?-->/m, '')]
+      # A space, not nothing: removing a comment could join its neighbours into a new one.
+      [path, file.read.gsub(/<%#.*?%>|<!--.*?-->/m, ' ')]
     end
   end
 
