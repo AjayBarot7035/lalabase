@@ -1,7 +1,9 @@
 <%# locals: (listing:) %>
 <%# The table of the projects page. Its rows are Projects::TableRowComponent in the
-    variant :projects_page (the row of the overview's widget, plus the dot for unread
-    inbox rows and the pin), so both tables show and link a figure the same way.
+    variant :projects_page (the row of the overview's widget, plus the pin in front of the
+    name and the dot for unread inbox rows), so both tables show and link a figure the same way.
+    The archived tab has a table of its own (_archived_table): what counts there is when a
+    project went and who sent it, not its figures.
     The frame is the target of the search alone; everything inside it leaves it
     (target _top): a name, a count and a column head are visits of a page, and the
     pin's form is answered with streams.
@@ -25,11 +27,16 @@
 <% end %>
 <% columns << { sort: 'activity', label: 'last_activity', align: 'text-end', hide_when_narrow: true } %>
 <turbo-frame id="<%= ProjectsListing::LIST_FRAME_ID %>" target="_top">
-  <% if listing.rows.any? %>
+  <% if listing.archived_tab? && listing.archived_projects.any? %>
+    <%= render 'organisations/projects/archived_table', projects: listing.archived_projects %>
+  <% elsif listing.rows.any? %>
     <div class="overflow-x-auto">
-      <table class="min-w-full border-collapse text-sm" data-projects-table>
+      <table class="projects-table" data-projects-table>
         <thead>
           <tr>
+            <th scope="col" class="column-head projects-table__pin border-b border-ink">
+              <span class="sr-only"><%= t('views.organisations.projects.index.pin_column') %></span>
+            </th>
             <% columns.each do |column| %>
               <% active = listing.sort == column[:sort] %>
               <th scope="col"
@@ -43,9 +50,6 @@
                 <% end %>
               </th>
             <% end %>
-            <th scope="col" class="column-head w-8 py-3 ps-2 pe-0 border-b border-ink">
-              <span class="sr-only"><%= t('views.organisations.projects.index.pin_column') %></span>
-            </th>
           </tr>
         </thead>
         <tbody class="divide-y divide-cream-200">
@@ -59,13 +63,14 @@
         </tbody>
       </table>
     </div>
-  <% elsif listing.query && listing.counts['all'].positive? %>
+  <% elsif (hits_tab = listing.other_tab_with_hits) %>
     <%# The search matches, only not in this tab (the search form keeps the tab):
         no "nothing matches", but where the hits are. %>
     <div class="people-empty" data-projects-empty="no-hits-in-tab">
       <p class="people-empty__text width-text"><%= t('views.organisations.projects.index.no_hits_in_tab', query: listing.query) %></p>
-      <%= link_to t('views.organisations.projects.index.show_all_hits', count: listing.counts['all']),
-                  organisation_projects_path(current_organisation, listing.state_for('show' => Projects::Listing::DEFAULT_TAB)),
+      <%= link_to t('views.organisations.projects.index.show_hits', count: listing.counts[hits_tab],
+                                                                    tab: t("views.organisations.projects.index.tabs.#{hits_tab}")),
+                  organisation_projects_path(current_organisation, listing.state_for('show' => hits_tab)),
                   class: 'people-text-action' %>
     </div>
   <% elsif listing.query %>
@@ -75,7 +80,7 @@
       <%= link_to t('views.organisations.projects.index.clear_search'),
                   organisation_projects_path(current_organisation, listing.state_for('q' => nil)), class: 'people-text-action' %>
     </div>
-  <% elsif !listing.any_project? %>
+  <% elsif !listing.any_project? && !listing.archived_tab? %>
     <div class="people-empty" data-projects-empty="no-projects">
       <i class="bi bi-grid people-empty__icon" aria-hidden="true"></i>
       <p class="people-empty__title"><%= t('views.organisations.projects.index.empty_title') %></p>

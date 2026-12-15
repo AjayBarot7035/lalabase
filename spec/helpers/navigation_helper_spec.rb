@@ -122,7 +122,6 @@ RSpec.describe NavigationHelper, type: :helper do
         general: 'organisation_settings',
         members: 'memberships',
         roles: 'roles',
-        archive: 'archives',
         tags: 'tags',
         appearance: 'appearances',
         ai: 'ai_overviews',
@@ -131,7 +130,7 @@ RSpec.describe NavigationHelper, type: :helper do
       }
     end
 
-    it 'maps exactly these nine keys to these controllers, in this order' do
+    it 'maps exactly these eight keys to these controllers, in this order' do
       actual = NavigationHelper::SETTINGS_TABS.map { |tab| [tab[:key], tab[:controller_name]] }
       expect(actual).to eq(expected_key_to_controller.to_a)
     end
@@ -189,7 +188,6 @@ RSpec.describe NavigationHelper, type: :helper do
         general: organisation_settings_path(organisation),
         members: organisation_memberships_path(organisation),
         roles: organisation_roles_path(organisation),
-        archive: organisation_archives_path(organisation),
         tags: organisation_tags_path(organisation),
         appearance: organisation_appearance_path(organisation),
         ai: organisation_ai_overview_path(organisation),
@@ -200,17 +198,16 @@ RSpec.describe NavigationHelper, type: :helper do
 
     # `all(be_present)` above cannot see a MISSING English key: config/initializers/i18n.rb
     # sets fallbacks = [:de], so an absent en translation silently renders the German one
-    # and be_present is satisfied. The archive section, the newest when this was written, is
-    # therefore pinned on the literal word per locale. (Doing the same for the other seven is
-    # a change of its own.)
-    it 'spells the archive section in the viewer locale, not in the German fallback' do
+    # and be_present is satisfied. One section is therefore pinned on the literal word per
+    # locale. (Doing the same for the others is a change of its own.)
+    it 'spells a section in the viewer locale, not in the German fallback' do
       organisation = create(:organisation)
 
       de = I18n.with_locale(:de) { helper.management_sections(organisation) }
       en = I18n.with_locale(:en) { helper.management_sections(organisation) }
 
-      expect(de.find { |section| section[:key] == :archive }[:label]).to eq('Archiv')
-      expect(en.find { |section| section[:key] == :archive }[:label]).to eq('Archive')
+      expect(de.find { |section| section[:key] == :members }[:label]).to eq('Mitglieder')
+      expect(en.find { |section| section[:key] == :members }[:label]).to eq('Members')
     end
 
     # The import section is `gate:`d on an operator flag that is OFF for every new

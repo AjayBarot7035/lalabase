@@ -2,11 +2,13 @@
     Projects::Listing): one table over the full width, because its columns are
     compared down the page (the class "Full" of the widths). The head is the shared
     title box with the square primary "+", then the bar of the ticket list as on
-    "Personen": the three tabs with their counts, the search at the right end.
+    "Personen": the tabs with their counts, the search at the right end. The ground
+    is that of the lists (views.css, main:has(.projects-page)).
     A tab and a column head are full visits; the search reloads only the list frame
     and writes itself into the address (turbo_action: replace), and the frame's
     answer draws the tabs again, whose links carry the term (_list).
-    Nothing here changes a project: its own pages, their tables and filters are
+    Nothing here changes a project but the way back out of the archive, on the
+    archived tab (_archived_table): its own pages, their tables and filters are
     reached through the name of the row. %>
 <% list_url = organisation_projects_path(current_organisation) %>
 <div class="projects-page" data-projects-page>
@@ -19,15 +21,6 @@
                 url: new_organisation_project_path(organisation_id: current_organisation.id),
                 title: t('navigation.new_project')
               ) %>
-        <% end %>
-      <% end %>
-      <%# Archived projects have a page of their own in the management area, for
-          whoever may open it (Organisations::ArchivesController). No second list here. %>
-      <% if policy(current_organisation).admin? %>
-        <% box.with_right_content do %>
-          <%= link_to t('views.organisations.projects.index.archive'),
-                      organisation_archives_path(organisation_id: current_organisation.id),
-                      class: 'people-text-action', data: { projects_archive_link: true } %>
         <% end %>
       <% end %>
     <% end %>

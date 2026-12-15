@@ -70,11 +70,14 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
   not billed yet, the last activity and a dot for unread notifications. The tabs "Alle",
   "Angepinnt" and "Mit offenen Tickets" narrow it, a search finds a project by its name,
   and every column head sorts. Pinned projects come first, then by last activity. The pin
-  at the end of a row puts a project into the sidebar or takes it out, as the pin there
+  in front of a project's name puts it into the sidebar or takes it out, as the pin there
   does. The page shows the same figures as the project table of the overview.
 
 ### Changed
 
+- The archived projects are a tab of the page "Projekte", "Archiviert", for account admins,
+  with the search of that page. The section "Archiv" of the management area is gone; its
+  old address leads to the tab. On a phone the projects page links to it.
 - The sidebar names the projects with its row "Projekte" instead of a label above the
   project list. The plus for a new project stands at the end of that row and is always
   shown; a dashed line sets the project list apart. After a project is created, deleted

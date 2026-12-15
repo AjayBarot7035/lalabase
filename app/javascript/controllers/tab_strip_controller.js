@@ -1,9 +1,10 @@
 import { Controller } from "@hotwired/stimulus"
 
 // A row of tabs that scrolls sideways where the tabs do not fit in one line
-// (the bar of organisations/shared/_subnav on a phone). It keeps the open tab,
-// the one with aria-current, inside the row's visible box: a tab past the edge
-// reads as a page without its tab.
+// (the bar of organisations/shared/_subnav on a phone, the tabs of the projects
+// page). It keeps the open tab, the one with aria-current or, in a tablist,
+// aria-selected="true", inside the row's visible box: a tab past the edge reads
+// as a page without its tab.
 //
 // Only the row moves (scrollLeft), never the page. scrollIntoView walks every
 // scrollable ancestor and can move the page too, against Turbo's scroll
@@ -45,9 +46,10 @@ export default class extends Controller {
     this.position = this.element.scrollLeft // where this controller last left the row
     // The pause would stick if the touched tab were replaced while the finger
     // rests: its touchend would go to the detached tab and never reach the row.
-    // Not reachable today, _subnav renders the tabs once and no morph or stream
-    // replaces them. A row whose tabs are replaced live has to end the pause
-    // elsewhere, from touchend and touchcancel on the document.
+    // Not reachable today: _subnav renders the tabs once, and a stream of the
+    // projects page replaces the whole row, which connects anew. A row whose tabs
+    // alone are replaced live has to end the pause elsewhere, from touchend and
+    // touchcancel on the document.
     this.listeners = {
       touchstart: event => this.touched(event),
       touchend: event => this.touched(event),
@@ -123,7 +125,7 @@ export default class extends Controller {
   }
 
   reveal() {
-    const tab = this.element.querySelector("[aria-current]")
+    const tab = this.element.querySelector("[aria-current], [aria-selected='true']")
     if (!tab) return
 
     const row = this.element

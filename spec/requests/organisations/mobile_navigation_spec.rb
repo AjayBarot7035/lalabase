@@ -116,6 +116,21 @@ RSpec.describe 'Mobile application navigation', type: :request do
     expect(html.at_css('.mobile-header a[data-turbo-frame="writing_surface"]')).to be_nil
     expect(html.at_css('.mobile-ticket-check')).to be_nil
   end
+  # The phone's "Projekte" lists active projects only; the management area, where the archive had
+  # a row until 2026-12-15, has none any more.
+  it 'leads an account admin from the projects to the archived ones, and nobody else' do
+    get organisation_mobile_projects_path(organisation)
+    expect(response).to have_http_status(:ok)
+    link = html.at_css('[data-mobile-projects-archive]')
+    expect(link['href']).to eq(organisation_projects_path(organisation, show: 'archived'))
+    expect(link.text).to eq(I18n.t('mobile.archived_projects'))
+
+    user.memberships.find_by!(organisation: organisation).update!(role: create(:role, organisation: organisation))
+    get organisation_mobile_projects_path(organisation)
+    expect(response).to have_http_status(:ok)
+    expect(html.at_css('.mobile-destination')).to be_present
+    expect(html.at_css('[data-mobile-projects-archive]')).to be_nil
+  end
   it 'explains an empty project list and offers only the conversations in the organisation menu group' do
     user.memberships.find_by!(organisation: organisation).update!(role: create(:role, organisation: organisation))
     get organisation_mobile_projects_path(organisation)

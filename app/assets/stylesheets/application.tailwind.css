@@ -679,6 +679,17 @@
   .all-people-card__holding { @apply flex flex-wrap items-center gap-x-2.5 gap-y-1 py-1.5; }
   .all-people-card__holding + .all-people-card__holding { @apply border-t border-dashed border-cream-200; }
   .all-people-card__holding-fields { @apply text-[13px] text-heading; }
+  /* The two tables of the projects page (organisations/projects/_list, _archived_table). The
+     row's surface ends at the list's lines and its content stands --row-inset inside, as in
+     every list (layout.css has the same two rules for a table in a list column). */
+  .projects-table { @apply min-w-full border-collapse text-sm; }
+  .projects-table tr > :is(th, td):first-child { padding-inline-start: var(--row-inset); }
+  .projects-table tr > :is(th, td):last-child { padding-inline-end: var(--row-inset); }
+  /* The pin in front of the name: its button is 32 px wide and its sign 14, so the cell starts
+     9 px earlier for the SIGN to stand on the inset. The name follows close behind. */
+  .projects-table tr > .projects-table__pin:first-child { @apply w-px py-1 pe-0; padding-inline-start: calc(var(--row-inset) - 9px); }
+  .projects-table .projects-table__pin + :is(th, td) { @apply ps-1.5; }
+
   .people-empty { @apply flex flex-col items-start gap-2.5 pt-8; }
   .people-empty__icon { @apply text-2xl text-cream-500; }
   .people-empty__title { @apply text-[15px] font-semibold text-heading; }

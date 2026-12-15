@@ -92,14 +92,13 @@ RSpec.describe 'Page title edge', type: :system do
   end
 
   # The other sections. Import shows only where it is switched on for the organisation.
-  it 'puts the title of Rollen und Rechte, its matrix, Archiv, Tags, Darstellung and Import where "Alle Meetings" puts it' do
+  it 'puts the title of Rollen und Rechte, its matrix, Tags, Darstellung and Import where "Alle Meetings" puts it' do
     organisation.update!(data_import_enabled: true)
     reference = edges(organisation_meetings_path(organisation), 'main h1')
 
     {
       'Rollen und Rechte' => organisation_roles_path(organisation),
       'Rechte-Matrix' => organisation_roles_path(organisation, view: 'matrix'),
-      'Archiv' => organisation_archives_path(organisation),
       'Tags' => organisation_tags_path(organisation),
       'Darstellung' => organisation_appearance_path(organisation),
       'Import' => organisation_codebase_import_files_path(organisation)

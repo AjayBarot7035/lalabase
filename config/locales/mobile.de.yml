@@ -33,6 +33,7 @@ de:
     close: "Schließen"
     project_counts: "Tickets je Projekt · ohne bisherige Filter"
     all_projects: "Alle Projekte"
+    archived_projects: "Archivierte Projekte"
     edit_tickets: "Tickets bearbeiten"
     edit_count: "%{count} bearbeiten"
     more_actions: "Weitere Aktionen"
