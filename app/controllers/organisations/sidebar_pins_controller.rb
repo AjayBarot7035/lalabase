@@ -2,6 +2,8 @@
 
 module Organisations
   class SidebarPinsController < BaseController
+    include ProjectsListing
+
     skip_after_action :verify_authorized
     skip_after_action :verify_policy_scoped
 
@@ -13,16 +15,36 @@ module Organisations
 
       respond_to do |format|
         format.turbo_stream do
-          render turbo_stream: turbo_stream.replace(
-            'sidebar-project-list',
-            partial: 'common/sidebar_project_list'
-          )
+          render turbo_stream: [
+            turbo_stream.replace('sidebar-project-list', partial: 'common/sidebar_project_list'),
+            *projects_page_streams
+          ]
         end
-        format.html { redirect_to organisation_root_path(organisation_id: current_organisation.id) }
+        format.html { redirect_to after_pin_path }
       end
     end
 
     private
+
+    # A pin set from a row of the projects page (it says so with `list`) also draws that list
+    # and its tabs again, in the state the form carried: the row shows its new pin, the count of
+    # "Angepinnt" follows, and on that tab the row goes.
+    def projects_page_streams
+      return [] unless params[:list] == PIN_SOURCE
+
+      listing = projects_listing(request.request_parameters)
+      [
+        turbo_stream.replace(TABS_ID, partial: 'organisations/projects/tabs', locals: { listing: listing }),
+        turbo_stream.replace(LIST_FRAME_ID, partial: 'organisations/projects/list', locals: { listing: listing })
+      ]
+    end
+
+    # Without Turbo: back to where the pin was set.
+    def after_pin_path
+      return organisation_root_path(organisation_id: current_organisation.id) unless params[:list] == PIN_SOURCE
+
+      organisation_projects_path(current_organisation, projects_listing(request.request_parameters).state)
+    end
 
     def toggle_pin(project)
       section = params[:section].presence

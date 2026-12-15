@@ -57,6 +57,29 @@ en:
           no_targets: There is no second tag. Merging needs at least two tags.
       projects:
         index:
+          title: Projects
+          archive: Archive
+          tabs_label: Show
+          tabs:
+            all: All
+            pinned: Pinned
+            open: With open tickets
+          search_label: Search projects
+          search_placeholder: Name of the project
+          sorted: "(sorted)"
+          pin_column: Pin
+          unread:
+            one: "%{count} unread notification"
+            other: "%{count} unread notifications"
+          no_hits_title: "No project matches “%{query}”."
+          no_hits_text: The search looks at the names of the projects.
+          clear_search: Clear search
+          empty_title: No projects yet
+          empty_text: The projects of this organisation show up here once you work in one.
+          empty_text_create: The projects of this organisation show up here. Create the first one with the plus above.
+          empty_tab:
+            pinned: Nothing pinned yet. The pin at the end of a row puts a project into the sidebar.
+            open: No project has an open ticket right now.
           archived_projects: Archived Projects
           archived_badge: Archived
           archived_by: by

@@ -6,10 +6,9 @@
 # should_render? (always true): the table is org-wide and self-scopes, so an empty result is shown via
 # the in-component empty state, not a hidden widget.
 #
-# Every count of a row links to the list that shows exactly those tickets: the project's ticket list with the
-# project's own inactive status values excluded (open), and with the due preset "overdue" on top
-# (overdue). OpenWork supplies the exact spellings for the list, including old ticket values
-# retained after an option was renamed.
+# A row is drawn by Projects::TableRowComponent, the row of the projects page as well: there stand the
+# links of the counts and the marks. OpenWork supplies the inactive status values for those links, with
+# the exact spellings for the list, including old ticket values retained after an option was renamed.
 #
 # No column "without a person" (the plan asked for one): the ticket list cannot filter for "nobody
 # assigned" yet, and a count whose link cannot show its tickets waits for that filter.
@@ -42,8 +41,8 @@ class Overview::ProjectsTableComponent < ViewComponent::Base
   SELECTION_MODES = %w[selected pinned with_entries].freeze
   EDITOR_MODES = ([DEFAULT_MODE] + SELECTION_MODES).freeze
   # A project with open tickets where no ticket moved for this long: its last activity is marked.
-  STALE_DAYS = 10
-  UNBILLED_STATUS_FILTERS = %w[in_billing without_billing].freeze
+  # The row owns the rule (Projects::TableRowComponent); the name stays here for the widget's readers.
+  STALE_DAYS = Projects::TableRowComponent::STALE_DAYS
 
   def initialize(organisation:, user:, briefing:, mode: nil, selected_ids: nil)
     @organisation = organisation
@@ -88,36 +87,8 @@ class Overview::ProjectsTableComponent < ViewComponent::Base
     row[:open_count].positive? || row[:unread_count].positive? || row[:unbilled_hours].positive?
   end
 
-  # Open tickets, and none of them moved for STALE_DAYS days.
-  def stale?(row)
-    row[:open_count].positive? &&
-      (row[:open_moved_at].nil? || row[:open_moved_at] < STALE_DAYS.days.ago)
-  end
-
   def hours(value)
-    t('dashboard.briefing.sections.projects.table.hours', hours: helpers.number_with_precision(value, precision: 1))
-  end
-
-  # The project's ticket list, narrowed to its open tickets: the inactive status values (done and
-  # backlog, by the project's own options) excluded. A project without such values needs no filter.
-  def open_tickets_path(project, due_date: nil)
-    inactive = inactive_status_options.fetch(project.id, [])
-    filter = {}
-    filter[:status] = inactive if inactive.any?
-    filter[:due_date] = [due_date] if due_date
-    params = filter.any? ? { filter: filter } : {}
-    params[:filter_op] = { status: 'not' } if inactive.any?
-    helpers.organisation_project_tickets_path(organisation_id: organisation.id, project_id: project.id, **params)
-  end
-
-  def overdue_tickets_path(project)
-    open_tickets_path(project, due_date: 'overdue')
-  end
-
-  def unbilled_hours_path(project)
-    helpers.organisation_time_sessions_path(
-      organisation, project_id_filter: project.id, status_filters: UNBILLED_STATUS_FILTERS, date_range: 'all'
-    )
+    Projects::TableRowComponent.hours_text(value)
   end
 
   def inactive_status_options

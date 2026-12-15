@@ -53,7 +53,7 @@ RSpec.describe 'Management sidebar', type: :request do
       expect(active).to eq([I18n.t('settings.members')])
       expect(sidebar(doc).css('[data-management-nav] a[aria-current="page"]').map { |link| link.text.squish })
         .to eq(active)
-      expect(sidebar(doc).text).not_to include(I18n.t('navigation.org_dashboard'), I18n.t('navigation.projects_label'))
+      expect(sidebar(doc).text).not_to include(I18n.t('navigation.org_dashboard'), I18n.t('navigation.projects'))
       billing = sidebar(doc).css('[data-management-nav] a').find { |link| link.text.squish == I18n.t('settings.billing') }
       expect(billing.at_css('i.bi-arrow-up-right')).to be_present
     end
@@ -82,7 +82,7 @@ RSpec.describe 'Management sidebar', type: :request do
       doc = doc_for(organisation_notifications_path(organisation, state_filters: %w[read unread]))
 
       expect(sidebar(doc).at_css('[data-management-nav]')).to be_nil
-      expect(sidebar(doc).text).to include(I18n.t('navigation.projects_label'))
+      expect(sidebar(doc).text).to include(I18n.t('navigation.projects'))
     end
   end
 

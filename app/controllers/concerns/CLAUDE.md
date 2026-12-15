@@ -1,4 +1,4 @@
-# Map: app/controllers/concerns (as of 2026-12-13)
+# Map: app/controllers/concerns (as of 2026-12-15)
 
 > For the ticket **domain** (attribute system, Kanban, actors, pitfalls), also consult
 > `docs/architektur/tickets_lesepfad.md`. This map describes only the **stack**.
@@ -355,3 +355,8 @@ the same request. Do not extend this to other actions (`spec/requests/api/v1/app
 the text, or a status and one sentence), for both doors of the translate button, the draft's
 (`Organisations::TranslationsController`) and a message's
 (`Organisations::ConversationPostTranslationsController`). The page reads both with one function.
+
+`projects_listing.rb` (2026-12-15): the list of the projects page for whoever draws it,
+`Organisations::ProjectsController#index` and `Organisations::SidebarPinsController` (a pin set
+from a row answers with the list and its tabs in the state the row stood in, `list=projects`).
+One place for the policy scope the list is read through and for the ids of its frame and tabs.

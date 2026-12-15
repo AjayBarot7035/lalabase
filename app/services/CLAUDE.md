@@ -1,4 +1,4 @@
-# Map: app/services (as of 2026-12-13)
+# Map: app/services (as of 2026-12-15)
 
 **Entry-point convention for NEW services: `Klass.call(**kwargs)`** (class method; an
 instance `#call` implementation behind it is allowed). Required: at least 1 comment line
@@ -1110,6 +1110,13 @@ Known split locations (legacy; Boy Scout rule: consolidate when touched):
   reload does. ⚠️ It is written on a GET, by
   `User::PreferenceStore#write_overview_visit`: one SQL merge of that key alone, never the
   loaded column written back, so a setting changed in another tab meanwhile stays.
+  `projects/portfolio.rb` (15 December 2026) is the one reader of the figures of a project row
+  (open and overdue through `OpenWork`, hours not billed through the viewer's time scope, unread
+  inbox rows, last activity): the project table of the overview asks it through
+  `Dashboard::DailyBriefing#projects_overview`, the projects page through `projects/listing.rb`
+  (its tabs, search and order; parameters are read as text only). Both draw a row with
+  `Projects::TableRowComponent`. A new figure of a project goes into the portfolio, never into
+  one of the two pages.
 * Embeddings: `embedding_processing_service.rb`/`embedding_reprocessing_service.rb` (flat) + `embeddings/`
 * SmartFolders: reads = 5 flat `smart_folder_*` files + `projects/default_smart_folder_service.rb`;
   writes under `actors/` (`clone_smart_folder`, `save_smart_folder_from_filters`, `share_smart_folder`);

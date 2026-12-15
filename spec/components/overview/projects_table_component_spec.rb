@@ -61,31 +61,9 @@ RSpec.describe Overview::ProjectsTableComponent, type: :component do
     expect(c.send(:total_unbilled)).to eq(4.0)
   end
 
-  # Stale = open tickets AND none of them moved for STALE_DAYS days; a project without open tickets
-  # is never stale, however old its last activity, and a closed ticket that moved does not count.
-  describe '#stale?' do
-    let(:project) { create(:project, organisation: organisation) }
-
-    def stale?(**)
-      build_component.send(:stale?, overview_row(project, **))
-    end
-
-    it 'marks open tickets that did not move for longer than STALE_DAYS' do
-      expect(stale?(open: 1, open_moved_at: (described_class::STALE_DAYS + 1).days.ago)).to be true
-    end
-
-    it 'marks open tickets whose project saw a closed ticket move since' do
-      expect(stale?(open: 1, open_moved_at: (described_class::STALE_DAYS + 1).days.ago, last_activity_at: 1.day.ago))
-        .to be true
-    end
-
-    it 'does not mark open tickets that moved just inside STALE_DAYS' do
-      expect(stale?(open: 1, open_moved_at: (described_class::STALE_DAYS - 1).days.ago)).to be false
-    end
-
-    it 'does not mark a project without open tickets' do
-      expect(stale?(open: 0, last_activity_at: 1.year.ago)).to be false
-    end
+  # The stale mark is the row's rule: spec/components/projects/table_row_component_spec.rb.
+  it 'names the days of the stale mark as the row does' do
+    expect(described_class::STALE_DAYS).to eq(Projects::TableRowComponent::STALE_DAYS)
   end
 
   # The selection filter runs in-memory over the (already policy-scoped) briefing rows: it can only
