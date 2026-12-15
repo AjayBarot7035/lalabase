@@ -43,6 +43,21 @@ RSpec.describe NeoOrganisationHeaderComponent, :ci_guard, type: :component do
     expect(page).to have_no_css('[aria-current="page"]')
   end
 
+  # On desktop the tabs' divider lines up with the sidebar switcher, so the title gives up
+  # its gap there; on a phone the tabs keep 14 px below the title.
+  it 'drops the title gap from lg on beside the organisation sidebar, for tabs and filters alike' do
+    render_inline(header) { |head| head.with_area_tabs(tabs: tabs, active: :times, aria_label: 'Zeit') }
+    expect(page).to have_css('.area-header > div[class~="mb-3.5"][class~="lg:mb-0"] h1', text: 'Zeiten')
+    expect(page).to have_css('.area-header > nav a[aria-current="page"]', text: 'Zeiten')
+
+    render_inline(described_class.new(title: 'Meetings')) do |head|
+      head.with_filter_bar(smart_folders: [], url: '/meetings', frame_id: 'results', organisation: organisation,
+                           i18n_scope: 'views.organisations.meetings.index', all_items_label: 'Alle Meetings',
+                           smart_folder_context_type: 'Meeting', smart_folder_return_to: 'meetings')
+    end
+    expect(page).to have_css('.organisation-header > div[class~="mb-6"][class~="lg:mb-0"] h1', text: 'Meetings')
+  end
+
   it 'uses the account subtitle and keeps the normal gap when there is no organisation sidebar' do
     allow(vc_test_controller).to receive(:current_organisation).and_return(nil)
     render_inline(described_class.new(title: 'Konto', subtitle: 'Ada')) do |head|
@@ -50,7 +65,16 @@ RSpec.describe NeoOrganisationHeaderComponent, :ci_guard, type: :component do
     end
 
     expect(page).to have_css('.area-header > div[class~="mb-3.5"] p', text: 'Ada')
-    expect(page).to have_no_css('.organisation-header')
+    expect(page).to have_no_css('.organisation-header, [class~="lg:mb-0"]')
+  end
+
+  # A list above the organisations (all_*) has no organisation and still lines up its bar.
+  it 'marks a list without an organisation as a global header and leaves the gap to the bar' do
+    allow(vc_test_controller).to receive(:current_organisation).and_return(nil)
+    render_inline(described_class.new(title: 'Personen')) { |head| head.with_list_tabs { 'Alle' } }
+
+    expect(page).to have_css('.page-header.global-header.list-header > .people-head + .list-tab-bar', text: 'Alle')
+    expect(page).to have_no_css('.organisation-header, .people-head [class~="mb-6"], .people-head [class~="mb-3.5"]')
   end
 
   it 'supplies the list bar around the tabs and search' do

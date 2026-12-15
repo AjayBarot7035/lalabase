@@ -377,4 +377,51 @@ RSpec.describe NavigationHelper, type: :helper do
       expect(described_class).to respond_to(:sidebar_mode_for)
     end
   end
+
+  # The label of the way back out of the account area names the page it leads to. Written
+  # out on purpose: deriving it from ACCOUNT_RETURN_SECTIONS would pass a dropped entry.
+  describe '#account_return_key' do
+    {
+      'briefings' => :overview, 'organisations' => :overview, 'mobile_navigation' => :more,
+      'notifications' => :inbox, 'all_inboxes' => :inbox,
+      'conversations' => :messages, 'all_conversations' => :messages,
+      'people' => :people, 'all_people' => :people,
+      'meetings' => :meetings, 'meetings_overview' => :meetings, 'glossary' => :meetings,
+      'time_sessions' => :times, 'time_session_groups' => :times,
+      'knowledge' => :knowledge, 'documentation' => :documentation
+    }.each do |name, key|
+      it "names a page of #{name} :#{key}" do
+        expect(helper.account_return_key(name, 'index')).to eq(key)
+      end
+    end
+
+    it 'tells a list of projects or tickets from one project or ticket' do
+      expect(helper.account_return_key('projects', 'index')).to eq(:projects)
+      expect(helper.account_return_key('projects', 'show')).to eq(:project)
+      expect(helper.account_return_key('tickets', 'index')).to eq(:tickets)
+      expect(helper.account_return_key('tickets', 'show')).to eq(:ticket)
+    end
+
+    it 'names every management page :management and anything unknown :back' do
+      (described_class::SETTINGS_TAB_CONTROLLERS + described_class::MANAGEMENT_PAGE_SECTIONS.keys).each do |name|
+        expect(helper.account_return_key(name, 'index')).to eq(:management), name
+      end
+      expect(helper.account_return_key('no_such_controller', 'index')).to eq(:back)
+    end
+
+    # Every key the helper or the script can choose has its label in both languages: with
+    # the German fallback, a missing English label would show German without a failure.
+    it 'has a label for every key, in German and English alike' do
+      keys = described_class::ACCOUNT_RETURN_SECTIONS.values | %i[projects project tickets ticket management back home]
+      labels = %w[de en].index_with do |locale|
+        YAML.load_file(Rails.root.join("config/locales/#{locale}.yml")).dig(locale, 'navigation', 'account_return')
+      end
+
+      expect(labels['de'].keys).to match_array(labels['en'].keys)
+      keys.each { |key| expect(labels.values).to all(include(key.to_s)), key }
+      # rubocop:disable Style/FormatStringToken -- the script replaces this I18n placeholder, no Ruby format
+      expect(labels.values.map { |set| set['numbered_ticket'] }).to all(include('%{number}'))
+      # rubocop:enable Style/FormatStringToken
+    end
+  end
 end

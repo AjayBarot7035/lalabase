@@ -145,13 +145,16 @@ RSpec.describe 'The way back out of the account area', :ci_guard, type: :request
     it 'on a direct visit without a referer' do
       visit_account
       expect(back_href).to eq(home)
+      expect(back_link.text.squish).to eq(I18n.t('navigation.account_return.home'))
       expect(session[AccountReturn::SESSION_KEY]).to be_nil
     end
 
-    it 'on a direct visit after an earlier way back' do
+    # The entry mark tells the tab's script to drop what it kept from an earlier trip.
+    it 'on a direct visit after an earlier way back, marked as an entry for the tab' do
       visit_account(referer: "#{host}#{north_projects}")
       visit_account
       expect(back_href).to eq(home)
+      expect(back_link['data-account-return-entry']).to eq('true')
     end
 
     it 'for a path no GET route answers' do
@@ -198,6 +201,12 @@ RSpec.describe 'The way back out of the account area', :ci_guard, type: :request
       expect(ReturnPath.path?(nil)).to be(false)
     end
 
+    # The cookie limit counts bytes: 257 characters of two bytes each are over it.
+    it 'measures the limit in bytes, not characters' do
+      expect(ReturnPath.path?("/#{'ä' * 255}")).to be(true)
+      expect(ReturnPath.path?("/#{'ä' * 256}")).to be(false)
+    end
+
     it 'does not follow a stored value that is no path' do
       visit_account(referer: "#{host}#{north_projects}")
       # A value the session could only hold if the rule above had let it in.
@@ -206,6 +215,46 @@ RSpec.describe 'The way back out of the account area', :ci_guard, type: :request
                                                                              .and_return('//elsewhere.example.com/x')
       get edit_user_preferences_path, headers: { 'Referer' => "#{host}#{edit_user_registration_path}" }
       expect(back_href).to eq(home)
+    end
+  end
+
+  # The first page may link to a path too long for the cookie; the host rules stay the same.
+  describe 'ReturnPath.local_path?' do
+    it 'accepts a local path over the cookie limit' do
+      long = "/#{'x' * ReturnPath::MAX_RETURN_PATH_BYTES}"
+      expect(ReturnPath.local_path?(long)).to be(true)
+      expect(ReturnPath.path?(long)).to be(false)
+    end
+
+    it 'rejects every control character up to the unit separator, and a backslash' do
+      ["/a\x00b", "/a\tb", "/a\x1fb", '/a\\b'].each do |value|
+        expect(ReturnPath.local_path?(value)).to be(false), "accepted #{value.inspect}"
+      end
+      expect(ReturnPath.local_path?('/a b~')).to be(true)
+    end
+
+    it 'rejects what is no local path' do
+      ['//elsewhere.example.com', 'https://elsewhere.example.com/', 'org/1', '', nil, :'/org'].each do |value|
+        expect(ReturnPath.local_path?(value)).to be(false), "accepted #{value.inspect}"
+      end
+    end
+  end
+
+  # One route lookup for the way back and its label.
+  describe 'ReturnPath.route_of' do
+    it 'names the Rails controller_name and action, ignoring the query' do
+      expect(ReturnPath.route_of("#{north_projects}&q=x")).to eq(%w[projects index])
+      expect(ReturnPath.route_of(edit_user_registration_path)).to eq(%w[registrations edit])
+    end
+
+    it 'asks the route of the given method' do
+      expect(ReturnPath.route_of(user_registration_path, method: :put)).to eq(%w[registrations update])
+      expect(ReturnPath.route_of(user_registration_path)).to be_nil
+    end
+
+    it 'answers nil for a path no route answers, and for nothing' do
+      expect(ReturnPath.route_of('/not-an-app-page')).to be_nil
+      expect(ReturnPath.route_of(nil)).to be_nil
     end
   end
 

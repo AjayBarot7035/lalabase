@@ -24,7 +24,9 @@ module ReturnPath
   # The Rails controller_name and action of the page at `path` (a query is ignored),
   # nil for a path no route answers.
   def self.route_of(path, method: :get)
-    route = Rails.application.routes.recognize_path(path.to_s.split('?', 2).first, method: method)
+    return unless path.is_a?(String)
+
+    route = Rails.application.routes.recognize_path(path.split('?', 2).first, method: method)
     [route[:controller].to_s.split('/').last, route[:action]]
   rescue ActionController::RoutingError
     nil
