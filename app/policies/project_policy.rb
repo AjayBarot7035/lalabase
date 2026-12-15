@@ -27,13 +27,12 @@ class ProjectPolicy < ApplicationPolicy
     has_any_area_read_access? || has_global_read_permission?
   end
 
+  # A right in the organisation the project is created in (the tenant), never
+  # in another one the person belongs to (spec/policies/project_policy_create_spec.rb).
   def create?
-    return false unless user.active_organisations.exists?
+    return false unless organisation && user.active_member_of_organisation?(organisation)
 
-    user.active_organisations.any? do |org|
-      user.account_admin_in?(org) ||
-        user.has_permission_in_organisation?(org, 'projects', 'create_new_projects')
-    end
+    account_admin? || has_permission?('projects', 'create_new_projects')
   end
 
   def update?
