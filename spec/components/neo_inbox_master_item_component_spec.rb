@@ -3,6 +3,8 @@
 require 'rails_helper'
 
 RSpec.describe NeoInboxMasterItemComponent, type: :component do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:organisation) { create(:organisation) }
   let(:user) { create(:user) }
   let(:project) { ActsAsTenant.with_tenant(organisation) { create(:project, organisation: organisation) } }
@@ -47,6 +49,28 @@ RSpec.describe NeoInboxMasterItemComponent, type: :component do
     expect(time.find('.inbox-row__compact').text).to eq('00:15')
     expect(time[:title]).to include('00:15')
     expect(page.find('.inbox-row__link')['aria-label']).to include(time.find('.inbox-row__relative').text)
+  end
+
+  it 'shows a short date for an earlier day of this year and the full date for an earlier year' do
+    zone = ActiveSupport::TimeZone['Europe/Berlin']
+    travel_to zone.local(2026, 6, 15, 12) do
+      notification.happened_at = zone.local(2026, 3, 2, 9)
+      render_inline(described_class.new(notification: notification, time_zone: zone))
+      expect(page.find('.inbox-row__compact').text).to eq(I18n.l(Date.new(2026, 3, 2), format: :short))
+
+      notification.happened_at = zone.local(2025, 3, 2, 9)
+      render_inline(described_class.new(notification: notification, time_zone: zone))
+      expect(page.find('.inbox-row__compact').text).to eq(I18n.l(Date.new(2025, 3, 2), format: :default))
+    end
+  end
+
+  it 'names the archived state and the unread count in the accessible name' do
+    render_inline(described_class.new(notification: notification, group_count: 5, group_unread: 3))
+    expect(page.find('.inbox-row__link')['aria-label']).to end_with(', 3 neu')
+
+    notification.update!(state: :archived)
+    render_inline(described_class.new(notification: notification))
+    expect(page.find('.inbox-row__link')['aria-label']).to end_with(", #{I18n.t('views.organisations.notifications.item.archived_badge')}")
   end
 
   it 'shows the system tile and words in the absence of an actor' do
@@ -193,6 +217,13 @@ RSpec.describe NeoInboxMasterItemComponent, type: :component do
 
       expect(page).to have_css('.inbox-row__title', text: project.name, exact_text: true)
       expect(page).to have_no_css('.inbox-row__title', text: 'Protokoll Kickoff')
+    end
+
+    it 'does not repeat the project below a row titled with it' do
+      render_inline(described_class.new(notification: note_row, group_count: 2, group_unread: 2))
+
+      expect(page.find('.inbox-row__meta-text').text).to eq('hat eine Notiz angelegt')
+      expect(page.find('.inbox-row__link')['aria-label']).not_to include("#{project.name}, #{project.name}")
     end
 
     it 'shows the name of the project on a notification that groups several events itself' do

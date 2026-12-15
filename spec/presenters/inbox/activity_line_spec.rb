@@ -70,6 +70,38 @@ RSpec.describe Inbox::ActivityLine, :ci_guard do
       end
     end
 
+    it 'tells the affected reader that the ticket was assigned to or taken from them' do
+      expect(ticket_line('ticket_assigned', 'assignment_for_recipient' => true).row_sentence(single: true))
+        .to eq('Nina Beispiel hat dir das Ticket zugewiesen')
+      expect(ticket_line('ticket_unassigned', 'assignment_for_recipient' => true).row_sentence(single: true))
+        .to eq('Nina Beispiel hat dir das Ticket abgenommen')
+    end
+
+    it "takes the default language's status label when the reader's is missing" do
+      line = ticket_line('ticket_status_changed', 'parameters' => { 'to_status_label' => { 'de' => 'Fertig', 'en' => '' } })
+      expect(I18n.with_locale(:en) { line.short_label(single: true) }).to eq('Status: Fertig')
+    end
+
+    it 'folds field and watcher edits into one general edit, and names a created or moved ticket' do
+      %w[custom_attributes_changed subscriber_added subscriber_removed].each do |action|
+        expect(ticket_line('system_message', 'action' => action).short_label(single: true)).to eq('Ticket geändert')
+      end
+      expect(ticket_line('system_message', 'action' => 'created').short_label(single: true)).to eq('Ticket angelegt')
+      expect(ticket_line('system_message', 'action' => 'moved').short_label(single: true)).to eq('Ticket verschoben')
+    end
+
+    it 'keeps a system message without an actor a system message, whatever its action' do
+      line = described_class.new(instance_double(Notification, actor: nil, notifiable_type: 'Ticket',
+                                                               event_type: 'system_message', payload: { 'action' => 'created' }))
+      expect(line.short_label(single: true)).to eq('Systemnachricht')
+    end
+
+    it 'words a bulk change by its own sentence, not the event type' do
+      line = ticket_line('tickets_bulk_changed')
+      expect(line.short_label(single: true)).to eq('Tickets geändert')
+      expect(line.row_sentence(single: true)).to eq('Nina Beispiel hat mehrere Tickets geändert')
+    end
+
     it 'distinguishes a general edit and a priority change from their event types' do
       expect(ticket_line('ticket_status_changed', 'action' => 'updated').short_label(single: true)).to eq('Ticket geändert')
       expect(ticket_line('ticket_blocker', 'action' => 'priority_changed').short_label(single: true)).to eq('Priorität geändert')

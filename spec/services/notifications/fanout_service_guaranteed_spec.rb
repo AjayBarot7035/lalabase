@@ -52,12 +52,20 @@ RSpec.describe Notifications::FanoutService, 'guaranteed recipients' do
       end
     end
 
+    it 'leaves the flag out for an action that names a person but assigns nobody' do
+      activity = create(:activity, organisation: organisation, trackable: ticket, actor: actor, secondary: assignee,
+                                   action: 'subscriber_added', key: 'ticket.subscriber_added',
+                                   parameters: { display_name: ticket.display_title })
+      run_fanout(activity)
+      expect(Notification.where(notifiable: ticket).map(&:payload)).to all(satisfy { |payload| !payload.key?('assignment_for_recipient') })
+    end
+
     it 'receives notification for ticket comment (post_added)' do
       activity = create(:activity, :post_added,
                         organisation: organisation, trackable: ticket, actor: actor)
       run_fanout(activity)
 
-      expect(notifications_for(creator)).to exist
+      expect(notifications_for(creator).sole.payload).not_to have_key('assignment_for_recipient')
     end
 
     it 'receives notification for ticket status change' do
