@@ -112,7 +112,7 @@ RSpec.describe 'Files sent with a message', type: :system do
 
     it 'shows a chosen picture as a tile of itself, with the "+" inside the field, and gives its address back when it leaves' do
       open_conversation
-      expect(page).to have_css('#conversation_composer .relative > #conversation_reply + label i.bi-plus-lg', visible: :all)
+      expect(page).to have_css('#conversation_composer .message-files-box > #conversation_reply + label i.bi-plus-lg', visible: :all)
       picture = folder.join('foto.png')
       FileUtils.cp(Rails.root.join('spec/fixtures/files/test_avatar.png'), picture)
       pick(picture.to_s, file('notiz.txt'))
@@ -154,6 +154,44 @@ RSpec.describe 'Files sent with a message', type: :system do
       expect(page).to have_css('#conversation_composer [data-message-file] .bi-file-earmark + span', text: 'kaputt.png')
       expect(page).to have_no_css('#conversation_composer [data-message-file] img')
       expect(chips).to eq(['kaputt.png'])
+    end
+
+    it 'moves the "+" below the text once the text needs a second line, and back beside it for one line' do
+      open_conversation
+      field = find_by_id('conversation_reply')
+      # beside: left of where the text starts; below: under the last line of the
+      # text, which then starts at the field's own left edge.
+      layout = lambda do
+        field.evaluate_script(<<~JS)
+          (() => {
+            const style = getComputedStyle(this)
+            const box = this.getBoundingClientRect()
+            const plus = this.parentElement.querySelector('label').getBoundingClientRect()
+            const textStart = box.left + parseFloat(style.paddingLeft)
+            const textEnd = box.bottom - parseFloat(style.paddingBottom)
+            const inside = plus.left >= box.left && plus.top >= box.top && plus.bottom <= box.bottom
+            if (inside && plus.right <= textStart) return 'beside'
+            if (inside && plus.top >= textEnd && textStart < plus.right) return 'below'
+            return 'neither'
+          })()
+        JS
+      end
+
+      field.send_keys('Eine Zeile')
+      expect(layout.call).to eq('beside')
+
+      field.send_keys(%i[shift enter], 'Zweite Zeile')
+      expect(page).to have_css('#conversation_composer .message-files-box--stacked')
+      expect(layout.call).to eq('below')
+
+      field.send_keys(:backspace) until field.value == 'Eine Zeile'
+      expect(page).to have_no_css('#conversation_composer .message-files-box--stacked')
+      expect(layout.call).to eq('beside')
+
+      # A line too long for one row stacks as well, without a line break of its own.
+      field.send_keys(' lang' * 60)
+      expect(page).to have_css('#conversation_composer .message-files-box--stacked')
+      expect(layout.call).to eq('below')
     end
 
     it 'sends files without text with Enter, and a second Enter while the first is under way sends nothing more' do
@@ -260,7 +298,7 @@ RSpec.describe 'Files sent with a message', type: :system do
       expect(page).to have_css('#ticket_pane #new_conversation_form')
       wait_for_stimulus('#new_conversation_form', 'message-files')
       pick_person(ben)
-      expect(page).to have_css('#new_conversation_form .relative > #conversation_body.message-files-field + label ' \
+      expect(page).to have_css('#new_conversation_form .message-files-box--stacked > #conversation_body.message-files-field + label ' \
                                "input[name='conversation[files][]']", visible: :all)
       pick(file('klein.txt', 'klein'), file('gross.txt', 'x' * 40), scope: :conversation)
       expect(chips('#new_conversation_form')).to eq(%w[klein.txt gross.txt])

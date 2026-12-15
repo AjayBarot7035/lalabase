@@ -1078,6 +1078,10 @@ guard stood before the first reader did.
     checked before anything is sent). A chosen picture the browser draws (`PREVIEW_TYPES`)
     shows as a small tile of itself through an object URL of the page's own memory, revoked
     when it leaves the list; nothing is sent for it (`img-src` allows `blob:`).
+    The "+" stands beside a text of one line and below a text of several, which then takes
+    the whole width (`message-files-box--stacked`; for the reply field
+    `neo_chat_composer_controller#syncStacked` decides, measured in the one-line layout so it
+    never flips back and forth; the form that starts a conversation is always stacked).
     * **A refused message keeps its files in the page**: the "+" carries a key, new with
       every form drawn, the form sends it back (`message_files_key`), and the answer to a refusal
       draws the "+" with that key (`Current.kept_message_files`,
