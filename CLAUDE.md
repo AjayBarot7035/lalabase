@@ -1271,7 +1271,13 @@ guard stood before the first reader did.
     beside an acceptance; `:ci_guard`),
     `spec/services/actors/invite_to_conversation_concurrency_spec.rb` (two connections: the
     inviter removed or the conversation deleted beside an invitation from the panel, one address
-    into two conversations and twice into one, an invitation beside an acceptance; `:ci_guard`).
+    into two conversations and twice into one, an invitation beside an acceptance and beside a
+    withdrawal that commits first; `:ci_guard`).
+    ⚠️ One writer has it the other way round: a withdrawal on the members page deletes the rows
+    that link an invitation before the invitation row (`Invitation`, `dependent: :delete_all`).
+    Beside a write that links that invitation to the same conversation again (the participants
+    panel, "Erneut einladen"), PostgreSQL ends one of the two with a deadlock: nothing is
+    half-written, the request that lost answers 500 and goes through when it is sent again.
   * **Inviting an address** (since 2026-12-08): "An" of the form that starts a conversation
     is a people field (`Neo::PeopleFieldComponent`, `neo-people-field`: the chosen as chips in
     the field, the list of `Conversations::Recipients` below it once the field has the focus,

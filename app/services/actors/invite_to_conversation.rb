@@ -41,11 +41,17 @@
 # rows that link them. A conversation deleted while this write waited for its
 # row is refused like one the person reads no more.
 #
-# One exception, known: the second call of the service for a row that was gone
-# runs behind the conversation row. It asks again for the address and for the
-# invitation rows the first call holds, so it waits for nobody, unless an admin
-# gave another pending invitation of the address the guest role back between
-# the two calls: that one row it would lock behind the conversation row.
+# Two exceptions, known:
+# * The second call of the service for a row that was gone runs behind the
+#   conversation row. It asks again for the address and for the invitation
+#   rows the first call holds, so it waits for nobody, unless an admin gave
+#   another pending invitation of the address the guest role back between the
+#   two calls: that one row it would lock behind the conversation row.
+# * A withdrawal on the members page deletes the rows that link an invitation
+#   before the invitation row, the other way round. Beside a write that links
+#   that invitation to the same conversation again (this one, or "Erneut
+#   einladen"), PostgreSQL ends one of the two with a deadlock: nothing is
+#   half-written, and the request that lost goes through when it is sent again.
 module Actors
   class InviteToConversation < BaseActor
     include ConversationWrite
