@@ -435,6 +435,20 @@ RSpec.describe 'Inviting an address from the participants panel', :ci_guard, typ
       ['kein adresse', 'gast@example', too_long].each { |typed| expect_refused(typed, :invalid_invitation) }
     end
 
+    # A NUL byte never reaches a statement: the answer is the one of a text that is no
+    # address, not an error of the database.
+    it 'asks for a full address for a text with a NUL byte in it' do
+      conversation
+      before = written
+
+      invite("gast\u0000neu@example.com")
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(invite_error(drawn('conversation_people_panel'))).to eq(I18n.t('services.actors.conversations.invalid_invitation'))
+      expect(written).to eq(before)
+      expect(invitation_mails).to be_empty
+    end
+
     it 'asks for a full address for a value that is no text, and for a form that names none' do
       expect_refused(%w[a@example.com b@example.com], :invalid_invitation, kept: nil)
       expect_refused({ 'first' => 'a@example.com' }, :invalid_invitation, kept: nil)

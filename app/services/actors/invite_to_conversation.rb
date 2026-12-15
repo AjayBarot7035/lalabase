@@ -15,9 +15,9 @@
 #   the form, so a participant who may not invite is refused whatever was
 #   sent, and again under the lock of the conversation row.
 # * One address, as text. Nothing, a list, an address mail cannot reach: refused
-#   as `invalid_invitation`. The inviter's own address (login or shown) is
-#   refused as `own_address`, with its reason: the service would leave it out
-#   without a word.
+#   as `invalid_invitation`, before any statement names what was sent. The
+#   inviter's own address (login or shown) is refused as `own_address`, with its
+#   reason: the service would leave it out without a word.
 # * The answer is the same for every address. Nothing is looked up by address
 #   but invitations: whether an account with it exists, whether it belongs to a
 #   member or to somebody who takes part already, is never asked. Nobody joins
@@ -56,8 +56,10 @@ module Actors
       ActsAsTenant.with_tenant(@conversation.organisation) do
         refuse!(:invitations_unavailable) if Lalabase::Demo.enabled?
         refuse!(:forbidden) unless ConversationPolicy.new(current_user, @conversation).invite_guest?
-        # As it is stored: without the blanks around it, in lower case.
-        @address = Conversations::GuestInvitation.addresses([@email]).first || refuse!(:invalid_invitation)
+        # As it is stored: without the blanks around it, in lower case. Held to the
+        # shape of an address here: the look below is the first statement that names it.
+        @address = Conversations::GuestInvitation.addresses([@email]).first
+        refuse!(:invalid_invitation) unless Conversations::GuestInvitation.valid_address?(@address)
         refuse!(:own_address) if Conversations::GuestInvitation.own_address?(@address, current_user: current_user)
 
         row = standing_row

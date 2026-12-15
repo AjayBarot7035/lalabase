@@ -253,6 +253,14 @@ RSpec.describe Actors::InviteToConversation, :ci_guard, type: :service do
       end
     end
 
+    # Refused before any statement names it: a NUL byte in a bind is an error of the
+    # database, not an address that is none. (One at an end goes with the blanks there.)
+    it 'refuses an address with a NUL byte in it like any text that is no address' do
+      ["gast\u0000neu@example.com", "gast.neu@exam\u0000ple.com"].each do |value|
+        refused(:invalid_invitation, email: value)
+      end
+    end
+
     it 'refuses a guest who reads the conversation, whatever they send' do
       create(:conversation_participant, conversation: conversation, user: gina)
 
