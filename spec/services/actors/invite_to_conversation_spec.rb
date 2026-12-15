@@ -249,6 +249,21 @@ RSpec.describe Actors::InviteToConversation, :ci_guard, type: :service do
       end
     end
 
+    # The edge of the length: the longest address taken is invited, one character more
+    # is refused (the field's maxlength reads the same number).
+    it 'invites an address of exactly the longest length taken, and refuses one character more' do
+      domain = '@example.com'
+      longest = "#{'a' * (Conversations::GuestInvitation::MAX_ADDRESS_LENGTH - domain.length)}#{domain}"
+      expect(longest.length).to eq(Conversations::GuestInvitation::MAX_ADDRESS_LENGTH)
+
+      refused(:invalid_invitation, email: "a#{longest}")
+      result = Prosopite.pause { invite(longest) }
+
+      expect(result).to be_success
+      expect(result.resource.email).to eq(longest)
+      expect(conversation.waiting_invitations.pluck(:invitation_id)).to eq([result.resource.id])
+    end
+
     # Refused before any statement names it: a NUL byte in a bind is an error of the
     # database, not an address that is none. (One at an end goes with the blanks there.)
     it 'refuses an address with a NUL byte in it like any text that is no address' do

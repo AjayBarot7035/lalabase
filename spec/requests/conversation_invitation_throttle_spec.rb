@@ -63,7 +63,12 @@ RSpec.describe 'The throttle bucket of conversation invitations', :ci_guard, typ
         'a load of the resend path' => request_to(resend_path, method: 'GET'),
         'a member added from the panel' => request_to(add_member_path, params: { participant: { user_id: 'x' } }),
         'a member removed from the panel' => request_to("#{add_member_path}/x", method: 'DELETE'),
-        'a load of the path of the panel\'s address form' => request_to(invite_path, method: 'GET') }.each do |what, request|
+        'a load of the path of the panel\'s address form' => request_to(invite_path, method: 'GET'),
+        'a post below the path of the panel\'s address form' =>
+          request_to("#{invite_path}/7c0f2b0e-4c43-9f5a-2f1c-3c1c9b102b0e", params: { invitation: { email: 'gast@example.com' } }),
+        'a post to the address form of another kind of record' =>
+          request_to('/org/nord/projects/2b0e2c8e-7c0f-4c43-9f5a-2f1c3c1c9b10/invitations',
+                     params: { invitation: { email: 'gast@example.com' } }) }.each do |what, request|
         expect(bucket(request)).to be_nil, what
       end
     end
