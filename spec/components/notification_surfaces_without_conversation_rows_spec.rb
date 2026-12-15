@@ -56,7 +56,7 @@ RSpec.describe 'The surfaces of the notifications without the rows of conversati
       mixes = [nord, sued].map { |org| mix_in(org) }
 
       per_project = [nord, sued].zip(mixes).map do |org, mix|
-        in_org(org) { briefing(org).projects_overview.to_h { |entry| [entry[:project].id, entry[:unread_count]] } }
+        in_org(org) { briefing(org).projects_overview.to_h { |entry| [entry.project.id, entry.unread_count] } }
           .slice(mix[:project].id)
       end
 

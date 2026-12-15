@@ -104,6 +104,23 @@ RSpec.describe 'Overview widget "Projekte"', :ci_guard, type: :request do
     expect(listed_ids(link_of(table, project_y, 'overdue')['href'])).to contain_exactly(closed_y.id)
   end
 
+  # The row is the projects page's as well (Projects::TableRowComponent); what that page adds
+  # stays there: the dot for unread rows, the pin, the cells a phone hides. The name leads to the
+  # project's tickets, as before the page existed.
+  it 'draws the row without what only the projects page adds' do
+    Prosopite.pause { unread_ticket_rows(recipient: reader, project: project_x, count: 2) }
+    reader.sidebar_pins.pin_project!(organisation, project_x.id)
+
+    table = overview
+    row = table.at_css("tr[data-project-row='#{project_x.id}']")
+
+    expect(row.at_css('[data-unread-marker]')).to be_nil
+    expect(row.at_css('[data-project-pin], form')).to be_nil
+    expect(table.css('td, th').flat_map { |cell| cell['class'].to_s.split }).not_to include('hidden')
+    expect(row.at_css('td:first-child a')['href'])
+      .to eq(organisation_project_tickets_path(organisation_id: organisation.id, project_id: project_x.id))
+  end
+
   it 'puts the project with the most overdue tickets first' do
     ticket(project_y, 'Open', due_date: Date.current - 1)
 
@@ -113,7 +130,7 @@ RSpec.describe 'Overview widget "Projekte"', :ci_guard, type: :request do
   end
 
   it 'marks the last activity of a project whose open tickets did not move for STALE_DAYS days' do
-    stale_days = Overview::ProjectsTableComponent::STALE_DAYS
+    stale_days = Projects::Portfolio::STALE_DAYS
     ticket(project_x, 'Open', updated_at: (stale_days + 1).days.ago)
     ticket(project_y, 'Open', updated_at: 1.day.ago)
 
@@ -127,7 +144,7 @@ RSpec.describe 'Overview widget "Projekte"', :ci_guard, type: :request do
 
   # The rule is the open tickets': a done ticket edited yesterday does not make the open ones move.
   it 'marks a project whose open tickets did not move, whatever its closed tickets did' do
-    stale_days = Overview::ProjectsTableComponent::STALE_DAYS
+    stale_days = Projects::Portfolio::STALE_DAYS
     ticket(project_x, 'Open', updated_at: (stale_days + 20).days.ago)
     ticket(project_x, 'Closed', updated_at: 1.day.ago)
 
@@ -214,7 +231,7 @@ RSpec.describe 'Overview widget "Projekte"', :ci_guard, type: :request do
       expect(link.text.strip).to eq('2,0 h')
       query = Rack::Utils.parse_nested_query(URI.parse(link['href']).query)
       expect(query).to include('project_id_filter' => project_x.id, 'date_range' => 'all',
-                               'status_filters' => %w[in_billing without_billing])
+                               'status_filters' => %w[without_billing in_billing])
     end
 
     # The total sums the rows the table shows, and no list shows exactly those: the time list

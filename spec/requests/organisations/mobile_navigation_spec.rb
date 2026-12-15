@@ -43,6 +43,13 @@ RSpec.describe 'Mobile application navigation', type: :request do
     expect(html.at_css('.mobile-project-tabs [aria-current]').text).to include('Tickets')
   end
 
+  # The list of all projects (the sidebar's "Projekte") is the phone's projects destination too.
+  it 'marks the projects destination on the list of all projects' do
+    get organisation_projects_path(organisation), params: { viewport: 'mobile' }
+    expect(response).to have_http_status(:ok)
+    expect(html.at_css('.mobile-bottom-links .is-active')['href']).to eq(organisation_mobile_projects_path(organisation))
+  end
+
   it 'answers search frame requests with mobile rows and the canonical frame' do
     get organisation_project_tickets_path(organisation, project), params: { viewport: 'mobile', search: 'Telefon' }, headers: { 'Turbo-Frame' => 'tickets_list_frame' }
     expect(response).to have_http_status(:ok)

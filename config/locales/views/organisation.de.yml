@@ -57,6 +57,33 @@ de:
           no_targets: Es gibt keinen zweiten Tag. Zusammenführen geht erst ab zwei Tags.
       projects:
         index:
+          title: Projekte
+          archive: Archiv
+          tabs_label: Anzeigen
+          tabs:
+            all: Alle
+            pinned: Angepinnt
+            open: Mit offenen Tickets
+          search_label: Projekte durchsuchen
+          search_placeholder: Name des Projekts
+          sorted: "(sortiert)"
+          pin_column: Anpinnen
+          unread:
+            one: "%{count} ungelesene Mitteilung"
+            other: "%{count} ungelesene Mitteilungen"
+          no_hits_title: "Kein Projekt passt zu „%{query}“."
+          no_hits_in_tab: "Auf diesem Tab passt kein Projekt zu „%{query}“."
+          show_all_hits:
+            one: Den Treffer unter „Alle“ zeigen
+            other: Die %{count} Treffer unter „Alle“ zeigen
+          no_hits_text: Gesucht wird im Namen der Projekte.
+          clear_search: Suche zurücksetzen
+          empty_title: Noch keine Projekte
+          empty_text: Hier stehen die Projekte dieser Organisation, sobald du in einem mitarbeitest.
+          empty_text_create: Hier stehen die Projekte dieser Organisation. Das erste legst du oben mit dem Plus an.
+          empty_tab:
+            pinned: Noch nichts angepinnt. Die Stecknadel am Ende einer Zeile stellt ein Projekt in die Seitenleiste.
+            open: In keinem Projekt ist gerade ein Ticket offen.
           archived_projects: Archivierte Projekte
           archived_badge: Archiviert
           archived_by: von

@@ -14,6 +14,25 @@ RSpec.describe Dashboard::DailyBriefing do
   end
   after { ActsAsTenant.current_tenant = nil }
 
+  # The figures are Projects::Portfolio's (spec/services/projects/portfolio_spec.rb); the order is
+  # the overview's own and lives here.
+  describe '#projects_overview' do
+    let(:briefing) { described_class.new(user: user, organisation: organisation) }
+
+    def row(name, overdue:)
+      Projects::Portfolio::Row.new(project: build_stubbed(:project, name: name), open_count: overdue,
+                                   overdue_count: overdue, unbilled_hours: 0.0, unread_count: 0,
+                                   last_activity_at: nil, open_moved_at: nil, inactive_statuses: [])
+    end
+
+    it 'puts the project with the most overdue tickets first, then sorts by name, upper and lower case alike' do
+      allow(Projects::Portfolio).to receive(:call)
+        .and_return([row('beta', overdue: 0), row('Gamma', overdue: 2), row('Alpha', overdue: 0), row('delta', overdue: 2)])
+
+      expect(briefing.projects_overview.map { |entry| entry.project.name }).to eq(%w[delta Gamma Alpha beta])
+    end
+  end
+
   describe '#recent_activities_others (Activity-Lane Orthogonalisierung)' do
     let(:project) { create(:project, organisation: organisation) }
     let(:ticket_notified) { create(:ticket, project: project) }

@@ -5,7 +5,7 @@ require 'rails_helper'
 # What: the rows of the sidebar inside an organisation, read from the rendered page in order.
 #       On top the search field (one button that opens the search layer), then what comes to
 #       the reader (overview, notifications, messages, the assistant), a hairline, then the
-#       areas across the projects (times, meetings, people).
+#       areas across the projects (the projects themselves, times, meetings, people).
 # Why:  the order and the hairline depend on rights and switches; each mix below is drawn and
 #       read as a list. A pin of the search stored before pinning left stays in the
 #       preferences and changes nothing.
@@ -91,6 +91,7 @@ RSpec.describe 'The rows of the sidebar inside an organisation', type: :request 
   def notifications = I18n.t('navigation.notifications_label', count: 0, locale: :de)
   def messages = words('navigation.conversations')
   def assistant = words('navigation.assistant')
+  def projects = words('navigation.projects')
   def times = words('navigation.times')
   def meetings = words('navigation.all_meetings')
   def people = words('navigation.people')
@@ -137,12 +138,12 @@ RSpec.describe 'The rows of the sidebar inside an organisation', type: :request 
   end
 
   describe 'the order' do
-    it 'reads field, overview, notifications, messages, assistant, hairline, times, meetings, people' do
+    it 'reads field, overview, notifications, messages, assistant, hairline, projects, times, meetings, people' do
       every_row_member
 
       doc = sidebar
 
-      expect(rows(doc)).to eq([field, overview, notifications, messages, assistant, '|', times, meetings, people])
+      expect(rows(doc)).to eq([field, overview, notifications, messages, assistant, '|', projects, times, meetings, people])
       hairlines = rows_block(doc).css('hr')
       expect(hairlines.size).to eq(1)
       expect(hairlines.first['class'].split).to contain_exactly('mx-3', 'my-2', 'border-cream-300')
@@ -152,7 +153,7 @@ RSpec.describe 'The rows of the sidebar inside an organisation', type: :request 
       organisation.update!(assistant_enabled: false)
       every_row_member
 
-      expect(rows(sidebar)).to eq([field, overview, notifications, messages, '|', times, meetings, people])
+      expect(rows(sidebar)).to eq([field, overview, notifications, messages, '|', projects, times, meetings, people])
     end
 
     it 'draws no hairline for a member with no row below it' do
@@ -172,23 +173,42 @@ RSpec.describe 'The rows of the sidebar inside an organisation', type: :request 
 
     # Each row below the hairline on its own: the second list stands only when one of them does,
     # so a condition left out of that test would take a member's only row away.
-    it 'draws the hairline over the times when they are the only row below it' do
+    it 'draws the hairline over the projects when they are the only row below it' do
       sign_in_member(role_with)
       ActsAsTenant.with_tenant(organisation) do
         create(:project_permission, user: user, project: project, tickets_access: 'read_only')
+      end
+
+      expect(rows(sidebar)).to eq([field, notifications, messages, '|', projects])
+    end
+
+    # The row stands for whoever gets the projects section below it: a member who reads no
+    # project and may create one has the section for its "+", and so the row.
+    it 'draws the projects row for a member who reads no project and may create one' do
+      sign_in_member(role_with(%w[projects create_new_projects]))
+
+      expect(rows(sidebar)).to eq([notifications, messages, '|', projects])
+    end
+
+    # Times without a project to read: a time permission alone opens no area of the project.
+    it 'draws the hairline over the times when they are the only row below it' do
+      sign_in_member(role_with)
+      ActsAsTenant.with_tenant(organisation) do
         create(:time_session_permission, user: user, project: project, can_view_own: true)
       end
 
       expect(rows(sidebar)).to eq([field, overview, notifications, messages, '|', times])
     end
 
-    it 'draws the hairline over the meetings when they are the only row below it' do
+    # Meetings are read through a project, and whoever reads a project has the projects row:
+    # the meetings are never alone below the hairline.
+    it 'draws the meetings below the projects for a member who reads the meetings of a project' do
       sign_in_member(role_with)
       ActsAsTenant.with_tenant(organisation) do
         create(:project_permission, user: user, project: project, tickets_access: 'read_only', meetings_access: 'read_only')
       end
 
-      expect(rows(sidebar)).to eq([field, notifications, messages, '|', meetings])
+      expect(rows(sidebar)).to eq([field, notifications, messages, '|', projects, meetings])
     end
   end
 
@@ -207,6 +227,7 @@ RSpec.describe 'The rows of the sidebar inside an organisation', type: :request 
         organisation_root_path(organisation_id: organisation.id) => 'bi-speedometer2',
         notifications_href => 'bi-bell',
         organisation_conversations_path(organisation_id: organisation.id) => 'bi-chat',
+        organisation_projects_path(organisation_id: organisation.id) => 'bi-grid',
         organisation_time_sessions_path(organisation_id: organisation.id) => 'bi-clock-history',
         organisation_meetings_path(organisation_id: organisation.id) => 'bi-chat-quote',
         organisation_people_path(organisation_id: organisation.id) => 'bi-people'
@@ -221,6 +242,8 @@ RSpec.describe 'The rows of the sidebar inside an organisation', type: :request 
       expect(block.at_css(%(a.sidebar-row[href="#{notifications_href}"] turbo-frame#nav_notifications_count))).to be_present
       expect(block.css('a.sidebar-row__across').map { |link| link['href'] })
         .to contain_exactly(all_inboxes_path, all_conversations_path, all_people_path)
+      expect(block.css('a.sidebar-row__action').map { |link| link['href'] })
+        .to eq([new_organisation_project_path(organisation_id: organisation.id)])
     end
 
     # The inbox and the conversations are two lists of one kind in two rows: the sidebar
@@ -250,6 +273,75 @@ RSpec.describe 'The rows of the sidebar inside an organisation', type: :request 
       expect(trigger['aria-expanded']).to eq('true')
       expect(trigger['class'].split).to include('sidebar-row--active')
       expect(trigger['title']).to eq("#{assistant} (⌘J)")
+    end
+  end
+
+  # The row "Projekte" names the projects and carries the way to a new one (user, 2026-12-11).
+  # Until then a label "PROJEKTE" with a + stood over the list below the rows, and the sidebar
+  # said "Projekte" twice.
+  describe 'the plus of the projects row and the line under the rows' do
+    def projects_item(doc)
+      link = rows_block(doc).at_css(%(a.sidebar-row[href="#{organisation_projects_path(organisation_id: organisation.id)}"]))
+      expect(link).to be_present
+      link.parent
+    end
+
+    def project_list(doc) = doc.at_css('#sidebar #sidebar-project-list')
+
+    %w[de en].each do |locale|
+      it "is a link of its own beside the row, named for what it creates (#{locale})" do
+        every_row_member
+
+        item = projects_item(sidebar(locale: locale))
+
+        expect(item['class'].split).to include('sidebar-item--action')
+        plus = item.css('> a.sidebar-row__action')
+        expect(plus.size).to eq(1)
+        expect(plus.first['href']).to eq(new_organisation_project_path(organisation_id: organisation.id))
+        expect([plus.first['aria-label'], plus.first['title']]).to all(eq(I18n.t('navigation.new_project', locale: locale)))
+        expect(plus.first.text.squish).to eq('')
+        expect(plus.first.at_css('i.bi-plus-lg[aria-hidden="true"]')).to be_present
+        # Beside the row's link, never inside it: a link inside a link is no valid markup.
+        expect(item.css('> a.sidebar-row a')).to be_empty
+      end
+    end
+
+    it 'is missing for a member who reads a project and may create none, whose row stands' do
+      sign_in_member(role_with)
+      ActsAsTenant.with_tenant(organisation) do
+        create(:project_permission, user: user, project: project, tickets_access: 'read_only')
+      end
+
+      doc = sidebar
+      item = projects_item(doc)
+
+      expect(item['class'].to_s.split).not_to include('sidebar-item--action')
+      expect(item.css('a').size).to eq(1)
+      expect(doc.css(%(#sidebar a[href="#{new_organisation_project_path(organisation_id: organisation.id)}"]))).to be_empty
+    end
+
+    it 'sets the projects apart with a dashed line, without a label and without a plus of their own' do
+      every_row_member
+
+      list = project_list(sidebar)
+
+      expect(list.at_css(%(li[data-project-id="#{project.id}"]))).to be_present
+      lines = list.css('hr[data-sidebar-projects-divider]')
+      expect(lines.size).to eq(1)
+      expect(lines.first['class'].split).to include('border-dashed')
+      expect(list.css('.section-label')).to be_empty
+      expect(list.css(%(a[href="#{new_organisation_project_path(organisation_id: organisation.id)}"]))).to be_empty
+      expect(list.text).not_to include(projects)
+    end
+
+    it 'draws no line for a member who reads no project and may create none' do
+      sign_in_member(role_with(%w[assistant use_assistant]))
+
+      list = project_list(sidebar)
+
+      expect(list).to be_present
+      expect(list.css('hr')).to be_empty
+      expect(list.text.squish).to eq('')
     end
   end
 

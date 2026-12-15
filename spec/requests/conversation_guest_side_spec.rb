@@ -137,7 +137,8 @@ RSpec.describe 'The side of a guest', :ci_guard, type: :request do
       # The switcher above links every organisation to its start; the overview row is not offered.
       expect(sidebar).to have_no_text(I18n.t('navigation.org_dashboard'))
       expect(sidebar).to have_no_css('#assistant-panel-trigger')
-      expect(sidebar).to have_no_text(I18n.t('navigation.projects_label'))
+      expect(sidebar).to have_no_text(I18n.t('navigation.projects'))
+      expect(sidebar).to have_no_css('[data-sidebar-projects-divider]')
       expect(response.body).not_to include('Relaunch-Zebra')
     end
 
@@ -145,7 +146,7 @@ RSpec.describe 'The side of a guest', :ci_guard, type: :request do
       sign_in ben
       get organisation_conversations_path(organisation)
 
-      expect(sidebar).to have_text(I18n.t('navigation.projects_label'))
+      expect(sidebar).to have_css("a[href='#{organisation_projects_path(organisation)}']", text: I18n.t('navigation.projects'))
       expect(sidebar).to have_css("a[href^='#{organisation_project_path(organisation, project)}']")
     end
 

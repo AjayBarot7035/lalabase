@@ -6,7 +6,7 @@ require 'rails_helper'
 # .section-label (application.tailwind.css; F51 of the Belegungstabelle,
 # doc/belegungstabelle_oberflaeche.md): small mono capitals, semibold,
 # tracking 0.14em. It names a block of a page (the head of a widget, the
-# summary in the ticket timeline) or a group of the navigation ("PROJEKTE").
+# summary in the ticket timeline) or a group of the navigation ("VERWALTUNG").
 #
 # Until 2026-11-19 every place wrote that look out by hand: seven class lists
 # and one class of its own (the people card). The widget heads still wore an
