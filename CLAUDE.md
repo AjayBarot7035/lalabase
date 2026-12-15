@@ -1348,8 +1348,11 @@ guard stood before the first reader did.
         expired one is sent again, with its mail; one that runs under an invitation an admin
         gave another role stays as it is, as it still brings the address in. A row that is
         gone once its locks are held (its invitation withdrawn meanwhile) was sent nothing:
-        the address is invited as one without a row. Under all locks another waiting row of
-        the address here is deleted (`#keep_one_row`).
+        the address is invited as one without a row. ⚠️ That is a second call of the
+        service, behind the conversation row: it asks again for the address and the
+        invitation rows the first call holds, and would wait there only for an invitation
+        an admin gave the guest role back between the two calls. Under all locks another
+        waiting row of the address here is deleted (`#keep_one_row`).
       * **Nothing else is written**: no participant row, no system entry, no live signal, no
         notification, no activity. Other open pages show the line at their next draw.
       * **The answer** is a stream into the opening that asked (`conversation_view`,

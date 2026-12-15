@@ -40,6 +40,12 @@
 # rows (both in the service), then the conversation row (the block), then the
 # rows that link them. A conversation deleted while this write waited for its
 # row is refused like one the person reads no more.
+#
+# One exception, known: the second call of the service for a row that was gone
+# runs behind the conversation row. It asks again for the address and for the
+# invitation rows the first call holds, so it waits for nobody, unless an admin
+# gave another pending invitation of the address the guest role back between
+# the two calls: that one row it would lock behind the conversation row.
 module Actors
   class InviteToConversation < BaseActor
     include ConversationWrite
@@ -79,7 +85,7 @@ module Actors
 
     # The way of a row that is sent again, or the way of an address without one. Either
     # way the service holds the address and its invitations before the block locks the
-    # conversation.
+    # conversation. (Called a second time, it finds all of them held by the first call.)
     def invite_by(row)
       way = send_again?(row) ? { renewing: row } : { emails: [@address] }
       Conversations::GuestInvitation.call(conversation: @conversation, current_user: current_user, **way) do
