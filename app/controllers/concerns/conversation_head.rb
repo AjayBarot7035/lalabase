@@ -61,16 +61,32 @@ module ConversationHead
   private
 
   # What the participants panel shows: who takes part, whom the reader may remove,
-  # whom they may add, and why a change was refused. For the panel's own answers
-  # (Organisations::ConversationParticipantsController) and for a conversation asked
-  # with people=1, which draws the panel with the page. The conversation is one found
-  # through the rule, with its people.
-  def participants_panel_locals(conversation, error: nil)
+  # whom they may add, whether they may invite an address, and why a change was
+  # refused. For the panel's own answers
+  # (Organisations::ConversationParticipantsController), the answer to an address
+  # sent from it (Organisations::ConversationInvitationsController#create) and for a
+  # conversation asked with people=1, which draws the panel with the page. The
+  # conversation is one found through the rule, with its people.
+  #
+  # `invite`: what the address form says after it was sent: `invited` (the address
+  # just invited), or `invite_error` and `invite_address` (why not, and the address
+  # as it was typed).
+  def participants_panel_locals(conversation, error: nil, **invite)
     people = conversation.people
     taking_part = people.map(&:id)
     candidates = Conversations::Recipients.for(user: current_user, organisation: current_organisation)
                                           .where.not(id: taking_part).order(:first_name, :last_name, :id).to_a
-    { people: people, creator_id: conversation.creator_id, candidates: candidates, error: error }
+    { people: people, creator_id: conversation.creator_id, candidates: candidates, error: error,
+      invitable: address_invitable?(conversation), **invite }
+  end
+
+  # The address form of the panel stands for whoever may invite into the
+  # conversation (ConversationPolicy#invite_guest?: a participant whose role takes
+  # a seat, never a guest), and for nobody in the demo. The line of an invitation
+  # that expired offers "Erneut einladen" by the same question
+  # (organisations/conversations/_waiting).
+  def address_invitable?(conversation)
+    !Lalabase::Demo.enabled? && policy(conversation).invite_guest?
   end
 
   def conversation_head(conversation)

@@ -554,9 +554,11 @@ Rails.application.routes.draw do
           get :preview, on: :member
         end
       end
-      # An invitation into the conversation that expired, sent again
-      # ("Erneut einladen", Actors::ResendConversationInvitation).
-      resources :invitations, only: [], controller: 'conversation_invitations' do
+      # An address invited into the conversation from the participants panel
+      # behind "+ Person" (`create`, Actors::InviteToConversation), and an
+      # invitation into it that expired, sent again ("Erneut einladen",
+      # Actors::ResendConversationInvitation).
+      resources :invitations, only: :create, controller: 'conversation_invitations' do
         post :resend, on: :member
       end
       # A successor proposed by an admin, decided by the person who is alone in
