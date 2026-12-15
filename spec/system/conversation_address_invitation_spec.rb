@@ -137,11 +137,13 @@ RSpec.describe 'Inviting an address from the participants panel', type: :system 
     expect(page).to have_current_path(organisation_conversations_path(organisation, conversation: conversation.id))
   end
 
-  it 'opens the reply field of somebody who was alone, without a reload' do
+  it 'opens the reply field of somebody who was alone, without a reload, with the draft that stood in it' do
     alone = conversation_of(ben)
     open_conversation(ben, of: alone)
     expect(page).to have_css('[data-conversation-alone]')
     expect(reply_field).to be_disabled
+    # A draft from before the field was locked: nobody types into a locked field.
+    page.execute_script('arguments[0].value = arguments[1]', reply_field.native, 'Entwurf von vorhin')
 
     within('[data-conversation-alone]') { click_on I18n.t('views.organisations.conversations.head.add_person_label') }
     invite_from_panel
@@ -150,11 +152,12 @@ RSpec.describe 'Inviting an address from the participants panel', type: :system 
     expect(page).to have_no_css('[data-conversation-alone]')
     expect(page).to have_no_css('fieldset[data-conversation-head-target="field"][disabled]')
     expect(reply_field).not_to be_disabled
+    expect(reply_field.value).to eq('Entwurf von vorhin')
     expect(page).to have_current_path(organisation_conversation_path(organisation, alone))
 
-    reply_field.set('Jetzt liest bald jemand mit')
-    reply_field.send_keys(:enter)
-    expect(page).to have_css('#conversation_posts [data-conversation-post-body]', text: 'Jetzt liest bald jemand mit')
+    reply_field.send_keys(', jetzt liest bald jemand mit', :enter)
+    expect(page).to have_css('#conversation_posts [data-conversation-post-body]',
+                             text: 'Entwurf von vorhin, jetzt liest bald jemand mit')
   end
 
   describe 'on a phone' do
