@@ -65,12 +65,15 @@ class Organisations::MembershipsController < Organisations::BaseController
       end
 
       warn_if_guest_ceiling_exceeded(@membership.user)
-      destination = if @membership.user_id == current_user.id
-                      @membership.active? ? organisation_memberships_path(current_organisation) : select_organisation_path
-                    else
-                      organisation_memberships_path(current_organisation, **helpers.membership_list_params)
-                    end
-      if @membership.user_id != current_user.id && helpers.membership_list_params[:membership_id] == @membership.id
+      list_params = helpers.membership_list_params
+      if @membership.user_id == current_user.id
+        destination = @membership.active? ? organisation_memberships_path(current_organisation) : select_organisation_path
+      else
+        destination = organisation_memberships_path(current_organisation, **list_params)
+        # The open panel confirms its own change beside the field that made it.
+        panel_open = list_params[:membership_id] == @membership.id
+      end
+      if panel_open
         flash[:success] = saved_message(attributes)
       else
         flash[:notice] = t('flash.memberships.updated')
@@ -125,7 +128,7 @@ class Organisations::MembershipsController < Organisations::BaseController
   def load_activity_history
     return redirect_to organisation_memberships_path(current_organisation), alert: t('flash.user_activities.no_view_permission') unless policy(current_membership).manage?
 
-    @membership = policy_scope(Membership).find_by(user_id: params.permit(:user_id)[:user_id])
+    @membership = policy_scope(Membership).includes(:role, user: { avatar_attachment: :blob }).find_by(user_id: params.permit(:user_id)[:user_id])
     return redirect_to organisation_memberships_path(current_organisation), alert: t('flash.user_activities.not_member') unless @membership
 
     @activity_history = MembershipActivityQuery.new(membership: @membership, filters: params.permit(*MembershipActivityQuery::FILTERS))

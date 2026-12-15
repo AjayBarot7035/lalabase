@@ -467,7 +467,6 @@ en:
       option_not_found: "Option not found."
       options_merged: "Option \"%{source}\" was merged into \"%{target}\". %{count} %{tickets} updated."
     user_activities:
-      user_not_found: "User not found."
       no_view_permission: "You do not have permission to view these activities."
       not_member: "This user is not a member of the organisation."
     activities:

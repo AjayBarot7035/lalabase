@@ -7,7 +7,7 @@ class MembershipActivityQuery
   attr_reader :filters
 
   def initialize(membership:, filters:)
-    @scope = UserActivity.where(user_id: membership.user_id, organisation_id: membership.organisation_id)
+    @scope = UserActivity.for_user(membership.user_id).for_organisation(membership.organisation_id)
     @filters = filters.to_h.symbolize_keys.compact_blank
   end
 
@@ -36,15 +36,15 @@ class MembershipActivityQuery
   end
 
   def logins
-    @scope.for_action('login').count
+    @scope.for_action(UserActivity::ACTIONS[:login]).count
   end
 
   def last_login
-    @scope.for_action('login').maximum(:created_at)
+    @scope.for_action(UserActivity::ACTIONS[:login]).maximum(:created_at)
   end
 
   def failed_logins
-    @scope.for_action('login_failed').where(created_at: 24.hours.ago..).count
+    @scope.for_action(UserActivity::ACTIONS[:login_failed]).where(created_at: 24.hours.ago..).count
   end
 
   private
