@@ -164,7 +164,7 @@ Directory overview (selection):
   conversation row lock first and asking `ConversationPolicy` again under it (order and rules: root
   `CLAUDE.md`, conversation section). Lock, question, live signal and the wording of a refusal
   are ONE module since 2026-12-12, `actors/conversation_write.rb` (`under_conversation_lock`,
-  `signal_open_pages`, `refuse!`), which the ten actors that lock its row include; it is no actor
+  `signal_open_pages`, `refuse!`), which the actors that lock its row include; it is no actor
   and owns no step of the template (the contract guard names it in `shared_modules`). The step
   that makes somebody a participant is `conversations/begin_participation.rb` (the system entry,
   the row with the read mark at it, the kept inbox row read; nil for somebody who has a row),
@@ -175,11 +175,15 @@ Directory overview (selection):
   conversation's, and only into the conversations whose period still ran). `start_conversation`
   also invites addresses through `conversations/guest_invitation.rb` (`.call` with a block: the
   invitations taken and locked before it, the block saves and locks the conversation, the link
-  rows after it, the mail after the outermost commit; it raises outside a transaction; a later
-  actor that invites into a conversation that exists calls it the same way), and
-  `resend_conversation_invitation` sends one again in one conversation (`renewing:`; the address
+  rows after it, the mail after the outermost commit; it raises outside a transaction).
+  `invite_to_conversation` (since 2026-12-15) calls it the same way for one address sent from
+  the participants panel of a conversation that exists: its block locks the conversation row and
+  asks `ConversationPolicy#invite_guest?` again there, an address the conversation waits for
+  already keeps its one row (a running period starts again, an expired one goes the way of
+  `renewing:`), and nothing of the conversation is written. `resend_conversation_invitation`
+  sends one again in one conversation (`renewing:`; the address
   and the invitation locked, no conversation; rules: root `CLAUDE.md`, "Inviting an address").
-  Both put their mails on the queue through `conversations/invitation_mails.rb`, after the commit:
+  All three put their mails on the queue through `conversations/invitation_mails.rb`, after the commit:
   a mail that cannot be queued is reported, never raised into the written conversation.
   `request_conversation_handover` (since 2026-12-09) writes one inbox row for a member, reads no
   conversation, asks `MembershipPolicy#request_handover?` again under a lock of the member's row,

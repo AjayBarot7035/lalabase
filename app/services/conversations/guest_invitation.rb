@@ -3,9 +3,11 @@
 # Invites people by address into a conversation, as guests of its organisation:
 # somebody without an account (or with one the inviter cannot see) is answered
 # in a conversation by inviting them, and takes part from the moment they
-# accept (Actors::AcceptInvitation, Conversations::JoinByInvitation). Also sends
-# such an invitation again in one conversation ("Erneut einladen",
-# Actors::ResendConversationInvitation).
+# accept (Actors::AcceptInvitation, Conversations::JoinByInvitation). Called with
+# the addresses of a new conversation (Actors::StartConversation) and with one
+# address for a conversation that exists (Actors::InviteToConversation, the
+# participants panel behind "+ Person"). Also sends such an invitation again in
+# one conversation ("Erneut einladen", Actors::ResendConversationInvitation).
 #
 #   Conversations::GuestInvitation.call(conversation:, emails:, current_user:) do
 #     # ... save and lock the conversation ...

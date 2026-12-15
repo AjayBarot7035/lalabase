@@ -11,9 +11,10 @@
 # reply, a page of older or newer posts, the list above the organisations and
 # its lane): the line of a day is compared as the server wrote it
 # (conversation_days_controller.js), and two answers in two zones would split a
-# day in two. So does the answer that draws the line of a waiting invitation
-# again (Organisations::ConversationInvitationsController#resend): the page
-# names the end of the period in this zone, and the answer names it again.
+# day in two. So do the answers that draw the line of a waiting invitation
+# again (Organisations::ConversationInvitationsController: an address sent from
+# the participants panel, and "Erneut einladen"): the page names the end of the
+# period in this zone, and the answer names it again.
 #
 # Only these pages: the rest of the application still shows its times in the
 # zone of the application (UTC).
