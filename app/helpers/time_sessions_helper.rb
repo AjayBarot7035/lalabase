@@ -213,40 +213,15 @@ module TimeSessionsHelper
                          'border border-cream-300 bg-cream-50 text-cream-700 ' \
                          'hover:bg-cream-100 hover:border-cream-400 transition-colors'
 
-  # The CHOICE surfaces of the filter line (Handout §3.2).
-  #
-  # ⚠️ Their own map, NOT PILL_STATES. The two rows say different things and say
-  # them differently: a status pill is a SWITCH whose fill means on, a choice
-  # surface asks "which one".
-  #
-  # ⚠️ The grounds were inverted once before, on 02.09.2026, when the filter
-  # PANEL went light: the narrowing pill took a white ground with a firm dark
-  # ring, the resting one the tinted fill. That reading is now turned back, and
-  # not as a matter of taste - the filter zone became a white STRIPE
-  # (surface-raised, see the wrapper in time_sessions/index.html.erb), and on
-  # white the old map inverts itself: a white "narrowing" pill dissolves into
-  # the ground while the pills that narrow NOTHING become the loudest things in
-  # the zone. Exactly the signal the row exists to carry, lost the other way
-  # round.
-  #
-  # So: tint means SELECTED, here and nowhere else in the zone. A narrowing pill
-  # wears the tinted fill and a little more weight; a resting one wears no fill
-  # at all and lets its chevron say that it opens. The ink outline is not used
-  # here - that one belongs to the main action.
-  #
-  # ⚠️ "alle Projekte", "alle Bezüge", "alle Abrechnungen" and the period "alles"
-  # are NOT narrowing and wear no fill. That is the same question
-  # time_filter_active_count asks, one layer up.
+  # Both time lists sit on cream-50, with the filter rows on cream-100.
+  # Only choices that narrow the results use the stronger cream-200 fill.
   CHOICE_BASE = 'inline-flex items-center gap-2 px-[11px] py-1.5 rounded-lg ' \
                 'text-[13px] transition-colors ' \
                 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink focus-visible:-outline-offset-2'
 
   CHOICE_STATES = {
-    # not narrowing: no fill on the stripe, the chevron carries "openable"
     open: 'text-cream-800 hover:bg-cream-100',
-    # narrowing: the tinted fill, medium weight. Tint = selected.
     active: 'bg-cream-200 text-cream-900 font-medium',
-    # cannot be chosen at all: the palest fill and the quietest word
     empty: 'bg-cream-100 text-cream-500 cursor-default'
   }.freeze
 

@@ -2,6 +2,7 @@ import { Controller } from "@hotwired/stimulus"
 import Sortable from "sortablejs"
 import { availableWidth, fitCount, fullModeWidth } from "column_picker/fit"
 import { chosenKeys } from "column_picker/order"
+import { MIN_LIST_PX } from "lane/meeting_panel_stage"
 
 // The column picker of the ticket list (doc/spaltenwahl_plan.md, S2 and S3),
 // mounted on the list page's wrapper so it reaches the grid, the panel
@@ -577,6 +578,15 @@ export default class extends Controller {
     const styles = getComputedStyle(grid)
     const gap = parseFloat(styles.columnGap) || 0
     if (grid.classList.contains("hide-content")) return Math.max(0, grid.clientWidth - gap)
+
+    // The selection lane has its own width. During the slide columnGap is
+    // still changing, so use the final gutter and keep the list's minimum.
+    const fixedLane = parseFloat(styles.getPropertyValue("--fixed-lane-width"))
+    if (fixedLane) {
+      const gutter = parseFloat(styles.getPropertyValue("--lane-gap"))
+      const listMin = parseFloat(styles.getPropertyValue("--list-min")) || MIN_LIST_PX
+      return Math.max(listMin, grid.clientWidth - gutter - fixedLane)
+    }
 
     const split = styles.getPropertyValue("--list-split").trim()
     return split.endsWith("px") ? parseFloat(split) : null

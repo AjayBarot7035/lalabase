@@ -12,12 +12,6 @@ export default class extends Controller {
                    "selectionTotal",
                    "alreadyPanel", "alreadySummary", "alreadyList",
                    "newGroupField"]
-  // What "closed" means is declared in the markup, not here: the panel has to be
-  // rendered closed before any JavaScript runs, so the class list exists there
-  // anyway, and a second copy in this file would be the one that goes stale. The
-  // panel comes in from the bottom on a phone and from the right on a wide
-  // screen, which is why this is a LIST and not one class.
-  static classes = ["closed"]
   // Who is looking. sessionStorage outlives a sign-out in the same tab, so the
   // selection is filed under the reader as well as the path.
   static values = { scope: String }
@@ -99,18 +93,12 @@ export default class extends Controller {
     }
   }
 
-  // One tick applied everywhere it matters: the Map entry and the row tint.
-  // toggleMaster, toggleSelection and toggleGroup used to repeat this by hand,
-  // in lockstep — the third copy is what this method replaces.
   applySelection(checkbox, isChecked) {
     if (isChecked) {
       this.selection.set(checkbox.value, this.entryFor(checkbox))
     } else {
       this.selection.delete(checkbox.value)
     }
-    const row = this._findRow(checkbox)
-    if (!row) return
-    if (isChecked) { row.dataset.selected = 'true' } else { delete row.dataset.selected }
   }
 
   // Split by "is this already in the billing we are assigning to". Two lists,
@@ -136,81 +124,50 @@ export default class extends Controller {
     // has selected anything.
     if (this.selection.size === 0 && this.checkboxTargets.every(box => !box.checked)) return
 
+    // Refresh the billing and minutes from newly loaded rows.
     this.checkboxTargets.forEach(checkbox => {
-      const selected = this.selection.has(checkbox.value)
-      checkbox.checked = selected
-      // A booking somebody billed in the meantime is no longer selectable, and a
-      // disabled checkbox is how the page says so. Keeping it would send an id
-      // the server refuses for the whole batch.
-      if (selected && checkbox.disabled) {
-        this.selection.delete(checkbox.value)
-        checkbox.checked = false
-        return
-      }
-      // Refresh the stored entry from the FRESH row: a colleague may have moved
-      // this booking into a billing since it was ticked, and a stale groupId
-      // would list it as about-to-be-taken-over and count its minutes into a
-      // total that already holds them — the double count this panel prevents.
-      if (selected) this.selection.set(checkbox.value, this.entryFor(checkbox))
-      const row = this._findRow(checkbox)
-      if (row) {
-        if (selected) { row.dataset.selected = 'true' } else { delete row.dataset.selected }
-      }
+      if (this.selection.has(checkbox.value)) this.applySelection(checkbox, true)
     })
-    this.syncGroupCheckboxes()
     this.updateUI()
   }
 
   toggleMaster(event) {
-    const isChecked = event.target.checked
-    this.checkboxTargets.forEach(checkbox => {
-      checkbox.checked = isChecked
-      this.applySelection(checkbox, isChecked)
-    })
-    // Sync group checkboxes
-    this.groupCheckboxTargets.forEach(gc => gc.checked = isChecked)
+    this.checkboxTargets.forEach(checkbox => this.applySelection(checkbox, event.target.checked))
     this.updateUI()
   }
 
   toggleSelection(event) {
-    const checkbox = event.target
-    this.applySelection(checkbox, checkbox.checked)
-    // Uncheck master if not all are selected
-    if (!checkbox.checked && this.hasMasterCheckboxTarget) {
-      this.masterCheckboxTarget.checked = false
-    }
+    this.applySelection(event.target, event.target.checked)
     this.updateUI()
   }
 
   toggleGroup(event) {
-    const groupCheckbox = event.target
-    const isChecked = groupCheckbox.checked
+    const group = groupFrom(event.target)
+    if (!group) return
 
-    const groupContainer = groupFrom(groupCheckbox)
-
-    if (!groupContainer) return
-
-    checkboxesIn(groupContainer).forEach(checkbox => {
-      if (!checkbox.disabled) {
-        checkbox.checked = isChecked
-        this.applySelection(checkbox, isChecked)
-      }
-    })
-
+    checkboxesIn(group).forEach(checkbox => this.applySelection(checkbox, event.target.checked))
     this.updateUI()
   }
 
   updateUI() {
     const count = this.selection.size
 
-    // Show/hide action bar based on selection (offcanvas animation)
-    if (this.hasActionBarTarget) {
-      if (count > 0) {
-        this.actionBarTarget.classList.remove(...this.closedClasses)
-      } else {
-        this.actionBarTarget.classList.add(...this.closedClasses)
-      }
-    }
+    // The table and phone cards each render a checkbox for the same booking.
+    // Keep both copies and their group highlights in sync with the lane.
+    const boxes = this.checkboxTargets
+    boxes.forEach(checkbox => {
+      const selected = this.selection.has(checkbox.value)
+      checkbox.checked = selected
+      const row = rowFrom(checkbox)
+      if (!row) return
+      if (selected) { row.dataset.selected = 'true' } else { delete row.dataset.selected }
+    })
+    this.syncGroupCheckboxes()
+
+    // One state drives both the desktop lane and the mobile sheet, including
+    // whether the controls can receive focus while off screen.
+    if (this.hasActionBarTarget) this.actionBarTarget.inert = count === 0
+    if (!count && this.minimized) this.toggleMinimize()
 
     this.renderSelection()
     // One seam: every path that changes the selection ends here. Serialised only
@@ -224,9 +181,9 @@ export default class extends Controller {
     // Update master checkbox state. Compared against what is RENDERED on
     // purpose: "all" means the rows in front of the reader, and a selection
     // carried over from another page must not leave it ticked here.
-    if (this.hasMasterCheckboxTarget && this.checkboxTargets.length > 0) {
-      const allChecked = this.checkboxTargets.every(cb => cb.checked)
-      const someChecked = this.checkboxTargets.some(cb => cb.checked)
+    if (this.hasMasterCheckboxTarget && boxes.length > 0) {
+      const allChecked = boxes.every(cb => cb.checked)
+      const someChecked = boxes.some(cb => cb.checked)
       
       this.masterCheckboxTarget.checked = allChecked
       this.masterCheckboxTarget.indeterminate = someChecked && !allChecked
@@ -254,11 +211,7 @@ export default class extends Controller {
     // assignment is a guaranteed no-op, and an enabled button promising one is
     // worse than a disabled one explaining itself through the second list.
     const moving = this.partitionedSelection().taken.length
-    const shouldBeEnabled = isValid && moving > 0
-    this.submitButtonTarget.disabled = !shouldBeEnabled
-    this.submitButtonTarget.classList.toggle('opacity-50', !shouldBeEnabled)
-    this.submitButtonTarget.classList.toggle('cursor-not-allowed', !shouldBeEnabled)
-    this.submitButtonTarget.classList.toggle('pointer-events-none', !shouldBeEnabled)
+    this.submitButtonTarget.disabled = !isValid || moving === 0
 
     this.renderBillingResult()
   }
@@ -609,15 +562,6 @@ export default class extends Controller {
     if (!id) return
 
     this.selection.delete(id)
-    this.checkboxTargets.forEach(checkbox => {
-      if (checkbox.value !== id) return
-      checkbox.checked = false
-      const row = this._findRow(checkbox)
-      if (row) delete row.dataset.selected
-    })
-    this.syncGroupCheckboxes()
-    if (this.hasMasterCheckboxTarget) this.masterCheckboxTarget.checked = false
-
     // Where the keyboard goes next. The button that was just pressed is about to
     // be replaced, and without this the focus falls back to the document: a
     // reader removing three rows would have to find their way back three times.
@@ -672,24 +616,8 @@ export default class extends Controller {
   }
 
   cancelBulkAssignment() {
-    // Clear all selections
-    this.checkboxTargets.forEach(checkbox => {
-      checkbox.checked = false
-      const row = this._findRow(checkbox)
-      if (row) delete row.dataset.selected
-    })
-    this.groupCheckboxTargets.forEach(gc => gc.checked = false)
     this.selection.clear()
-    // The target too. Closing the panel and opening it again used to bring back
-    // the billing picked last time, over a selection that no longer existed.
     this.clearTarget()
-    this.minimized = false
     this.updateUI()
-  }
-
-  // The booking element that carries the selection tint. Its marker is ours, so
-  // a wrapper somebody adds cannot change what gets selected.
-  _findRow(checkbox) {
-    return rowFrom(checkbox)
   }
 }

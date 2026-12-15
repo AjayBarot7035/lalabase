@@ -223,7 +223,7 @@ RSpec.describe 'Organisations::TimeSessions table', type: :request do
 
       expect(markup).to include('fixed inset-x-0 bottom-0')
       expect(markup).to include('lg:sticky')
-      expect(markup).to include('lg:w-[420px]')
+      expect(markup).to include('lg:top-0')
     end
 
     # The phone's bottom navigation sits at z-mobile-nav (80) and floats exactly
@@ -254,18 +254,15 @@ RSpec.describe 'Organisations::TimeSessions table', type: :request do
       expect(classes).not_to include('overflow-y-auto')
     end
 
-    # What makes it a LANE and not a layer: the frame is a flex column that gives
-    # way, and the panel is its sibling AFTER it. Rendered before the frame it
-    # would sit on the left; positioned absolutely it would cover the rows the
-    # reader has just ticked, which is what it did until 30.08.2026.
-    it 'follows the list inside a flex row, so the list gives way for it' do
+    it 'docks beside the whole list, including its heading and filters' do
       book(30, ticket: ticket_with('Irgendwas'))
 
-      get_list
-      body = response.body
-
-      expect(body).to include('lg:flex lg:items-start lg:gap-6')
-      expect(body.index('id="time_sessions_list_frame"')).to be < body.index('<div id="bulk-action-bar"')
+      lane = panel_node
+      list = lane.previous_element
+      expect(lane.parent.classes).to include('time-list-layout')
+      expect(list.at_css('h1')).to be_present
+      expect(list.at_css('#searchInput')).to be_present
+      expect(list.at_css('#time_sessions_list_frame')).to be_present
     end
 
     # The panel and its controller sit AROUND the frame, not inside it. Inside,
@@ -623,20 +620,13 @@ RSpec.describe 'Organisations::TimeSessions table', type: :request do
       expect(action).to include('change->time-session-bulk#chooseBilling')
     end
 
-    # The class list lives twice on purpose: the Stimulus classes API owns what
-    # "closed" means, and the panel must ALSO render closed before any JavaScript
-    # runs or it flashes across the page on load. Deliberate duplication, checked
-    # rather than hoped for: if the two drift, the panel opens on page load or
-    # never closes, and neither raises anything.
-    it 'renders closed in exactly the classes the controller will toggle' do
+    it 'starts closed to keyboard and pointer and names the region with its heading' do
       book(30, ticket: ticket_with('Irgendwas'))
 
-      get_list
-      declared = response.body[/data-time-session-bulk-closed-class="([^"]*)"/, 1].to_s.split
-      rendered = panel[/class="([^"]*)"/m, 1].to_s.split
-
-      expect(declared).to contain_exactly('translate-y-full', 'lg:hidden')
-      expect(rendered).to include(*declared)
+      lane = panel_node
+      expect(lane.key?('inert')).to be(true)
+      expect(lane['role']).to eq('region')
+      expect(lane['aria-labelledby']).to eq(lane.at_css('h2')['id'])
     end
   end
 
@@ -687,10 +677,8 @@ RSpec.describe 'Organisations::TimeSessions table', type: :request do
   describe 'the master checkbox' do
     let(:word) { I18n.t('views.organisations.time_sessions.index_table.select_all') }
 
-    # The header line of a month: only spans inside it, so the first closing div
-    # is its own.
     def month_header
-      desktop[%r{<div class="flex items-baseline gap-3\.5 px-\[var\(--row-inset\)\] pb-1\.5">.*?</div>}m]
+      Nokogiri::HTML(desktop).at_css('#time_sessions_body > div > .time-row-columns:first-child')
     end
 
     # ⚠️ This moved out to a labelled row above the table for one commit and came
@@ -713,7 +701,7 @@ RSpec.describe 'Organisations::TimeSessions table', type: :request do
 
       get_list
 
-      expect(month_header).to include('data-time-session-bulk-target="masterCheckbox"')
+      expect(month_header.at_css('span:first-child > [data-time-session-bulk-target="masterCheckbox"]')).to be_present
     end
 
     # One control for the whole table, so the second month must NOT grow a second

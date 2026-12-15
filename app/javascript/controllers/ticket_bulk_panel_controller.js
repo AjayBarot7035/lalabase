@@ -628,8 +628,9 @@ export default class extends Controller {
       button.className = `tbp-chip tbp-chip--${kind}`
       button.dataset.value = value
       button.dataset.action = "click->ticket-bulk-panel#dropValue"
-      button.title = removeLabel
-      button.textContent = `${sign} ${labels.get(value) || value}`
+      const label = labels.get(value) || value
+      button.title = `${label} – ${removeLabel}`
+      button.textContent = `${sign} ${label}`
       chips.appendChild(button)
     }
     entry.add.forEach((value) => chip(value, "+", "add"))

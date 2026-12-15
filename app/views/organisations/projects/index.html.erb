@@ -3,7 +3,7 @@
     compared down the page (the class "Full" of the widths). The head is the shared
     title box with the square primary "+", then the bar of the ticket list as on
     "Personen": the tabs with their counts, the search at the right end. The ground
-    is that of the lists (views.css, main:has(.projects-page)).
+    is that of the lists (layout.css, main:has(.list-page)).
     A tab and a column head are full visits; the search reloads only the list frame
     and writes itself into the address (turbo_action: replace), and the frame's
     answer draws the tabs again, whose links carry the term (_list).
@@ -11,7 +11,7 @@
     archived tab (_archived_table): its own pages, their tables and filters are
     reached through the name of the row. %>
 <% list_url = organisation_projects_path(current_organisation) %>
-<div class="projects-page" data-projects-page>
+<div class="list-page" data-projects-page>
   <%= render NeoOrganisationHeaderComponent.new(title: t('views.organisations.projects.index.title')) do |box| %>
     <% if policy(Project).create? %>
       <% box.with_title_action do %>

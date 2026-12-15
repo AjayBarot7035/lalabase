@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { runInNewContext } from "node:vm"
 import { availableWidth, fitCount, fullModeWidth } from "../../../app/javascript/lib/column_picker/fit.js"
+import { MIN_LIST_PX } from "../../../app/javascript/lib/lane/meeting_panel_stage.js"
 
 // Exercise the actual controller with measured DOM values. Its imports are
 // supplied by Rails' importmap in the browser, so provide them here for Node.
@@ -98,4 +99,42 @@ test("saving an empty pin selection explicitly clears the final pin", async () =
     assert.deepEqual(request.body.getAll("pins[]"), pins.length ? pins : [""])
     assert.equal(reloads, 1)
   }
+})
+
+// The list's target width beside the lane (targetListWidth). The selection lane of the ticket
+// list is a fixed width (layout.css, --fixed-lane-width): the list gets what it leaves after the
+// final gutter, never less than its minimum. columnGap is still easing during the slide and
+// --list-split is the saved split of a ticket, so neither may decide this width.
+function laneWidth({ width, classes = [], props = {}, columnGap = "0px" }) {
+  const grid = { clientWidth: width, classList: { contains: (name) => ["layout--lane", ...classes].includes(name) } }
+  const Controller = runInNewContext(`${source}\nColumnPickerController`, {
+    Controller: class {}, MIN_LIST_PX,
+    getComputedStyle: () => ({ columnGap, getPropertyValue: (name) => props[name] ?? "" })
+  })
+  const controller = new Controller()
+  controller.hasGridTarget = true
+  controller.gridTarget = grid
+  return controller.targetListWidth()
+}
+
+const fixedLane = { "--fixed-lane-width": "384px", "--lane-gap": "24px", "--list-min": "320px", "--list-split": "700px" }
+
+test("beside the fixed selection lane the list takes the rest after the final gutter", () => {
+  assert.equal(laneWidth({ width: 1200, props: fixedLane, columnGap: "13px" }), 792)
+})
+
+test("beside the fixed selection lane the list keeps its minimum at the boundary", () => {
+  for (const [width, expected] of [[727, 320], [728, 320], [729, 321]]) {
+    assert.equal(laneWidth({ width, props: fixedLane }), expected, `grid width ${width}`)
+  }
+})
+
+test("without --list-min the fixed lane falls back to the stylesheet's list minimum", () => {
+  const { "--list-min": _, ...withoutMinimum } = fixedLane
+  assert.equal(laneWidth({ width: 600, props: withoutMinimum }), MIN_LIST_PX)
+})
+
+test("a shut lane and a ticket's split keep their own widths", () => {
+  assert.equal(laneWidth({ width: 1200, classes: ["hide-content"], props: fixedLane, columnGap: "24px" }), 1176)
+  assert.equal(laneWidth({ width: 1200, props: { "--list-split": "700px", "--lane-gap": "24px" } }), 700)
 })

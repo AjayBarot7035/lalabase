@@ -92,8 +92,6 @@ module ShadowLevels
     'app/views/organisations/ticket_attribute_definitions/merge_option.html.erb' => 1,
     'app/views/organisations/tickets/_detail_settings_modal.html.erb' => 1,
     'app/views/organisations/tickets/_timeline_frame_content.html.erb' => 1,
-    'app/views/organisations/time_sessions/_bulk_action_bar.html.erb' => 1,
-    'app/views/organisations/time_sessions/index.html.erb' => 1,
     'app/views/shared/_brand_mark.html.erb' => 1, # the logo tile, as on the website; not a token
     'app/views/shared/_pagination_nav.html.erb' => 2,
     'app/views/shared/_pagination_nav_compact.html.erb' => 2
