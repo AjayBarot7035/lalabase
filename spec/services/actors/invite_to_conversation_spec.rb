@@ -91,11 +91,14 @@ RSpec.describe Actors::InviteToConversation, :ci_guard, type: :service do
     end
 
     it 'writes no post, no entry, no signal, no notification and no activity' do
+      activities = Activity.unscoped.count
+
       invite
 
       expect(ConversationPost.where(conversation_id: conversation.id).pluck(:system_event)).to eq([nil])
       expect(Conversations::LiveSignal).not_to have_received(:call)
       expect(Notification.unscoped.where(notifiable: conversation)).to be_empty
+      expect(Activity.unscoped.count).to eq(activities)
     end
 
     it 'lets somebody who was alone write again: an invitation that runs is somebody else' do
