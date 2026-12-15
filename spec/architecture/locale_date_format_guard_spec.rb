@@ -82,7 +82,6 @@ RSpec.describe 'locale date format guard' do
       'app/components/neo_activity_timeline_component.rb' => 1,
       'app/components/neo_time_session_component.rb' => 1,
       'app/components/objekt_navigation_component.html.erb' => 1,
-      'app/components/overview/projects_table_component.html.erb' => 1,
       'app/helpers/application_helper.rb' => 3,
       'app/helpers/tickets_helper.rb' => 4,
       'app/views/organisations/codebase_import_files/_import_files_table.html.erb' => 1,

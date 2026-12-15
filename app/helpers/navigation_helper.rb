@@ -349,6 +349,13 @@ module NavigationHelper
     TIMES_TAB_CONTROLLERS.include?(controller_name)
   end
 
+  # True on the list of all projects alone (organisations/projects#index), the page behind the
+  # sidebar's "Projekte" and the phone's projects tab. Inside a project the open project is
+  # marked in the project list instead, and two marked rows would name two places.
+  def projects_list_active?
+    controller_name == 'projects' && action_name == 'index'
+  end
+
   # True on "Alle Meetings" and on the glossary (MEETINGS_SECTION_CONTROLLERS).
   def meetings_section_active?
     MEETINGS_SECTION_CONTROLLERS.include?(controller_name)

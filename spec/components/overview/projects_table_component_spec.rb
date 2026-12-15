@@ -22,16 +22,11 @@ RSpec.describe Overview::ProjectsTableComponent, type: :component do
     expect(build_component.should_render?).to be true
   end
 
-  describe '#show_billing? (gates the billing-hours columns)' do
-    it 'shows the billing columns for a viewer with time access in some project' do
-      allow(Current).to receive(:area_access_anywhere?).with(user, organisation, :time_sessions, :read).and_return(true)
-      expect(build_component.send(:show_billing?)).to be true
-    end
+  # The rule itself is the row's: '.hours_column?' in spec/components/projects/table_row_component_spec.rb.
+  it 'asks the row whether to draw the column of the hours' do
+    allow(Projects::TableRowComponent).to receive(:hours_column?).with(user: user, organisation: organisation).and_return(true)
 
-    it 'hides them for a viewer without time access anywhere' do
-      allow(Current).to receive(:area_access_anywhere?).with(user, organisation, :time_sessions, :read).and_return(false)
-      expect(build_component.send(:show_billing?)).to be false
-    end
+    expect(build_component.send(:hours_column?)).to be true
   end
 
   it 'shows the empty state when the portfolio is empty' do
@@ -42,8 +37,9 @@ RSpec.describe Overview::ProjectsTableComponent, type: :component do
 
   # Rows as DailyBriefing#projects_overview hands them over.
   def overview_row(project, open: 0, overdue: 0, unbilled: 0.0, unread: 0, last_activity_at: nil, open_moved_at: nil)
-    { project: project, open_count: open, overdue_count: overdue, unbilled_hours: unbilled,
-      unread_count: unread, last_activity_at: last_activity_at, open_moved_at: open_moved_at }
+    Projects::Portfolio::Row.new(project: project, open_count: open, overdue_count: overdue, unbilled_hours: unbilled,
+                                 unread_count: unread, last_activity_at: last_activity_at,
+                                 open_moved_at: open_moved_at, inactive_statuses: [])
   end
 
   # NOTE: the populated-table render (links) uses URL route helpers, which are order-dependently
@@ -59,33 +55,6 @@ RSpec.describe Overview::ProjectsTableComponent, type: :component do
     expect(c.send(:total_open)).to eq(6)
     expect(c.send(:total_overdue)).to eq(3)
     expect(c.send(:total_unbilled)).to eq(4.0)
-  end
-
-  # Stale = open tickets AND none of them moved for STALE_DAYS days; a project without open tickets
-  # is never stale, however old its last activity, and a closed ticket that moved does not count.
-  describe '#stale?' do
-    let(:project) { create(:project, organisation: organisation) }
-
-    def stale?(**)
-      build_component.send(:stale?, overview_row(project, **))
-    end
-
-    it 'marks open tickets that did not move for longer than STALE_DAYS' do
-      expect(stale?(open: 1, open_moved_at: (described_class::STALE_DAYS + 1).days.ago)).to be true
-    end
-
-    it 'marks open tickets whose project saw a closed ticket move since' do
-      expect(stale?(open: 1, open_moved_at: (described_class::STALE_DAYS + 1).days.ago, last_activity_at: 1.day.ago))
-        .to be true
-    end
-
-    it 'does not mark open tickets that moved just inside STALE_DAYS' do
-      expect(stale?(open: 1, open_moved_at: (described_class::STALE_DAYS - 1).days.ago)).to be false
-    end
-
-    it 'does not mark a project without open tickets' do
-      expect(stale?(open: 0, last_activity_at: 1.year.ago)).to be false
-    end
   end
 
   # The selection filter runs in-memory over the (already policy-scoped) briefing rows: it can only
@@ -106,7 +75,7 @@ RSpec.describe Overview::ProjectsTableComponent, type: :component do
     end
 
     def projects_in(component)
-      component.send(:project_rows).map { |r| r[:project] }
+      component.send(:project_rows).map(&:project)
     end
 
     before do
@@ -205,17 +174,17 @@ RSpec.describe Overview::ProjectsTableComponent, type: :component do
 
       it 'wires a stored selected mode + project_ids into the filter' do
         comp = built('key' => 'projects_table', 'mode' => 'selected', 'project_ids' => [beta.id])
-        expect(comp.send(:project_rows).map { |r| r[:project] }).to eq([beta])
+        expect(comp.send(:project_rows).map(&:project)).to eq([beta])
       end
 
       it 'wires a stored with_entries mode into the filter' do
         comp = built('key' => 'projects_table', 'mode' => 'with_entries')
-        expect(comp.send(:project_rows).map { |r| r[:project] }).to eq([alpha, beta])
+        expect(comp.send(:project_rows).map(&:project)).to eq([alpha, beta])
       end
 
       it 'wires a default (modeless) stored widget to the unfiltered table' do
         comp = built('key' => 'projects_table')
-        expect(comp.send(:project_rows).map { |r| r[:project] }).to eq([alpha, beta, gamma])
+        expect(comp.send(:project_rows).map(&:project)).to eq([alpha, beta, gamma])
       end
     end
   end

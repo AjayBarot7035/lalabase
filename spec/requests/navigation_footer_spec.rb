@@ -10,9 +10,9 @@ require 'rails_helper'
 # Why:  Pins the footer declutter DECISION POINTS so a regression breaks a test:
 #         - help collapsed into an icon-only "?" (still reachable via title/aria-label,
 #           still org-INDEPENDENT: present on the cockpit too);
-#         - "Neues Projekt" lives in the project list, NOT in the footer anymore,
-#           and stays behind the ProjectPolicy#create? gate; since the label row
-#           (mock 04.09.) it is the icon-only + next to the PROJEKTE caption;
+#         - "Neues Projekt" is NOT in the footer anymore and stays behind the
+#           ProjectPolicy#create? gate; since 2026-12-11 it is the icon-only + at the
+#           end of the row "Projekte" (before: behind the PROJEKTE caption, which went);
 #         - with zero projects a first-run CTA renders IN ADDITION — the sidebar
 #           is the only entry point for the very first project, and a bare +
 #           alone would be an easily missed dead end.
@@ -62,16 +62,18 @@ RSpec.describe 'Sidebar footer navigation', type: :request do
       expect(page_doc.find(help_link_css).text.strip).to eq('')
     end
 
-    it 'offers "Neues Projekt" exactly once — the + behind the PROJEKTE label' do
+    it 'offers "Neues Projekt" exactly once: the + at the end of the row "Projekte"' do
       expect(page_doc).to have_css(
-        "#sidebar-project-list a[href='#{new_project_href}'][title='#{I18n.t('navigation.new_project')}']" \
-        "[aria-label='#{I18n.t('navigation.new_project')}']"
+        "#sidebar li.sidebar-item--action > a.sidebar-row__action[href='#{new_project_href}']" \
+        "[title='#{I18n.t('navigation.new_project')}'][aria-label='#{I18n.t('navigation.new_project')}']"
       )
       expect(page_doc).to have_css("a[href='#{new_project_href}']", count: 1)
       # Icon-only: the accessible name lives in the attributes, not in link text.
       expect(page_doc.find("a[href='#{new_project_href}']").text.strip).to eq('')
-      # The section label above the list names it.
-      expect(response.body).to include(I18n.t('navigation.projects_label'))
+      # The list below the rows has no label and no + of its own: the row names the area.
+      expect(page_doc).to have_css('#sidebar-project-list li[data-project-id]')
+      expect(page_doc).to have_no_css('#sidebar-project-list .section-label')
+      expect(page_doc).to have_no_css("#sidebar-project-list a[href='#{new_project_href}']")
       # No first-run CTA while projects exist.
       expect(response.body).not_to include(I18n.t('navigation.no_projects_yet'))
     end

@@ -43,15 +43,11 @@ RSpec.describe 'Organisations::Projects#index', type: :request do
     end
   end
 
-  # The global projects index no longer renders anything: Organisations::ProjectsController#index
-  # is a bare redirect to the organisation root, where the briefing dashboard took over. Fifteen
-  # examples here used to assert a 200 and pick apart @total_open_tickets, @projects_stats,
-  # @period, @recent_activities, @sees_all_hours and @archived_projects — instance variables of a
-  # screen that has not existed for months. They were carried as "known failures" rather than
-  # read, which is how they masked real regressions elsewhere in the suite.
-  #
-  # They are not replaced one-for-one, because the behaviour moved and is covered where it now
-  # lives — better than it was here:
+  # The address of the list has had three lives. A page of key figures stood here first; when the
+  # briefing took those over, #index became a bare redirect to the organisation root, and fifteen
+  # examples that still picked apart the instance variables of the old screen were carried as
+  # "known failures" until they masked real regressions. They went, and what they asked is
+  # covered where it lives now:
   #   * open/overdue/active-work ticket counts, viewer scoping, zero-state
   #       -> spec/services/overview/portfolio_stats_spec.rb
   #   * stats card rendering            -> spec/components/dashboard/stats_cards_component_spec.rb
@@ -60,15 +56,20 @@ RSpec.describe 'Organisations::Projects#index', type: :request do
   #   * widget gating incl. hours access-> spec/requests/organisations/briefings_spec.rb
   #   * archived scoping                -> spec/models/project_spec.rb (scopes :active / :archived)
   #
-  # What is NOT covered anywhere else is the handover itself, so that is what stays here.
+  # Now the address is the projects page: the list of the reader's projects. Who sees which
+  # project there, its tabs, its search and its pin: spec/requests/organisations/projects_list_spec.rb.
+  # What stays here is what the other actions of this controller lean on: the address answers
+  # with a page, for a member without any right as well, because a refusal, a create and a
+  # delete all lead to it.
   describe 'GET /organisations/:id/projects' do
-    it 'hands over to the organisation briefing dashboard' do
+    it 'answers with the projects page' do
       get organisation_projects_path(organisation)
 
-      expect(response).to redirect_to(organisation_root_path(organisation))
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('Projekt Alpha')
     end
 
-    it 'hands over for a member without admin rights too, rather than 403ing' do
+    it 'answers a member without admin rights too, rather than 403ing' do
       standard_role = create(:role, organisation: organisation, title: 'Standard User', is_default: true)
       standard_user = create(:user)
       ActsAsTenant.with_tenant(organisation) do
@@ -78,7 +79,9 @@ RSpec.describe 'Organisations::Projects#index', type: :request do
 
       get organisation_projects_path(organisation)
 
-      expect(response).to redirect_to(organisation_root_path(organisation))
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('data-projects-page')
+      expect(response.body).not_to include('Projekt Alpha')
     end
   end
 
@@ -116,7 +119,7 @@ RSpec.describe 'Organisations::Projects#index', type: :request do
     context 'as a non-admin who may archive' do
       include_context 'project manager without account-admin rights'
 
-      it 'archives and lands on the briefing, without an authorization alert' do
+      it 'archives and lands on the projects page, without an authorization alert' do
         patch archive_organisation_project_path(organisation, project_a)
 
         expect(project_a.reload.archived?).to be true

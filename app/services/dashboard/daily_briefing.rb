@@ -174,51 +174,16 @@ module Dashboard
     end
 
     # One row per project the viewer may open (active, ProjectPolicy::Scope), for the project table
-    # of the overview (Overview::ProjectsTableComponent):
+    # of the overview (Overview::ProjectsTableComponent). The figures and what each one counts are
+    # Projects::Portfolio::Row's; the projects page reads the same portfolio.
     #
-    #   open_count     open tickets the viewer may read, open by the project's OWN status values
-    #                  (Tickets::OpenWork: neither done nor backlog)
-    #   overdue_count  of those, the ones due before today
-    #   unbilled_hours hours not billed yet, in billing or not (TimeSessionPolicy::Scope)
-    #   unread_count   unread rows of the inbox rule (areas, active projects); the table shows no
-    #                  column for it any more, "with entries" still counts it
-    #   last_activity_at the last change of a ticket the viewer may read
-    #   open_moved_at  the last change of one of its open tickets (the rule of the stale mark: a
-    #                  done ticket edited yesterday does not make the open ones move)
+    # Sorted by overdue tickets, then by name: the overview is the page that says what is late,
+    # so the project with the most late tickets stands on top.
     #
-    # Each figure is one grouped query for all projects. Sorted by overdue tickets, then by name.
+    # @return [Array<Projects::Portfolio::Row>]
     def projects_overview
-      return [] if project_ids.empty?
-
-      unread = Notification.inbox_unread(user, organisation)
-                           .where(project_id: project_ids)
-                           .group(:project_id)
-                           .count
-
-      open_tickets = Tickets::OpenWork.new(user: user, organisation: organisation, project_ids: project_ids).open
-      open_stats = open_tickets.group(:project_id).pluck(:project_id, Arel.sql('COUNT(*)'), Ticket.arel_table[:updated_at].maximum)
-                               .to_h { |id, count, moved_at| [id, [count, moved_at]] }
-      overdue_counts = open_tickets.due_in_past.group(:project_id).count
-
-      unbilled = TimeSessionPolicy::Scope.new(
-        user, TimeSession.where(project_id: project_ids, organisation: organisation)
-      ).resolve.where(billed: false).group(:project_id).sum(:duration)
-
-      last_activity = TicketPolicy::Scope.new(user, Ticket.where(project_id: project_ids))
-                                         .resolve.group(:project_id).maximum(:updated_at)
-
-      permitted_projects.map do |project|
-        open_count, open_moved_at = open_stats[project.id]
-        {
-          project: project,
-          open_count: open_count || 0,
-          overdue_count: overdue_counts[project.id] || 0,
-          unbilled_hours: ((unbilled[project.id] || 0) / 60.0).round(1),
-          unread_count: unread[project.id] || 0,
-          last_activity_at: last_activity[project.id],
-          open_moved_at: open_moved_at
-        }
-      end.sort_by { |e| [-e[:overdue_count], e[:project].name.to_s.downcase] }
+      Projects::Portfolio.call(user: user, organisation: organisation, projects: permitted_projects)
+                         .sort_by { |row| [-row.overdue_count, row.project.name.to_s.downcase] }
     end
 
     # Most recently touched project the user has access to. Used for the

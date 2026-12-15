@@ -551,6 +551,7 @@ jobs:
           spec/system/page_title_edge_spec.rb
           spec/system/management_phone_spec.rb
           spec/system/people_tab_bar_spec.rb
+          spec/system/projects_page_spec.rb
           spec/system/list_tab_bar_wrap_spec.rb
           spec/system/list_row_inset_spec.rb
           spec/system/ticket_selection_box_tones_spec.rb
@@ -573,6 +574,7 @@ jobs:
           spec/requests/organisations/access_matrix_spec.rb
           spec/requests/organisations/projects_index_spec.rb
           spec/requests/organisations/project_create_rights_spec.rb
+          spec/requests/organisations/projects_list_spec.rb
           spec/requests/organisations/memberships_index_scoping_spec.rb
           spec/requests/organisations/project_permissions_revoke_spec.rb
           spec/requests/organisations/tickets_timeline_row_spec.rb

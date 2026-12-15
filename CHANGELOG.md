@@ -53,9 +53,20 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
   (`conversations.upload`) and when commenting on a ticket (`posts.upload`). The limits
   are the same as on the web. Comments still require text. Retry unchanged uploads
   with the same `Idempotency-Key` to receive the original answer.
+- The projects of an organisation have a page of their own, "Projekte" in the sidebar: a
+  table of every project the reader may see, with its open and overdue tickets, the hours
+  not billed yet, the last activity and a dot for unread notifications. The tabs "Alle",
+  "Angepinnt" and "Mit offenen Tickets" narrow it, a search finds a project by its name,
+  and every column head sorts. Pinned projects come first, then by last activity. The pin
+  at the end of a row puts a project into the sidebar or takes it out, as the pin there
+  does. The page shows the same figures as the project table of the overview.
 
 ### Changed
 
+- The sidebar names the projects with its row "Projekte" instead of a label above the
+  project list. The plus for a new project stands at the end of that row and is always
+  shown; a dashed line sets the project list apart. After a project is created, deleted
+  or refused, the page that follows is the list of the projects instead of the overview.
 - Tickets, comments and documents take files up to a limit; before, they had none of their
   own. A file may be at most 50 MB. One save of a ticket or of a comment takes at most 20 new
   files, a document version is one file, and everything sent with one save, files and text,
