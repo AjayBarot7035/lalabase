@@ -573,6 +573,7 @@ jobs:
           spec/requests/organisations/tags_management_spec.rb
           spec/requests/organisations/access_matrix_spec.rb
           spec/requests/organisations/projects_index_spec.rb
+          spec/requests/organisations/project_create_rights_spec.rb
           spec/requests/organisations/projects_list_spec.rb
           spec/requests/organisations/memberships_index_scoping_spec.rb
           spec/requests/organisations/project_permissions_revoke_spec.rb
