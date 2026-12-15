@@ -19,8 +19,9 @@ module Organisations
   # * The creator is never removed and nobody removes themselves; the
   #   panel offers neither, and the actor refuses both.
   # * The panel also takes an e-mail address, in a form of its own that is
-  #   drawn where the reader may invite (ConversationHead#participants_panel_locals,
-  #   `invitable`). That form does not post here: its door is
+  #   drawn where the reader may invite
+  #   (ConversationInvitationsHelper#conversation_address_invitable?). That
+  #   form does not post here: its door is
   #   Organisations::ConversationInvitationsController#create, which answers
   #   with the same panel.
   #

@@ -1,4 +1,4 @@
-<%# locals: (conversation:, people:, creator_id:, candidates:, error: nil, invitable: false, invited: nil, invite_error: nil, invite_address: nil) %>
+<%# locals: (conversation:, people:, creator_id:, candidates:, error: nil, invited: nil, invite_error: nil, invite_address: nil) %>
 <%# The participants panel of a conversation ("+ Person" in its head,
     Organisations::ConversationParticipantsController): who takes part, a way
     to remove each of them but the creator and oneself, and the form that
@@ -10,9 +10,10 @@
     on the page it leads back there, below a head conversation-head empties
     the panel instead.
 
-    Below it, where the reader may invite (`invitable`,
-    ConversationHead#address_invitable?: a participant whose role takes a
-    seat, never in the demo), a second form for one e-mail address
+    Below it, where the reader may invite
+    (ConversationInvitationsHelper#conversation_address_invitable?: a
+    participant whose role takes a seat, never in the demo; "Erneut
+    einladen" of the waiting line asks the same), a second form for one e-mail address
     (Organisations::ConversationInvitationsController#create): somebody
     without an account, or one the reader does not see among the people
     offered. Its sentence says what an invitation does: a membership as a
@@ -28,6 +29,7 @@
     keys. %>
 <% token = conversation_view_token %>
 <% heading_id = "conversation_people_heading_#{token}" %>
+<% invitable = conversation_address_invitable?(conversation) %>
 <section class="conversation-people" aria-labelledby="<%= heading_id %>" data-conversation-people-panel>
   <div class="conversation-people__head">
     <h3 id="<%= heading_id %>" class="text-sm font-semibold text-heading"><%= t('views.organisations.conversation_participants.panel.title') %></h3>

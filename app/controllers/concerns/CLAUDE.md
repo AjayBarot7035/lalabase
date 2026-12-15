@@ -206,10 +206,11 @@ list rows as well as table rows.
   people, the candidates, whether the reader may add and remove). The panel's controller answers
   with it, and `ConversationsController#show` draws the panel with the page when the address asks
   `people=1` (a row of the handover list) and the reader may add somebody (since 2026-12-09).
-  Since 2026-12-15 it also says whether the panel draws its address form (`invitable`, one
-  question for every place that draws the panel: `ConversationPolicy#invite_guest?`, never in
-  demo mode), and hands on what the door of that form adds: the address just invited
-  (`invited:`), or why not and the address as it was typed (`invite_error:`, `invite_address:`).
+  Since 2026-12-15 it also hands on what the door of the panel's address form adds: the address
+  just invited (`invited:`), or why not and the address as it was typed (`invite_error:`,
+  `invite_address:`). Whether the panel draws that form the panel asks itself
+  (`ConversationInvitationsHelper#conversation_address_invitable?`: `ConversationPolicy#invite_guest?`,
+  never in demo mode), the question "Erneut einladen" of the waiting line asks as well.
 
 ## What counts as a page: `full_page_request?` (since 14 November 2026)
 

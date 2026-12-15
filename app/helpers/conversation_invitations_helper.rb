@@ -18,6 +18,15 @@ module ConversationInvitationsHelper
     end
   end
 
+  # Whether the reader may invite an address into `conversation`, one that exists:
+  # the address form of the participants panel and "Erneut einladen" at the line of
+  # an invitation that expired stand by this one question
+  # (ConversationPolicy#invite_guest?: a participant whose role takes a seat, never
+  # a guest). Never in the demo.
+  def conversation_address_invitable?(conversation)
+    !Lalabase::Demo.enabled? && policy(conversation).invite_guest?
+  end
+
   # The addresses a form carries (conversation[invite_emails][]), as the server
   # stores them, each once; anything that is no text is left out.
   def conversation_invited_addresses(values)

@@ -706,8 +706,8 @@ guard stood before the first reader did.
     and says that the person reads everything written so far; the actor looks the id up there again.
   * **Inviting an address** (since 2026-12-15): below the member selection the panel has a form
     of its own, one e-mail address and its own button, drawn where the reader may invite
-    (`ConversationHead#address_invitable?`: `ConversationPolicy#invite_guest?`, never in demo
-    mode), with a sentence that an invitation makes a membership and that the person then reads
+    (`ConversationInvitationsHelper#conversation_address_invitable?`, which "Erneut einladen" asks
+    as well: `ConversationPolicy#invite_guest?`, never in demo mode), with a sentence that an invitation makes a membership and that the person then reads
     everything written so far. It stands beside the form that adds a member, never inside it,
     also where nobody is left to add, and posts to a door of its own
     (`Organisations::ConversationInvitationsController#create`, `Actors::InviteToConversation`;
