@@ -79,6 +79,24 @@ RSpec.describe ProjectPolicy, :ci_guard, type: :policy do
       end
     end
 
+    # Only create_new_projects opens the door: reading or changing every
+    # project, or deleting one, is no right to create one.
+    context 'with every other right of the projects category' do
+      before do
+        role = role_in(home)
+        ActsAsTenant.with_tenant(home) do
+          (Permission::CATEGORIES[:projects] - ['create_new_projects']).each do |action|
+            create(:permission, role: role, category: 'projects', action: action, allowed: true)
+          end
+        end
+        member_of(home, role)
+      end
+
+      it 'refuses' do
+        expect(create_in(home)).to be false
+      end
+    end
+
     context 'with a deactivated membership that holds the right' do
       before do
         member_of(home, role_in(home, admin: true))

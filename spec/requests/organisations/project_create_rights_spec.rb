@@ -5,8 +5,11 @@ require 'rails_helper'
 # Whether somebody may create a project is a right in the organisation the
 # project is created in, never in another one: the form, the POST and the "+"
 # of the sidebar, for a person with different roles in two organisations.
-# The policy itself, including the request-level role cache that made the old
-# "any organisation" rule pass: spec/policies/project_policy_create_spec.rb.
+# These requests refused before 2026-12-15 as well: none of them reads the
+# role of the other organisation before the policy asks, so they guard the
+# doors, not the fix. The fix itself, with the request-level role cache that
+# made the old "any organisation" rule pass, is held by
+# spec/policies/project_policy_create_spec.rb.
 RSpec.describe 'Creating a project needs the right in that organisation', :ci_guard, type: :request do
   let(:home) { create(:organisation) }
   let(:other) { create(:organisation) }
@@ -104,8 +107,12 @@ RSpec.describe 'Creating a project needs the right in that organisation', :ci_gu
       sign_in user
     end
 
-    it 'does not create a project there' do
+    # The organisation is not found for a deactivated member, so the request
+    # goes to the organisation picker before any controller of it asks the
+    # policy (the policy's own refusal: project_policy_create_spec.rb).
+    it 'does not create a project there and leads to the organisation picker' do
       expect { create_project_in(other) }.not_to(change { project_count(other) })
+      expect(response).to redirect_to(select_organisation_path)
     end
   end
 end
