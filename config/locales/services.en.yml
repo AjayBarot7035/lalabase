@@ -28,6 +28,7 @@ en:
         too_many_invitations: "You can invite at most %{count} addresses at once."
         invalid_invitation: "Please enter full email addresses, for example name@example.com."
         guest_role_taken: "A custom role carries the name of the guest role. Rename it, then you can invite."
+        own_address: "That is your own address. You cannot invite yourself."
         already_participant: "This person already takes part."
         not_participant: "This person does not take part."
         creator: "Whoever started the conversation stays in it."
