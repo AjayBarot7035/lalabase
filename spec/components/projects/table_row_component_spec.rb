@@ -7,7 +7,8 @@ require 'rails_helper'
 # Type: Component spec, rules only. The rendered row needs the route helpers of a request, so
 #       its cells and links are read through real pages:
 #       spec/requests/organisations/overview_projects_table_spec.rb (the widget) and
-#       spec/requests/organisations/projects_list_spec.rb (the page).
+#       spec/requests/organisations/projects_list_spec.rb (the page). The rules of the figures
+#       (stale, entries) are Projects::Portfolio::Row's: spec/services/projects/portfolio_spec.rb.
 RSpec.describe Projects::TableRowComponent, type: :component do
   let(:organisation) { create(:organisation) }
   let(:user) { create(:user) }
@@ -16,41 +17,38 @@ RSpec.describe Projects::TableRowComponent, type: :component do
   before { ActsAsTenant.current_tenant = organisation }
   after { ActsAsTenant.current_tenant = nil }
 
-  def row(open: 0, last_activity_at: nil, open_moved_at: nil)
-    { project: project, open_count: open, overdue_count: 0, unbilled_hours: 0.0,
-      unread_count: 0, last_activity_at: last_activity_at, open_moved_at: open_moved_at }
+  def row(last_activity_at: nil)
+    Projects::Portfolio::Row.new(project: project, open_count: 0, overdue_count: 0, unbilled_hours: 0.0,
+                                 unread_count: 0, last_activity_at: last_activity_at, open_moved_at: nil,
+                                 inactive_statuses: [])
   end
 
-  def component(**)
-    described_class.new(row: row(**), organisation: organisation, user: user, show_billing: false)
+  def component(variant: :overview)
+    described_class.new(row: row, organisation: organisation, user: user, variant: variant)
   end
 
-  # Stale = open tickets AND none of them moved for STALE_DAYS days; a project without open tickets
-  # is never stale, however old its last activity, and a closed ticket that moved does not count.
-  describe '#stale?' do
-    def stale?(**)
-      component(**).send(:stale?)
+  it 'knows the two places a row stands in, and refuses any other' do
+    expect { component(variant: :overview) }.not_to raise_error
+    expect { component(variant: :projects_page) }.not_to raise_error
+    expect { component(variant: :sidebar) }.to raise_error(ArgumentError, /unknown variant/)
+  end
+
+  it 'has a padding for each place, which the heads of both tables read as well' do
+    expect(described_class::CELL_PADDING.keys).to match_array(described_class::VARIANTS)
+  end
+
+  # The column of the hours: head and rows ask the same question.
+  describe '.hours_column?' do
+    it 'is true for a reader with time access in some project' do
+      allow(Current).to receive(:area_access_anywhere?).with(user, organisation, :time_sessions, :read).and_return(true)
+
+      expect(described_class.hours_column?(user: user, organisation: organisation)).to be true
     end
 
-    it 'marks open tickets that did not move for longer than STALE_DAYS' do
-      expect(stale?(open: 1, open_moved_at: (described_class::STALE_DAYS + 1).days.ago)).to be true
-    end
+    it 'is false for a reader without time access anywhere' do
+      allow(Current).to receive(:area_access_anywhere?).with(user, organisation, :time_sessions, :read).and_return(false)
 
-    it 'marks open tickets whose project saw a closed ticket move since' do
-      expect(stale?(open: 1, open_moved_at: (described_class::STALE_DAYS + 1).days.ago, last_activity_at: 1.day.ago))
-        .to be true
-    end
-
-    it 'does not mark open tickets that moved just inside STALE_DAYS' do
-      expect(stale?(open: 1, open_moved_at: (described_class::STALE_DAYS - 1).days.ago)).to be false
-    end
-
-    it 'does not mark a project without open tickets' do
-      expect(stale?(open: 0, last_activity_at: 1.year.ago)).to be false
-    end
-
-    it 'marks open tickets of which none ever moved' do
-      expect(stale?(open: 1, open_moved_at: nil)).to be true
+      expect(described_class.hours_column?(user: user, organisation: organisation)).to be false
     end
   end
 

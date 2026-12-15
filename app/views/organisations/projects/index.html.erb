@@ -43,7 +43,9 @@
       placeholder: t('views.organisations.projects.index.search_placeholder'),
       turbo_action: 'replace', wrapper_class: 'ms-auto'
     ) do %>
-      <% @listing.state.except('q').each do |key, value| %>
+      <%# The search form sends the tab and the order along, so a search keeps them;
+          the term itself is the form's own field. %>
+      <% @listing.state_for('q' => nil).each do |key, value| %>
         <%= hidden_field_tag key, value, id: nil %>
       <% end %>
     <% end %>

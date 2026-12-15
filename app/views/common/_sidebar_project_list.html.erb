@@ -7,10 +7,10 @@
       own padding (chevron left, pins flush right, children indented).
       Projects are separated by spacing, children are tied to their project
       through indentation + a connecting line.
-      Somebody who reads no project and may create none (a guest of a
-      conversation) gets nothing here: a line over nothing would set apart
-      an area that is not theirs. The container stays, the pins answer into it. %>
-  <% if any_project || policy(Project).create? %>
+      Who gets the list at all is SidebarHelper#sidebar_projects_section?, the
+      question the row "Projekte" above asks as well. The container stays in
+      any case: the answer of a pin replaces it. %>
+  <% if sidebar_projects_section? %>
   <div class="w-full">
     <%# A dashed line sets the projects apart from the rows of the app above
         (user, 2026-12-11). Until then a label "PROJEKTE" stood here with a bare +

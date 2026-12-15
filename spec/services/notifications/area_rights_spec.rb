@@ -116,7 +116,7 @@ RSpec.describe 'Notifications by area rights', :ci_guard do
 
     it 'daily briefing, projects overview' do
       overview = in_tenant { Dashboard::DailyBriefing.new(user: user, organisation: organisation).projects_overview }
-      expect(overview.find { |row| row[:project] == project }[:unread_count]).to eq(2)
+      expect(overview.find { |row| row.project == project }.unread_count).to eq(2)
     end
 
     it 'sidebar: a project whose only unread row is hidden is not marked unread' do

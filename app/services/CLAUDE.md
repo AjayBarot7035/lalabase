@@ -1112,11 +1112,14 @@ Known split locations (legacy; Boy Scout rule: consolidate when touched):
   loaded column written back, so a setting changed in another tab meanwhile stays.
   `projects/portfolio.rb` (15 December 2026) is the one reader of the figures of a project row
   (open and overdue through `OpenWork`, hours not billed through the viewer's time scope, unread
-  inbox rows, last activity): the project table of the overview asks it through
-  `Dashboard::DailyBriefing#projects_overview`, the projects page through `projects/listing.rb`
-  (its tabs, search and order; parameters are read as text only). Both draw a row with
-  `Projects::TableRowComponent`. A new figure of a project goes into the portfolio, never into
-  one of the two pages.
+  inbox rows, last activity, the inactive status values for the links), returned as
+  `Projects::Portfolio::Row` values that carry the rules of the figures (`stale?`, `entries?`,
+  `STALE_DAYS`). The project table of the overview asks it through
+  `Dashboard::DailyBriefing#projects_overview` (which sorts by overdue tickets), the projects page
+  through `projects/listing.rb` (its tabs, search and order, and the addresses of each through
+  `state_for`; parameters are read as text only). The portfolio keeps the order it was handed.
+  Both draw a row with `Projects::TableRowComponent` (`variant: :overview` or `:projects_page`).
+  A new figure of a project goes into the portfolio, never into one of the two pages.
 * Embeddings: `embedding_processing_service.rb`/`embedding_reprocessing_service.rb` (flat) + `embeddings/`
 * SmartFolders: reads = 5 flat `smart_folder_*` files + `projects/default_smart_folder_service.rb`;
   writes under `actors/` (`clone_smart_folder`, `save_smart_folder_from_filters`, `share_smart_folder`);

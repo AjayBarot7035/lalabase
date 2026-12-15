@@ -1,37 +1,27 @@
 # frozen_string_literal: true
 
 # Overview widget: the per-project table (plan of the overview 5.4): open tickets, overdue tickets,
-# hours not billed yet, last activity. Thin presentation wrapper around the shared
-# Dashboard::DailyBriefing#projects_overview (already Policy::Scope-gated). Permission-only
-# should_render? (always true): the table is org-wide and self-scopes, so an empty result is shown via
-# the in-component empty state, not a hidden widget.
+# hours not billed yet, last activity. A thin wrapper around Dashboard::DailyBriefing#projects_overview
+# (already policy-scoped, sorted by overdue tickets). Permission-only should_render? (always true): the
+# table is org-wide and self-scopes, so an empty result is shown via the in-component empty state, not
+# a hidden widget.
 #
-# A row is drawn by Projects::TableRowComponent, the row of the projects page as well: there stand the
-# links of the counts and the marks. OpenWork supplies the inactive status values for those links, with
-# the exact spellings for the list, including old ticket values retained after an option was renamed.
+# A row is drawn by Projects::TableRowComponent (variant :overview), the row of the projects page as
+# well: the links of the counts, the red of overdue tickets and the amber of a stale project are
+# described and decided there, the figures in Projects::Portfolio::Row. This widget adds the head,
+# the footer with the totals and the choice of projects.
 #
 # No column "without a person" (the plan asked for one): the ticket list cannot filter for "nobody
 # assigned" yet, and a count whose link cannot show its tickets waits for that filter.
 #
-# No state label ("Achtung", "Läuft", D6): a number that needs attention is marked instead, in colour
-# AND weight (rule 3). Overdue counts are red, the colour of too late (F53); the last activity of a
-# project with open tickets none of which moved for STALE_DAYS days is marked as well, with its
-# reason in words for a screen reader and in the title. The mark asks the open tickets only
-# (open_moved_at), the date shown is the last change of any ticket.
-#
-# Hours are written by the reader's number format, like the sentence above the widgets. The total
-# of the hours links nowhere: it sums the rows shown, and the time list filters one project or none
-# (and then shows archived and left-out projects too). "Zeit und Abrechnung" links them all.
-#
-# The hours COLUMN is gated on time access (show_billing?): the figures are already scoped to 0 for a
-# viewer without time_sessions:read, but the column itself is hidden from them rather than shown as a
-# row of zeros — consistent with billing_overview / the org_stats_cards card.
+# The total of the hours links nowhere: it sums the rows shown, and the time list filters one project
+# or none (and then shows archived and left-out projects too). "Zeit und Abrechnung" links them all.
 #
 # Project selection (config from the editor): `mode` picks WHICH projects show — all (default),
 # `selected` (an explicit `selected_ids` list), `pinned` (sidebar-nav pins), or `with_entries`
-# (open tickets, unread notifications OR not-yet-billed hours). The filter runs in-memory over the shared
-# briefing's already policy-scoped projects_overview, so it adds no query and can never surface a
-# project the viewer may not see (stale/inaccessible ids simply drop out).
+# (Portfolio::Row#entries?: open tickets, unread notifications OR not-yet-billed hours). The filter
+# runs in-memory over the shared briefing's already policy-scoped projects_overview, so it adds no
+# query and can never surface a project the viewer may not see (stale/inaccessible ids simply drop out).
 class Overview::ProjectsTableComponent < ViewComponent::Base
   # Single source of truth for the selection modes, shared by all three call sites: the registry
   # `parse` (save whitelist), this component (render whitelist + filter), and the editor radio group.
@@ -40,9 +30,6 @@ class Overview::ProjectsTableComponent < ViewComponent::Base
   DEFAULT_MODE = 'all'
   SELECTION_MODES = %w[selected pinned with_entries].freeze
   EDITOR_MODES = ([DEFAULT_MODE] + SELECTION_MODES).freeze
-  # A project with open tickets where no ticket moved for this long: its last activity is marked.
-  # The row owns the rule (Projects::TableRowComponent); the name stays here for the widget's readers.
-  STALE_DAYS = Projects::TableRowComponent::STALE_DAYS
 
   def initialize(organisation:, user:, briefing:, mode: nil, selected_ids: nil)
     @organisation = organisation
@@ -60,10 +47,15 @@ class Overview::ProjectsTableComponent < ViewComponent::Base
 
   attr_reader :organisation, :user, :briefing
 
-  # Whether to show the billing-hours columns: only for a viewer with time access in some project
-  # (the org primitive). Current memoises the underlying check, so calling this per row is cheap.
-  def show_billing?
-    Current.area_access_anywhere?(user, organisation, :time_sessions, :read)
+  # The column of the hours, in the head and the footer: the rule of the row, so head, rows and
+  # footer agree (Projects::TableRowComponent.hours_column?).
+  def hours_column?
+    Projects::TableRowComponent.hours_column?(user: user, organisation: organisation)
+  end
+
+  # The padding of the row's cells, for the head and the footer.
+  def cell_padding
+    Projects::TableRowComponent::CELL_PADDING.fetch(:overview)
   end
 
   def project_rows
@@ -74,27 +66,15 @@ class Overview::ProjectsTableComponent < ViewComponent::Base
   # all agree on the same filtered set.
   def filter_rows(rows)
     case @mode
-    when 'selected'     then rows.select { |r| @selected_ids.include?(r[:project].id.to_s) }
-    when 'pinned'       then rows.select { |r| user.sidebar_pins.project_pinned?(organisation, r[:project].id) }
-    when 'with_entries' then rows.select { |r| row_has_entries?(r) }
+    when 'selected'     then rows.select { |row| @selected_ids.include?(row.project.id.to_s) }
+    when 'pinned'       then rows.select { |row| user.sidebar_pins.project_pinned?(organisation, row.project.id) }
+    when 'with_entries' then rows.select(&:entries?)
     else rows
     end
   end
 
-  # "Has entries" = an open ticket, an unread in-app notification OR any not-yet-billed hours (both
-  # billed:false buckets count — in billing and not billed, per the unbilled definition).
-  def row_has_entries?(row)
-    row[:open_count].positive? || row[:unread_count].positive? || row[:unbilled_hours].positive?
-  end
-
   def hours(value)
     Projects::TableRowComponent.hours_text(value)
-  end
-
-  def inactive_status_options
-    @inactive_status_options ||= Tickets::OpenWork.new(
-      user: user, organisation: organisation, project_ids: project_rows.map { |row| row[:project].id }
-    ).inactive_status_options
   end
 
   # Mode-specific empty-state copy so an empty table explains WHY it is empty (no selection / no
@@ -110,15 +90,15 @@ class Overview::ProjectsTableComponent < ViewComponent::Base
 
   # Footer totals. Rounded to match the per-row hour formatting.
   def total_open
-    project_rows.sum { |r| r[:open_count] }
+    project_rows.sum(&:open_count)
   end
 
   def total_overdue
-    project_rows.sum { |r| r[:overdue_count] }
+    project_rows.sum(&:overdue_count)
   end
 
   def total_unbilled
-    project_rows.sum { |r| r[:unbilled_hours] }.round(1)
+    project_rows.sum(&:unbilled_hours).round(1)
   end
 
   def current_organisation

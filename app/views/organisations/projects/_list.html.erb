@@ -1,34 +1,44 @@
 <%# locals: (listing:) %>
-<%# The table of the projects page. Its rows are Projects::TableRowComponent, the
-    row of the overview's project table, with the two things only this page draws:
-    the marker of unread inbox rows behind the name and the pin at the end.
+<%# The table of the projects page. Its rows are Projects::TableRowComponent in the
+    variant :projects_page (the row of the overview's widget, plus the dot for unread
+    inbox rows and the pin), so both tables show and link a figure the same way.
     The frame is the target of the search alone; everything inside it leaves it
     (target _top): a name, a count and a column head are visits of a page, and the
     pin's form is answered with streams.
     A column head sorts all rows by its column, each in the direction that reads
-    naturally (a name from A, a number from the highest, a date from the newest);
-    the one that sorts now says so with aria-current, an arrow and a word.
-    On a narrow screen (a phone lands here after a project was created or deleted)
-    the hours and the date go: the name, the two counts and the pin fill the width,
-    and nothing scrolls sideways. %>
-<% detail_classes = 'hidden sm:table-cell' %>
-<% columns = [['name', 'project', 'text-start'], ['open', 'open', 'text-end'], ['overdue', 'overdue', 'text-end']] %>
-<% columns << ['unbilled', 'unbilled', "text-end #{detail_classes}"] if listing.show_billing? %>
-<% columns << ['activity', 'last_activity', "text-end #{detail_classes}"] %>
+    naturally (a name from A, a number from the highest, a date from the newest:
+    Projects::Listing#sort_key); the one that sorts now says so with aria-current,
+    an arrow and a word. The head cells take the padding and the narrow-screen rule
+    of the row (CELL_PADDING, HIDDEN_WHEN_NARROW), so head and cells stay aligned. %>
+<% row_component = Projects::TableRowComponent %>
+<% padding = row_component::CELL_PADDING.fetch(:projects_page) %>
+<%# One entry per column, in the order of the row's cells. `sort` is the word of the
+    address (Projects::Listing::SORTS), `label` the key of the head's text. The two
+    columns a phone can do without hide on a narrow screen, as their cells do. %>
+<% columns = [
+     { sort: 'name',    label: 'project', align: 'text-start' },
+     { sort: 'open',    label: 'open',    align: 'text-end' },
+     { sort: 'overdue', label: 'overdue', align: 'text-end' }
+   ] %>
+<% if row_component.hours_column?(user: current_user, organisation: current_organisation) %>
+  <% columns << { sort: 'unbilled', label: 'unbilled', align: 'text-end', hide_when_narrow: true } %>
+<% end %>
+<% columns << { sort: 'activity', label: 'last_activity', align: 'text-end', hide_when_narrow: true } %>
 <turbo-frame id="<%= ProjectsListing::LIST_FRAME_ID %>" target="_top">
   <% if listing.rows.any? %>
     <div class="overflow-x-auto">
       <table class="min-w-full border-collapse text-sm" data-projects-table>
         <thead>
           <tr>
-            <% columns.each do |sort, label_key, align| %>
-              <% active = listing.sort == sort %>
-              <% state = listing.state.merge('sort' => (sort unless sort == Projects::Listing::DEFAULT_SORT)).compact %>
-              <th scope="col" class="column-head px-4 py-3 first:ps-0 <%= align %> border-b border-ink whitespace-nowrap">
-                <%= link_to organisation_projects_path(current_organisation, state),
+            <% columns.each do |column| %>
+              <% active = listing.sort == column[:sort] %>
+              <th scope="col"
+                  class="column-head <%= class_names('border-b border-ink whitespace-nowrap', padding, column[:align],
+                                                     row_component::HIDDEN_WHEN_NARROW => column[:hide_when_narrow]) %>">
+                <%= link_to organisation_projects_path(current_organisation, listing.state_for('sort' => column[:sort])),
                             class: "inline-flex items-center gap-0.5 hover:text-heading #{'text-heading' if active}",
-                            'aria-current': (active ? 'true' : nil), data: { projects_sort: sort } do %>
-                  <%= t("dashboard.briefing.sections.projects.table.#{label_key}") %>
+                            'aria-current': (active ? 'true' : nil), data: { projects_sort: column[:sort] } do %>
+                  <%= t("dashboard.briefing.sections.projects.table.#{column[:label]}") %>
                   <% if active %><i class="bi bi-arrow-down-short" aria-hidden="true"></i><span class="sr-only"><%= t('views.organisations.projects.index.sorted') %></span><% end %>
                 <% end %>
               </th>
@@ -40,13 +50,10 @@
         </thead>
         <tbody class="divide-y divide-cream-200">
           <% listing.rows.each do |row| %>
-            <%= render Projects::TableRowComponent.new(
-                  row: row, organisation: current_organisation, user: current_user,
-                  show_billing: listing.show_billing?,
-                  inactive_statuses: listing.inactive_statuses_for(row[:project]),
-                  name_path: organisation_project_path(organisation_id: current_organisation.id, id: row[:project].id),
-                  cell_classes: 'px-4 py-3 first:ps-0', detail_cell_classes: detail_classes,
-                  pin: true, pin_params: listing.state.merge('list' => ProjectsListing::PIN_SOURCE), unread_dot: true
+            <%= render row_component.new(
+                  row: row, organisation: current_organisation, user: current_user, variant: :projects_page,
+                  pinned: listing.pinned?(row),
+                  pin_form_params: listing.state.merge('list' => ProjectsListing::PIN_SOURCE)
                 ) %>
           <% end %>
         </tbody>
@@ -57,7 +64,7 @@
       <p class="people-empty__title"><%= t('views.organisations.projects.index.no_hits_title', query: listing.query) %></p>
       <p class="people-empty__text"><%= t('views.organisations.projects.index.no_hits_text') %></p>
       <%= link_to t('views.organisations.projects.index.clear_search'),
-                  organisation_projects_path(current_organisation, listing.state.except('q')), class: 'people-text-action' %>
+                  organisation_projects_path(current_organisation, listing.state_for('q' => nil)), class: 'people-text-action' %>
     </div>
   <% elsif !listing.any_project? %>
     <div class="people-empty" data-projects-empty="no-projects">

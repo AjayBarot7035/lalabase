@@ -113,7 +113,7 @@ RSpec.describe 'Overview widget "Projekte"', :ci_guard, type: :request do
   end
 
   it 'marks the last activity of a project whose open tickets did not move for STALE_DAYS days' do
-    stale_days = Overview::ProjectsTableComponent::STALE_DAYS
+    stale_days = Projects::Portfolio::STALE_DAYS
     ticket(project_x, 'Open', updated_at: (stale_days + 1).days.ago)
     ticket(project_y, 'Open', updated_at: 1.day.ago)
 
@@ -127,7 +127,7 @@ RSpec.describe 'Overview widget "Projekte"', :ci_guard, type: :request do
 
   # The rule is the open tickets': a done ticket edited yesterday does not make the open ones move.
   it 'marks a project whose open tickets did not move, whatever its closed tickets did' do
-    stale_days = Overview::ProjectsTableComponent::STALE_DAYS
+    stale_days = Projects::Portfolio::STALE_DAYS
     ticket(project_x, 'Open', updated_at: (stale_days + 20).days.ago)
     ticket(project_x, 'Closed', updated_at: 1.day.ago)
 

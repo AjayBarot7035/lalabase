@@ -44,9 +44,9 @@
             management sidebar's (common/_navigation_management) and stands only when a
             row stands below it. %>
         <%# "Projekte" leads to the list of all projects (organisations/projects/index).
-            It stands for whoever gets the projects below the rows: somebody who reads
-            a project here or may create one (common/_sidebar_project_list). %>
-        <% can_view_projects = sidebar_project_groups.values.any?(&:any?) || policy(Project).create? %>
+            It stands exactly where the list of projects below the rows does
+            (SidebarHelper#sidebar_projects_section?). %>
+        <% can_view_projects = sidebar_projects_section? %>
         <% rows_below = can_view_projects || can_view_times || can_view_meetings || policy(Person).index? %>
         <ul class="flex flex-col gap-1">
           <%= render 'common/global_search_nav_item' if global_search_available? %>

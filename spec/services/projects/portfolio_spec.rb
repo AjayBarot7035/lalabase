@@ -6,7 +6,8 @@ require 'rails_helper'
 #       projects page.
 # Type: Service spec with real tickets. It asks what the reader itself decides: which projects
 #       get a row, that each figure is the reader's own, and the order. What a figure counts is
-#       pinned where its list is read:
+#       pinned where its list is read (the rules of a Row, stale and entries, are asked at the end
+#       of this file):
 #         open / overdue and their links -> spec/requests/organisations/overview_projects_table_spec.rb
 #         hours not billed               -> spec/requests/organisations/briefings_spec.rb
 #         unread rows                    -> spec/components/notification_surfaces_without_conversation_rows_spec.rb,
@@ -55,7 +56,7 @@ RSpec.describe Projects::Portfolio do
   end
 
   def row_of(rows, project)
-    rows.find { |row| row[:project].id == project.id }
+    rows.find { |row| row.project.id == project.id }
   end
 
   it 'has no row and reads nothing where no project is handed in' do
@@ -67,8 +68,8 @@ RSpec.describe Projects::Portfolio do
 
     rows = portfolio(Project.where(id: [alpha.id, beta.id]))
 
-    expect(rows.map { |row| row[:project].name }).to eq(%w[Alpha Beta])
-    expect(portfolio(Project.where(id: alpha.id)).map { |row| row[:project].name }).to eq(%w[Alpha])
+    expect(rows.map { |row| row.project.name }).to eq(%w[Alpha Beta])
+    expect(portfolio(Project.where(id: alpha.id)).map { |row| row.project.name }).to eq(%w[Alpha])
   end
 
   it 'counts the open and the overdue tickets of each project, and when the latest open one moved' do
@@ -80,10 +81,10 @@ RSpec.describe Projects::Portfolio do
 
     rows = portfolio(Project.where(id: [alpha.id, beta.id]))
 
-    expect(row_of(rows, alpha)).to include(open_count: 2, overdue_count: 1, open_moved_at: moved)
+    expect(row_of(rows, alpha)).to have_attributes(open_count: 2, overdue_count: 1, open_moved_at: moved)
     # The last activity is the last change of ANY ticket: the done one moved an hour ago.
-    expect(row_of(rows, alpha)[:last_activity_at]).to be > moved
-    expect(row_of(rows, beta)).to include(open_count: 0, overdue_count: 0, open_moved_at: nil)
+    expect(row_of(rows, alpha).last_activity_at).to be > moved
+    expect(row_of(rows, beta)).to have_attributes(open_count: 0, overdue_count: 0, open_moved_at: nil)
   end
 
   it 'counts nothing in a project whose tickets the reader may not read, even when it is handed in' do
@@ -91,19 +92,66 @@ RSpec.describe Projects::Portfolio do
 
     row = row_of(portfolio(Project.where(id: closed_to_reader.id)), closed_to_reader)
 
-    expect(row).to include(open_count: 0, overdue_count: 0, last_activity_at: nil, unbilled_hours: 0.0, unread_count: 0)
+    expect(row).to have_attributes(open_count: 0, overdue_count: 0, last_activity_at: nil, unbilled_hours: 0.0, unread_count: 0)
   end
 
-  it 'puts the project with the most overdue tickets first, then by name' do
-    gamma = new_project('Gamma')
-    Prosopite.pause do
-      status_field(gamma)
-      make_token_owner_a_member(reader, organisation, projects: [gamma])
+  # The order is each page's (DailyBriefing#projects_overview, Projects::Listing): the portfolio
+  # keeps the one it was handed, so no page undoes an order it never asked for.
+  it 'keeps the order of the projects it was handed' do
+    ticket(beta, 'Open', due_date: Date.current - 1)
+
+    rows = portfolio([beta, alpha])
+
+    expect(rows.map { |row| row.project.name }).to eq(%w[Beta Alpha])
+  end
+
+  it 'names the status values that close a ticket in each project, for the links of the counts' do
+    rows = portfolio(Project.where(id: [alpha.id, beta.id]))
+
+    expect(row_of(rows, alpha).inactive_statuses).to eq(['Done'])
+    expect(row_of(rows, beta).inactive_statuses).to eq(['Done'])
+  end
+
+  describe Projects::Portfolio::Row do
+    def row(open: 0, unread: 0, unbilled: 0.0, last_activity_at: nil, open_moved_at: nil)
+      described_class.new(project: alpha, open_count: open, overdue_count: 0, unbilled_hours: unbilled,
+                          unread_count: unread, last_activity_at: last_activity_at,
+                          open_moved_at: open_moved_at, inactive_statuses: [])
     end
-    ticket(gamma, 'Open', due_date: Date.current - 1)
 
-    rows = portfolio(Project.where(id: [alpha.id, beta.id, gamma.id]))
+    let(:stale_days) { Projects::Portfolio::STALE_DAYS }
 
-    expect(rows.map { |row| row[:project].name }).to eq(%w[Gamma Alpha Beta])
+    # Stale = open tickets AND none of them moved for STALE_DAYS days.
+    describe '#stale?' do
+      it 'is true for open tickets that did not move for longer than STALE_DAYS' do
+        expect(row(open: 1, open_moved_at: (stale_days + 1).days.ago)).to be_stale
+      end
+
+      it 'is true although a closed ticket of the project moved since' do
+        expect(row(open: 1, open_moved_at: (stale_days + 1).days.ago, last_activity_at: 1.day.ago)).to be_stale
+      end
+
+      it 'is false for open tickets that moved just inside STALE_DAYS' do
+        expect(row(open: 1, open_moved_at: (stale_days - 1).days.ago)).not_to be_stale
+      end
+
+      it 'is true for open tickets of which none ever moved' do
+        expect(row(open: 1, open_moved_at: nil)).to be_stale
+      end
+
+      it 'is false for a project without open tickets, however old its last activity' do
+        expect(row(open: 0, last_activity_at: 1.year.ago)).not_to be_stale
+      end
+    end
+
+    describe '#entries?' do
+      it 'is true for an open ticket, an unread row or hours still to bill, each alone' do
+        expect([row(open: 1), row(unread: 1), row(unbilled: 0.5)].map(&:entries?)).to eq([true, true, true])
+      end
+
+      it 'is false for a project with none of the three' do
+        expect(row.entries?).to be false
+      end
+    end
   end
 end

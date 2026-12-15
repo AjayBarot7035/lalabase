@@ -33,8 +33,9 @@ RSpec.describe Projects::Listing do
   end
 
   def portfolio_row(project, open:, overdue:, unbilled:, last_activity_at:)
-    { project: project, open_count: open, overdue_count: overdue, unbilled_hours: unbilled,
-      unread_count: 0, last_activity_at: last_activity_at, open_moved_at: last_activity_at }
+    Projects::Portfolio::Row.new(project: project, open_count: open, overdue_count: overdue, unbilled_hours: unbilled,
+                                 unread_count: 0, last_activity_at: last_activity_at,
+                                 open_moved_at: last_activity_at, inactive_statuses: [])
   end
 
   def listing(params = {})
@@ -42,7 +43,7 @@ RSpec.describe Projects::Listing do
   end
 
   def names(params = {})
-    listing(params).rows.map { |row| row[:project].name }
+    listing(params).rows.map { |row| row.project.name }
   end
 
   def pin(project)
@@ -71,16 +72,19 @@ RSpec.describe Projects::Listing do
 
     it 'says for every row whether the reader pinned it' do
       pin(beta)
+      list = listing
 
-      expect(listing.rows.to_h { |row| [row[:project].name, row[:pinned]] })
+      expect(list.rows.to_h { |row| [row.project.name, list.pinned?(row)] })
         .to eq('Alpha' => false, 'Beta' => true, 'gamma Werk' => false)
     end
 
     it 'does not count the pin of another organisation' do
       other = create(:organisation)
       user.sidebar_pins.pin_project!(other, alpha.id)
+      list = listing
 
-      expect(listing.rows.pluck(:pinned)).to all(be(false))
+      expect(list.rows.map { |row| list.pinned?(row) }).to all(be(false))
+      expect(names).to eq(['Beta', 'Alpha', 'gamma Werk'])
     end
   end
 
@@ -180,10 +184,37 @@ RSpec.describe Projects::Listing do
       expect(odd.rows.size).to eq(3)
     end
 
-    it 'reads the parameters of a request as well as a plain hash' do
+    it 'reads the parameters of a request as well as a plain hash, with string or symbol keys' do
       params = ActionController::Parameters.new(q: 'beta', show: 'pinned')
 
       expect(listing(params).state).to eq('q' => 'beta', 'show' => 'pinned')
+      expect(listing(q: 'beta', show: 'pinned').state).to eq('q' => 'beta', 'show' => 'pinned')
+    end
+  end
+
+  # The addresses of the tabs, the column heads and "clear the search".
+  describe '#state_for' do
+    let(:searched) { listing('q' => 'beta', 'show' => 'open', 'sort' => 'name') }
+
+    it 'changes one part and keeps the others' do
+      expect(searched.state_for('sort' => 'overdue')).to eq('q' => 'beta', 'show' => 'open', 'sort' => 'overdue')
+      expect(searched.state_for('show' => 'pinned')).to eq('q' => 'beta', 'show' => 'pinned', 'sort' => 'name')
+    end
+
+    it 'drops a part set to a default, so the plain list keeps the plain address' do
+      expect(searched.state_for('show' => 'all', 'sort' => 'activity')).to eq('q' => 'beta')
+    end
+
+    it 'drops a part set to nil: the search cleared' do
+      expect(searched.state_for('q' => nil)).to eq('show' => 'open', 'sort' => 'name')
+    end
+
+    it 'takes symbol keys as well' do
+      expect(searched.state_for(sort: 'open')).to include('sort' => 'open')
+    end
+
+    it 'is the state itself without a change' do
+      expect(searched.state_for).to eq(searched.state)
     end
   end
 

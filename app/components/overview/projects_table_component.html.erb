@@ -1,7 +1,7 @@
 <%# The project table of the overview (plan 5.4): open, overdue, not billed, last activity. A row
-    is drawn by Projects::TableRowComponent, the row of the projects page: every count links to the
-    list that shows exactly those tickets or hours, and a number that needs attention is marked in
-    colour AND weight, never with a state label (D6, rule 3). %>
+    is drawn by Projects::TableRowComponent, the row of the projects page as well (see there for
+    the links and the marks); head and footer take its padding (cell_padding) and its rule for the
+    hours column (hours_column?), so all three stay aligned. %>
 <div>
   <%= render WidgetHeaderComponent.new(title: t('dashboard.briefing.sections.projects.title')) %>
   <% if project_rows.any? %>
@@ -12,32 +12,29 @@
         <table class="min-w-full border-collapse text-sm" data-overview-projects-table>
           <thead>
             <tr class="text-left">
-              <th class="column-head px-5 py-3 text-start border-b border-ink"><%= t('dashboard.briefing.sections.projects.table.project') %></th>
-              <th class="column-head px-5 py-3 text-end border-b border-ink whitespace-nowrap"><%= t('dashboard.briefing.sections.projects.table.open') %></th>
-              <th class="column-head px-5 py-3 text-end border-b border-ink whitespace-nowrap"><%= t('dashboard.briefing.sections.projects.table.overdue') %></th>
-              <% if show_billing? %>
-                <th class="column-head px-5 py-3 text-end border-b border-ink whitespace-nowrap"><%= t('dashboard.briefing.sections.projects.table.unbilled') %></th>
+              <th class="column-head <%= cell_padding %> text-start border-b border-ink"><%= t('dashboard.briefing.sections.projects.table.project') %></th>
+              <th class="column-head <%= cell_padding %> text-end border-b border-ink whitespace-nowrap"><%= t('dashboard.briefing.sections.projects.table.open') %></th>
+              <th class="column-head <%= cell_padding %> text-end border-b border-ink whitespace-nowrap"><%= t('dashboard.briefing.sections.projects.table.overdue') %></th>
+              <% if hours_column? %>
+                <th class="column-head <%= cell_padding %> text-end border-b border-ink whitespace-nowrap"><%= t('dashboard.briefing.sections.projects.table.unbilled') %></th>
               <% end %>
-              <th class="column-head px-5 py-3 text-end border-b border-ink whitespace-nowrap"><%= t('dashboard.briefing.sections.projects.table.last_activity') %></th>
+              <th class="column-head <%= cell_padding %> text-end border-b border-ink whitespace-nowrap"><%= t('dashboard.briefing.sections.projects.table.last_activity') %></th>
             </tr>
           </thead>
           <tbody class="divide-y divide-cream-200">
             <% project_rows.each do |row| %>
-              <%= render Projects::TableRowComponent.new(
-                    row: row, organisation: organisation, user: user, show_billing: show_billing?,
-                    inactive_statuses: inactive_status_options.fetch(row[:project].id, [])
-                  ) %>
+              <%= render Projects::TableRowComponent.new(row: row, organisation: organisation, user: user, variant: :overview) %>
             <% end %>
           </tbody>
           <tfoot>
             <tr class="border-t-2 border-ink font-bold">
-              <td class="px-5 py-3 font-mono text-xs uppercase tracking-wider text-cream-900"><%= t('dashboard.briefing.sections.projects.table.total') %></td>
-              <td class="px-5 py-3 text-right font-mono tabular-nums text-cream-900"><%= total_open %></td>
-              <td class="px-5 py-3 text-right font-mono tabular-nums <%= total_overdue > 0 ? 'text-red-700' : 'text-cream-900' %>"><%= total_overdue %></td>
-              <% if show_billing? %>
-                <td class="px-5 py-3 text-right font-mono tabular-nums text-cream-900"><%= hours(total_unbilled) %></td>
+              <td class="<%= cell_padding %> font-mono text-xs uppercase tracking-wider text-cream-900"><%= t('dashboard.briefing.sections.projects.table.total') %></td>
+              <td class="<%= cell_padding %> text-right font-mono tabular-nums text-cream-900"><%= total_open %></td>
+              <td class="<%= cell_padding %> text-right font-mono tabular-nums <%= total_overdue > 0 ? 'text-red-700' : 'text-cream-900' %>"><%= total_overdue %></td>
+              <% if hours_column? %>
+                <td class="<%= cell_padding %> text-right font-mono tabular-nums text-cream-900"><%= hours(total_unbilled) %></td>
               <% end %>
-              <td class="px-5 py-3"></td>
+              <td class="<%= cell_padding %>"></td>
             </tr>
           </tfoot>
         </table>

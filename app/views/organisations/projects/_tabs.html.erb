@@ -9,8 +9,7 @@
      aria-label="<%= t('views.organisations.projects.index.tabs_label') %>" class="list-tab-bar__tabs">
   <% Projects::Listing::TABS.each do |tab| %>
     <% active = listing.tab == tab %>
-    <% state = listing.state.merge('show' => (tab unless tab == Projects::Listing::DEFAULT_TAB)).compact %>
-    <%= link_to organisation_projects_path(current_organisation, state),
+    <%= link_to organisation_projects_path(current_organisation, listing.state_for('show' => tab)),
                 role: 'tab', 'aria-selected': active.to_s, class: NeoFilterBarComponent.tab_classes(active),
                 data: { turbo_frame: '_top', projects_tab: tab } do %>
       <%= t("views.organisations.projects.index.tabs.#{tab}") %>

@@ -174,22 +174,16 @@ module Dashboard
     end
 
     # One row per project the viewer may open (active, ProjectPolicy::Scope), for the project table
-    # of the overview (Overview::ProjectsTableComponent):
+    # of the overview (Overview::ProjectsTableComponent). The figures and what each one counts are
+    # Projects::Portfolio::Row's; the projects page reads the same portfolio.
     #
-    #   open_count     open tickets the viewer may read, open by the project's OWN status values
-    #                  (Tickets::OpenWork: neither done nor backlog)
-    #   overdue_count  of those, the ones due before today
-    #   unbilled_hours hours not billed yet, in billing or not (TimeSessionPolicy::Scope)
-    #   unread_count   unread rows of the inbox rule (areas, active projects); the table shows no
-    #                  column for it any more, "with entries" still counts it
-    #   last_activity_at the last change of a ticket the viewer may read
-    #   open_moved_at  the last change of one of its open tickets (the rule of the stale mark: a
-    #                  done ticket edited yesterday does not make the open ones move)
+    # Sorted by overdue tickets, then by name: the overview is the page that says what is late,
+    # so the project with the most late tickets stands on top.
     #
-    # Each figure is one grouped query for all projects. Sorted by overdue tickets, then by name.
-    # Read by Projects::Portfolio, the reader the projects page uses as well.
+    # @return [Array<Projects::Portfolio::Row>]
     def projects_overview
       Projects::Portfolio.call(user: user, organisation: organisation, projects: permitted_projects)
+                         .sort_by { |row| [-row.overdue_count, row.project.name.to_s.downcase] }
     end
 
     # Most recently touched project the user has access to. Used for the

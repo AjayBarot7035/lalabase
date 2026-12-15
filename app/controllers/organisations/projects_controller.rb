@@ -13,8 +13,10 @@ class Organisations::ProjectsController < Organisations::BaseController
   # The projects of the organisation as a table (Projects::Listing): what the reader may see by
   # the policy scope, with the figures of the overview's project table, a search, three tabs and
   # sortable columns. No question of its own is asked before it: somebody who reads no project
-  # gets the empty list, and the refusals of this controller lead here.
-  # Until 2026-12-11 the address only led on to the overview.
+  # gets the empty list, never a refusal, because the refusals of this controller (a project that
+  # is closed to the reader, one that was deleted) lead here.
+  # The list state comes from the address alone (query_parameters), not from the path's ids.
+  # Until 2026-12-15 the address only led on to the overview.
   def index
     @listing = projects_listing(request.query_parameters)
   end
