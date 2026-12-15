@@ -604,8 +604,8 @@ RSpec.describe 'Inviting an address from the participants panel', :ci_guard, typ
     it 'answers 403 to nobody' do
       labelled
       statuses = [dora, finn, stranger, gina, ben].flat_map do |user|
-        sign_in user
         [address, '', user.email].map do |typed|
+          sign_in user # the page of a 404 signs the session of a request spec out
           invite(typed, into: labelled)
           response.status
         end
