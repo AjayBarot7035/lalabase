@@ -870,7 +870,8 @@
     .inbox-row:not(:hover, :focus-within, :has(.inbox-row__menu[open])) .inbox-row__menu { @apply pointer-events-none opacity-0; }
     .inbox-row:not(:hover, :focus-within, :has(.inbox-row__menu[open])) .inbox-row__meta { padding-right: 0; }
   }
-  @media (pointer: coarse) {
+  /* Exactly where the hover above does not apply. */
+  @media not all and (hover: hover) and (pointer: fine) {
     .inbox-row__menu { @apply bottom-0 right-0; }
     .inbox-row__menu .more-menu__trigger { @apply h-7 w-11; }
     .inbox-row__meta { @apply pr-10; }

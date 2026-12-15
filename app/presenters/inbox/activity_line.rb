@@ -68,7 +68,7 @@ module Inbox
         return event_words
       end
 
-      if single && row_key == EVENT_TYPE_TICKET_STATUS_CHANGED && (status = status_label)
+      if (status = single_status(single))
         return I18n.t('views.organisations.notifications.event_short_row.status', status: status)
       end
 
@@ -84,7 +84,9 @@ module Inbox
       end
 
       return Notifications::RowLine.new(@notification, viewer: nil).text if ticket_edit? || Notifications::RowLine::EVENT_WORDS.include?(row_key)
-      return "#{who_did_what}: #{status_label}" if single && row_key == EVENT_TYPE_TICKET_STATUS_CHANGED && status_label
+      if (status = single_status(single))
+        return "#{who_did_what}: #{status}"
+      end
 
       who_did_what
     end
@@ -149,16 +151,23 @@ module Inbox
       end
     end
 
+    # The key of the short words. It does not depend on the locale, so it is kept.
     def row_key
-      if ticket_edit?
-        action = @notification.payload['action']
-        return 'updated' if %w[custom_attributes_changed subscriber_added subscriber_removed].include?(action)
+      return @row_key if defined?(@row_key)
 
-        return action
-      end
-      return "#{assignment_action}_other" if assignment_action && !for_recipient?
+      @row_key = if ticket_edit?
+                   action = @notification.payload['action']
+                   %w[custom_attributes_changed subscriber_added subscriber_removed].include?(action) ? 'updated' : action
+                 elsif assignment_action && !for_recipient?
+                   "#{assignment_action}_other"
+                 else
+                   @notification.event_type
+                 end
+    end
 
-      @notification.event_type
+    # The status of a single change, or nil. Read per call: it follows I18n.locale.
+    def single_status(single)
+      status_label if single && row_key == EVENT_TYPE_TICKET_STATUS_CHANGED
     end
 
     def status_label

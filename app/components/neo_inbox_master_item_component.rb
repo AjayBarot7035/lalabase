@@ -74,10 +74,14 @@ class NeoInboxMasterItemComponent < ViewComponent::Base
   # already serves as the subject of the row.
   def places
     @places ||= begin
-      project = project_name unless notification.notifiable_type == 'Project' && notifiable_title == project_name
-      organisation = @organisation_name unless notification.notifiable_type == 'Organisation'
+      project = project_name unless subject_named?(Notification::PROJECT_EVENT_TYPE, project_name)
+      organisation = @organisation_name unless subject_named?('Organisation', @organisation_name)
       [project, organisation].compact_blank
     end
+  end
+
+  def subject_named?(type, name)
+    notification.notifiable_type == type && notifiable_title == name
   end
 
   def meta_line
