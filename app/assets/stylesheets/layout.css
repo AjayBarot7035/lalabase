@@ -1266,8 +1266,10 @@ main:has(.layout) > div {
 
 /* A selection edits fields in a fixed lane. Keep the saved split for reading
    a ticket. Size the first opening while Turbo still shows the placeholder
-   so the list only moves once. The column picker reads the same target in px. */
-.layout--lane:has(.ticket-bulk-panel),
+   so the list only moves once. The column picker reads the same target in px.
+   Only while a selection stands: the last untick shuts the lane with the panel
+   still in its frame, and a ticket opened next must not open at this width. */
+.layout--lane:has(.ticket-bulk-panel):has([data-ticket-selection-target="row"]:not([hidden])),
 .layout--lane:has(.ticket-placeholder):has([data-ticket-selection-target="row"]:not([hidden])) {
   --fixed-lane-width: 384px;
   --lane-track: min(var(--fixed-lane-width), 100% - var(--lane-gap) - var(--list-min, 320px));

@@ -149,6 +149,33 @@ RSpec.describe 'The tones of the ticket selection box (System)', type: :system d
     expect(page).to have_css('.lane-split')
   end
 
+  # The last untick shuts the lane and leaves the panel in its frame. A ticket opened next
+  # used to slide the lane in at the selection width while it loaded, then jump to the split.
+  it 'opens a ticket after the last untick in the saved split, never at the selection width' do
+    open_list(theme: 'pop')
+    find(hovered_box_css).click
+    expect(page).to have_css('.ticket-bulk-panel')
+    find(hovered_box_css).click
+    expect(page).to have_css('.layout--lane.hide-content .ticket-bulk-panel', visible: :all)
+
+    page.execute_script(<<~JS, "#ticket-content-#{tickets.first.id}")
+      const grid = document.querySelector('.layout--lane')
+      const arrived = arguments[0]
+      window.__fixedLaneSamples = []
+      const sample = () => {
+        window.__fixedLaneSamples.push(getComputedStyle(grid).getPropertyValue('--fixed-lane-width').trim())
+        if (!document.querySelector(arrived)) requestAnimationFrame(sample)
+      }
+      document.addEventListener('click', () => requestAnimationFrame(sample), { capture: true, once: true })
+    JS
+    find("#{hovered_row_css} .title-column").click
+    expect(page).to have_css("#ticket-content-#{tickets.first.id}")
+
+    samples = page.evaluate_script('window.__fixedLaneSamples')
+    expect(samples).not_to be_empty
+    expect(samples.uniq).to eq([''])
+  end
+
   %w[light dark pop].each do |theme|
     it "keeps a row's box quietest at rest in the #{theme} theme" do
       open_list(theme: theme)
