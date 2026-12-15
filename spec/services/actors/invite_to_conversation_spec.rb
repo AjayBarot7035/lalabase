@@ -66,13 +66,6 @@ RSpec.describe Actors::InviteToConversation, :ci_guard, type: :service do
       notifications: Notification.unscoped.count, activities: Activity.unscoped.count }
   end
 
-  def invitation_mails
-    ActiveJob::Base.queue_adapter.enqueued_jobs.select { |job| job[:job] <= ActionMailer::MailDeliveryJob }
-                   .map { |job| ActiveJob::Arguments.deserialize(job[:args]) }
-                   .select { |arguments| arguments[0..1] == %w[InvitationMailer invite_email] }
-                   .map { |arguments| arguments.last[:params] }
-  end
-
   describe 'a new address' do
     it 'gets one guest invitation for conversations, linked here by the inviter, and one mail' do
       before = written
@@ -410,7 +403,7 @@ RSpec.describe Actors::InviteToConversation, :ci_guard, type: :service do
     expect(results).to all(be_success)
     expect(ConversationParticipant.where(conversation_id: conversation.id).count).to eq(2)
     expect(ConversationInvitation.where(conversation_id: conversation.id).count).to eq(4)
-    expect(Prosopite.pause { invitation_mails.size }).to eq(4)
+    expect(invitation_mails.size).to eq(4)
     # Nothing is looked up by the address but the lock of the address and the invitations.
     addresses.each do |email|
       by_address = statements_with(recorded, email.downcase)

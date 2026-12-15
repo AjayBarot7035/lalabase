@@ -119,13 +119,6 @@ RSpec.describe 'Inviting an address from the participants panel', :ci_guard, typ
     end
   end
 
-  def invitation_mails
-    ActiveJob::Base.queue_adapter.enqueued_jobs.select { |job| job[:job] <= ActionMailer::MailDeliveryJob }
-                   .map { |job| ActiveJob::Arguments.deserialize(job[:args]) }
-                   .select { |arguments| arguments[0..1] == %w[InvitationMailer invite_email] }
-                   .map { |arguments| arguments.last[:params] }
-  end
-
   describe 'the address form of the panel' do
     def panel(headers: stream_headers, of: conversation)
       get new_organisation_conversation_participant_path(organisation, of, conversation_view: token), headers: headers
