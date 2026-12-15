@@ -38,7 +38,6 @@ module NavigationHelper
     { key: :general,    controller_name: 'organisation_settings', label_key: 'settings.organisation_settings', path_helper: :organisation_settings_path,              icon: 'bi-building',          group: :organisation },
     { key: :members,    controller_name: 'memberships',           label_key: 'settings.members',               path_helper: :organisation_memberships_path,           icon: 'bi-people',            group: :organisation },
     { key: :roles,      controller_name: 'roles',                 label_key: 'settings.roles_permissions',     path_helper: :organisation_roles_path,                 icon: 'bi-shield-check',      group: :organisation },
-    { key: :archive,    controller_name: 'archives',              label_key: 'settings.archive',               path_helper: :organisation_archives_path,              icon: 'bi-archive',           group: :organisation },
     { key: :tags,       controller_name: 'tags',                  label_key: 'settings.tags',                  path_helper: :organisation_tags_path,                  icon: 'bi-tags',              group: :organisation },
     { key: :appearance, controller_name: 'appearances',           label_key: 'settings.appearance',            path_helper: :organisation_appearance_path,            icon: 'bi-palette',           group: :organisation },
     { key: :ai,         controller_name: 'ai_overviews',          label_key: 'settings.ai',                    path_helper: :organisation_ai_overview_path,           icon: 'bi-stars',             group: :uses },

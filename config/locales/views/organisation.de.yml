@@ -1,16 +1,6 @@
 de:
   views:
     organisations:
-      archives:
-        index:
-          table_headers:
-            name: Projekt
-            archived_at: Archiviert am
-            archived_by: Archiviert von
-            actions: Aktionen
-          restore: Wiederherstellen
-          empty_title: Nichts archiviert
-          empty_description: Archivierte Projekte sammeln sich hier und lassen sich von hier aus wiederherstellen.
       # The management section "Tags" (Organisations::TagsController).
       tags:
         index:
@@ -58,12 +48,12 @@ de:
       projects:
         index:
           title: Projekte
-          archive: Archiv
           tabs_label: Anzeigen
           tabs:
             all: Alle
             pinned: Angepinnt
             open: Mit offenen Tickets
+            archived: Archiviert
           search_label: Projekte durchsuchen
           search_placeholder: Name des Projekts
           sorted: "(sortiert)"
@@ -73,17 +63,18 @@ de:
             other: "%{count} ungelesene Mitteilungen"
           no_hits_title: "Kein Projekt passt zu „%{query}“."
           no_hits_in_tab: "Auf diesem Tab passt kein Projekt zu „%{query}“."
-          show_all_hits:
-            one: Den Treffer unter „Alle“ zeigen
-            other: Die %{count} Treffer unter „Alle“ zeigen
+          show_hits:
+            one: Den Treffer unter „%{tab}“ zeigen
+            other: Die %{count} Treffer unter „%{tab}“ zeigen
           no_hits_text: Gesucht wird im Namen der Projekte.
           clear_search: Suche zurücksetzen
           empty_title: Noch keine Projekte
           empty_text: Hier stehen die Projekte dieser Organisation, sobald du in einem mitarbeitest.
           empty_text_create: Hier stehen die Projekte dieser Organisation. Das erste legst du oben mit dem Plus an.
           empty_tab:
-            pinned: Noch nichts angepinnt. Die Stecknadel am Ende einer Zeile stellt ein Projekt in die Seitenleiste.
+            pinned: Noch nichts angepinnt. Die Stecknadel am Anfang einer Zeile stellt ein Projekt in die Seitenleiste.
             open: In keinem Projekt ist gerade ein Ticket offen.
+            archived: Nichts archiviert. Archivierte Projekte sammeln sich hier und lassen sich von hier aus wiederherstellen.
           archived_projects: Archivierte Projekte
           archived_badge: Archiviert
           archived_by: von
@@ -94,6 +85,12 @@ de:
           delete_project_placeholder: Projektname eingeben
           cancel: Abbrechen
           delete_permanently: Endgültig löschen
+        archived:
+          name: Projekt
+          archived_at: Archiviert am
+          archived_by: Archiviert von
+          actions: Aktionen
+          restore: Wiederherstellen
         new:
           title: Neues Projekt
           back: Zurück

@@ -71,13 +71,6 @@ RSpec.describe 'Management pages below a section', type: :request do
       expect(upload.first['title']).to eq(I18n.t('views.organisations.codebase_import_files.index.new_file_btn'))
       expect(row.css('a, button').last).to eq(upload.first)
     end
-
-    it 'names Archiv in its head and gives it no help' do
-      doc = doc_for(organisation_archives_path(organisation))
-
-      expect(doc.css('main h1').map { |h1| h1.text.squish }).to eq([I18n.t('settings.archive')])
-      expect(doc.css("main [title='#{help_label}']")).to be_empty
-    end
   end
 
   describe 'a page below a section' do

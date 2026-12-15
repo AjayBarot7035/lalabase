@@ -2,7 +2,8 @@
 
 require 'rails_helper'
 
-# What: the projects page in a browser: the pin of a row and the search.
+# What: the projects page in a browser: the pin of a row, the search, the archived tab and the
+#       ground the page stands on.
 # Why:  the pin is a form in a table cell, inside a frame, answered with three streams (the
 #       sidebar, the tabs, the list), and the search reloads that frame while everything else in
 #       it leaves it. Whether the click reaches the form, the streams land, the page stays the
@@ -109,8 +110,60 @@ RSpec.describe 'The projects page (System)', type: :system do
     expect(page).to have_css(count_of('pinned'), text: '1')
 
     # The list is a frame for the search alone: a name leaves it.
-    find("#{row_of(lighthouse)} td:first-child a").click
+    find("#{row_of(lighthouse)} td[data-column='name'] a").click
     expect(page).to have_current_path(organisation_project_path(organisation, lighthouse))
+  end
+
+  # The colour of the content area.
+  def ground = page.evaluate_script("getComputedStyle(document.querySelector('main')).backgroundColor")
+
+  # How far the content area ends above the lower edge of the window, 0 where it fills it.
+  def ground_missing
+    page.evaluate_script("Math.max(0, window.innerHeight - document.querySelector('main').getBoundingClientRect().bottom)")
+  end
+
+  # A list of three projects is far shorter than the window: without a height of its own the
+  # ground ended under the last row, and the shell's darker tone showed below it.
+  it 'stands on the ground of "Personen" and "Alle Meetings", down to the end of the window' do
+    visit organisation_people_path(organisation)
+    people = ground
+    visit organisation_meetings_path(organisation)
+    expect(ground).to eq(people)
+
+    visit organisation_projects_path(organisation)
+    expect(page).to have_css('[data-projects-table]')
+    expect([ground, ground_missing]).to eq([people, 0])
+    # It fills the window and no more: a short list does not scroll.
+    expect(page.evaluate_script('document.documentElement.scrollHeight - window.innerHeight')).to be <= 0
+
+    visit organisation_projects_path(organisation, show: 'archived')
+    expect(page).to have_css('[data-projects-empty="archived"]')
+    expect([ground, ground_missing]).to eq([people, 0])
+  end
+
+  it 'has the pin right beside the name of its project, its sign on the inset of the rows' do
+    visit organisation_projects_path(organisation)
+
+    sign = pin_of(crane).find('i').evaluate_script('(r => [r.left, r.right])(this.getBoundingClientRect())')
+    name_left = find("#{row_of(crane)} td[data-column='name'] a").evaluate_script('this.getBoundingClientRect().left')
+    row_left = find(row_of(crane)).evaluate_script('this.getBoundingClientRect().left')
+    expect(sign.first - row_left).to be_within(1.5).of(12)
+    expect(name_left - sign.last).to be_between(4, 24)
+  end
+
+  # The way out of the archive, as an account admin walks it: the tab, the question, the project.
+  it 'brings an archived project back from the tab "Archiviert"' do
+    shipyard.archive!(user)
+    visit organisation_projects_path(organisation)
+    expect(page).to have_no_css(row_of(shipyard))
+
+    find('[data-projects-tab="archived"]').click
+    expect(page).to have_css('[data-projects-tab="archived"][aria-selected="true"]')
+    row = find("tr[data-archived-project-row='#{shipyard.id}']")
+    accept_confirm(/Werft/) { row.find('td[data-column="restore"] a').click }
+
+    expect(page).to have_current_path(organisation_project_path(organisation, shipyard))
+    expect(shipyard.reload).not_to be_archived
   end
 
   # The plus of the sidebar row "Projekte" is the one way in the sidebar to a new project, so it
@@ -152,10 +205,24 @@ RSpec.describe 'The projects page (System)', type: :system do
 
     box = find('[data-projects-table]').find(:xpath, '..')
     expect(box.evaluate_script('this.scrollWidth - this.clientWidth')).to be <= 0
-    pin_right = pin_of(crane).evaluate_script('this.getBoundingClientRect().right')
-    expect(pin_right).to be <= page.evaluate_script('document.documentElement.clientWidth')
-
     pin_of(crane).click
     expect(page).to have_css("#{row_of(crane)} [data-project-pin='pinned']")
+  end
+
+  # Four tabs are wider than a phone: the strip scrolls, and the open one stands in view.
+  it 'leads a phone from its own projects page to the archived projects, the tab and the way back in view' do
+    crane.archive!(user)
+    page.driver.browser.execute_cdp('Emulation.setDeviceMetricsOverride', width: 390, height: 844,
+                                                                          deviceScaleFactor: 1, mobile: true)
+    visit organisation_mobile_projects_path(organisation)
+    find('[data-mobile-projects-archive]').click
+
+    expect(page).to have_current_path(organisation_projects_path(organisation, show: 'archived'))
+    width = page.evaluate_script('document.documentElement.clientWidth')
+    right_edge = ->(selector) { find(selector).evaluate_script('this.getBoundingClientRect().right') }
+    wait_until_still('[data-projects-tab="archived"]')
+    expect(right_edge.call('[data-projects-tab="archived"]')).to be <= width
+    expect(right_edge.call("tr[data-archived-project-row='#{crane.id}'] td[data-column='restore'] a")).to be <= width
+    expect(page).to have_css("tr[data-archived-project-row='#{crane.id}'] td[data-column='archived_at']", visible: :hidden)
   end
 end

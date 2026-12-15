@@ -12,7 +12,8 @@ class Organisations::ProjectsController < Organisations::BaseController
 
   # The projects of the organisation as a table (Projects::Listing): what the reader may see by
   # the policy scope, with the figures of the overview's project table, a search, three tabs and
-  # sortable columns. No question of its own is asked before it: somebody who reads no project
+  # sortable columns, and for an account admin a fourth tab with the archived projects, the one
+  # place that leads back out of the archive. No question of its own is asked before it: somebody who reads no project
   # gets the empty list, never a refusal, because the refusals of this controller (a project that
   # is closed to the reader, one that was deleted) lead here.
   # The list state comes from the address alone (query_parameters), not from the path's ids.
@@ -95,12 +96,12 @@ class Organisations::ProjectsController < Organisations::BaseController
     archived_count = Notification.where(project_id: @project.id).inbox.bulk_transition!(
       state: :archived, archived_at: Time.current
     )
-    # Where the project WENT, for whoever may look: the archive page teaches the way
+    # Where the project WENT, for whoever may look: the archived tab teaches the way
     # back on the first archive. But #archive? also passes a non-admin carrying
-    # change_project_properties, and the archive page is account-admin only - sending
-    # them there would answer a correct action with "nicht berechtigt".
+    # change_project_properties, and that tab exists for an account admin only: they
+    # land on the plain list.
     target = if policy(@current_organisation).admin?
-               organisation_archives_path(@current_organisation)
+               projects_archive_path
              else
                organisation_projects_path(@current_organisation)
              end
@@ -121,7 +122,7 @@ class Organisations::ProjectsController < Organisations::BaseController
     authorize @current_organisation, :admin?
 
     unless @project.archived?
-      return redirect_to organisation_archives_path(@current_organisation),
+      return redirect_to projects_archive_path,
                          notice: t('flash.projects.already_restored', name: @project.name)
     end
 

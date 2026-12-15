@@ -29,10 +29,10 @@
           <tfoot>
             <tr class="border-t-2 border-ink font-bold">
               <td class="<%= cell_padding %> font-mono text-xs uppercase tracking-wider text-cream-900"><%= t('dashboard.briefing.sections.projects.table.total') %></td>
-              <td class="<%= cell_padding %> text-right font-mono tabular-nums text-cream-900"><%= total_open %></td>
-              <td class="<%= cell_padding %> text-right font-mono tabular-nums <%= total_overdue > 0 ? 'text-red-700' : 'text-cream-900' %>"><%= total_overdue %></td>
+              <td class="<%= cell_padding %> text-right tabular-nums text-cream-900"><%= total_open %></td>
+              <td class="<%= cell_padding %> text-right tabular-nums <%= total_overdue > 0 ? 'text-red-700' : 'text-cream-900' %>"><%= total_overdue %></td>
               <% if hours_column? %>
-                <td class="<%= cell_padding %> text-right font-mono tabular-nums text-cream-900"><%= hours(total_unbilled) %></td>
+                <td class="<%= cell_padding %> text-right tabular-nums text-cream-900"><%= hours(total_unbilled) %></td>
               <% end %>
               <td class="<%= cell_padding %>"></td>
             </tr>

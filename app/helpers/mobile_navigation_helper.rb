@@ -21,7 +21,6 @@ module MobileNavigationHelper
     'ai_sync_statuses' => 'views.organisations.ai_overview.pages.index',
     'ai_usages' => 'views.organisations.ai_overview.usage.title',
     'appearances' => 'settings.appearance',
-    'archives' => 'settings.archive',
     'billing' => 'settings.billing',
     'codebase_import_files' => 'mobile.page_titles.imports',
     'conversation_posts' => 'navigation.conversations',

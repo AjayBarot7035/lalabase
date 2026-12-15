@@ -599,16 +599,10 @@ Rails.application.routes.draw do
     # Organisation Settings (name, domain, etc.)
     resource :settings, only: %i[show update], controller: 'organisation_settings'
 
-    # "Archivierte Objekte" - the way back out of the archive. The projects index
-    # is a redirect to the briefing and the sidebar hides archived projects, so
-    # without this page the restore button on projects#edit is unreachable.
-    #
-    # Plural #index, not a singular #show: it IS a list. The base controller's
-    # verify_policy_scoped is skipped in the controller with its reason, the way
-    # PowerSearchController does it - the route shape follows the thing, not the
-    # callback. Named "archives" (not "archived_projects") because the page is a
-    # container: a second archivable type becomes one more section, not a rename.
-    resources :archives, only: :index
+    # The archive was a page of the management area until 2026-12-15. It is the archived
+    # tab of the projects page now (Projects::Listing::ARCHIVED_TAB); bookmarks of the
+    # old address lead there. Who may see it is asked there, not here.
+    get 'archives', to: redirect('/org/%{organisation_id}/projects?show=archived')
 
     # The AI area's entry point (doc/ki_bereich_navigation_plan.md S2). The hub is the
     # single "KI" tab of the management bar; the three pages below keep their own routes

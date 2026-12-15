@@ -24,7 +24,7 @@ RSpec.describe 'Organisations::Projects#index', type: :request do
   end
 
   # A project lead: may change project properties (so #archive? passes) but is NOT an
-  # account admin (so #unarchive?, #destroy? and the archive page stay closed).
+  # account admin (so #unarchive?, #destroy? and the archived tab stay closed).
   # tickets_access is not decoration: set_project authorizes :show? BEFORE the action
   # runs, and #show? wants read access in at least one area. A permission row with
   # everything on no_access would bounce this person at the door and the examples would
@@ -107,15 +107,14 @@ RSpec.describe 'Organisations::Projects#index', type: :request do
   end
 
   describe 'PATCH archive' do
-    it 'archives the project and sends an account admin to the archive page' do
+    it 'archives the project and sends an account admin to the archived tab' do
       patch archive_organisation_project_path(organisation, project_a)
-      expect(response).to redirect_to(organisation_archives_path(organisation))
+      expect(response).to redirect_to(organisation_projects_path(organisation, show: 'archived'))
       expect(project_a.reload.archived?).to be true
     end
 
     # ProjectPolicy#archive? also passes a NON-admin carrying change_project_properties,
-    # and the archive page is account-admin only. Sending them there would answer a
-    # correct action with "nicht berechtigt", which is worse than the old behaviour.
+    # and the archived tab exists for an account admin only: they land on the plain list.
     context 'as a non-admin who may archive' do
       include_context 'project manager without account-admin rights'
 
@@ -175,7 +174,7 @@ RSpec.describe 'Organisations::Projects#index', type: :request do
 
       patch unarchive_organisation_project_path(organisation, project_a)
 
-      expect(response).to redirect_to(organisation_archives_path(organisation))
+      expect(response).to redirect_to(organisation_projects_path(organisation, show: 'archived'))
       expect(flash[:notice]).to eq(I18n.t('flash.projects.already_restored', name: project_a.name))
       expect(flash[:alert]).to be_blank
       expect(project_a.reload.archived?).to be false

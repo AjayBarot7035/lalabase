@@ -1033,3 +1033,21 @@
 .legal-page-back a {
   text-decoration: underline;
 }
+
+/* --- Projects page: the ground of the lists ---
+ * The whole content area on cream-50, as layout.css gives it to every list with a lane
+ * (main:has(.layout), the reasons stand there). This page is a list without a lane, and on
+ * the shell's tone it read darker than "Personen" and "Meetings" and its rows lost their
+ * hover (cream-100). The archived tab is the same page. */
+main:has(.projects-page) {
+  background: rgb(var(--cream-50));
+}
+
+/* A lane page fills the window by its grid; this one is as tall as its rows, and the
+ * shell's tone would show below a short list. From the desk's width on: the phone's shell
+ * gives its content area the height itself. */
+@media (min-width: 1024px) {
+  main:has(.projects-page) {
+    min-height: 100vh;
+  }
+}

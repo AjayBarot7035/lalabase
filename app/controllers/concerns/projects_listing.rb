@@ -12,6 +12,10 @@
 # time permission alone (neither lists the project, but its times are open). Before the sidebar
 # is made to show only what is pinned (slice 2 of the projects plan), both have to settle on one
 # set, or the count of "Alle Projekte (n)" would not match this page.
+#
+# The archived projects are handed over for an account admin alone, who is the only one to read
+# (ProjectPolicy#show?) and to restore one (#unarchive?). Everybody else gets no tab for them, no
+# count and the plain list at its address.
 module ProjectsListing
   extend ActiveSupport::Concern
 
@@ -32,7 +36,13 @@ module ProjectsListing
       user: current_user,
       organisation: current_organisation,
       projects: policy_scope(current_organisation.projects.active),
+      archived: (policy_scope(current_organisation.projects.archived) if policy(current_organisation).admin?),
       params: state
     )
+  end
+
+  # The address of the archive: the archived tab of the projects page.
+  def projects_archive_path
+    organisation_projects_path(current_organisation, show: Projects::Listing::ARCHIVED_TAB)
   end
 end

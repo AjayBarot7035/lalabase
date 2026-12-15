@@ -1,16 +1,6 @@
 en:
   views:
     organisations:
-      archives:
-        index:
-          table_headers:
-            name: Project
-            archived_at: Archived on
-            archived_by: Archived by
-            actions: Actions
-          restore: Restore
-          empty_title: Nothing archived
-          empty_description: Archived projects collect here and can be restored from here.
       # The management section "Tags" (Organisations::TagsController).
       tags:
         index:
@@ -58,12 +48,12 @@ en:
       projects:
         index:
           title: Projects
-          archive: Archive
           tabs_label: Show
           tabs:
             all: All
             pinned: Pinned
             open: With open tickets
+            archived: Archived
           search_label: Search projects
           search_placeholder: Name of the project
           sorted: "(sorted)"
@@ -73,17 +63,18 @@ en:
             other: "%{count} unread notifications"
           no_hits_title: "No project matches “%{query}”."
           no_hits_in_tab: "No project on this tab matches “%{query}”."
-          show_all_hits:
-            one: Show the match under “All”
-            other: Show the %{count} matches under “All”
+          show_hits:
+            one: Show the match under “%{tab}”
+            other: Show the %{count} matches under “%{tab}”
           no_hits_text: The search looks at the names of the projects.
           clear_search: Clear search
           empty_title: No projects yet
           empty_text: The projects of this organisation show up here once you work in one.
           empty_text_create: The projects of this organisation show up here. Create the first one with the plus above.
           empty_tab:
-            pinned: Nothing pinned yet. The pin at the end of a row puts a project into the sidebar.
+            pinned: Nothing pinned yet. The pin at the start of a row puts a project into the sidebar.
             open: No project has an open ticket right now.
+            archived: Nothing archived. Archived projects collect here and can be restored from here.
           archived_projects: Archived Projects
           archived_badge: Archived
           archived_by: by
@@ -94,6 +85,12 @@ en:
           delete_project_placeholder: Enter project name
           cancel: Cancel
           delete_permanently: Delete permanently
+        archived:
+          name: Project
+          archived_at: Archived on
+          archived_by: Archived by
+          actions: Actions
+          restore: Restore
         new:
           title: New Project
           back: Back

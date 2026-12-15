@@ -4,7 +4,8 @@ require 'rails_helper'
 
 # The projects page (Organisations::ProjectsController#index): the list of the projects of one
 # organisation, with the figures of the overview's project table, a search, three tabs, sortable
-# columns and a pin in every row.
+# columns and a pin in every row. The fourth tab, the archive of an account admin:
+# spec/requests/organisations/archives_spec.rb.
 #
 # What this spec holds is who sees which project: the page lists the reader's projects by the
 # policy scope and no other, in the page, in the answer of a search and in the answer of a pin.
@@ -75,7 +76,7 @@ RSpec.describe 'The projects page', :ci_guard, type: :request do
   end
 
   def listed(doc)
-    doc.css('tr[data-project-row] td:first-child a').map { |link| link.text.strip }
+    doc.css('tr[data-project-row] td[data-column="name"] a').map { |link| link.text.strip }
   end
 
   def row(doc, project)
@@ -154,7 +155,7 @@ RSpec.describe 'The projects page', :ci_guard, type: :request do
       doc = page_for(reader)
       alpha_row = row(doc, alpha)
 
-      expect(alpha_row.at_css('td:first-child a')['href']).to eq(organisation_project_path(organisation, alpha))
+      expect(alpha_row.at_css('td[data-column="name"] a')['href']).to eq(organisation_project_path(organisation, alpha))
       expect(alpha_row.at_css('td[data-column="open"] a').text.strip).to eq('2')
       expect(alpha_row.at_css('td[data-column="overdue"] a').text.strip).to eq('1')
       expect(row(doc, beta).at_css('td[data-column="open"] a')).to be_nil
@@ -183,7 +184,28 @@ RSpec.describe 'The projects page', :ci_guard, type: :request do
         .to eq(['unpinned', 'false', I18n.t('navigation.pin_project', locale: :de)])
     end
 
-    # A phone keeps the name, the two counts and the pin; head and cells hide together.
+    # The eye looks for the project first: the pin beside its name, not across the whole row.
+    it 'has the pin in front of the name, in the head and in every row' do
+      doc = page_for(reader)
+
+      expect(row(doc, alpha).css('td').first(2).pluck('data-column')).to eq(%w[pin name])
+      heads = doc.css('[data-projects-table] thead th')
+      expect(heads.first.text.strip).to eq(I18n.t('views.organisations.projects.index.pin_column', locale: :de))
+      expect(heads[1].at_css('[data-projects-sort]')['data-projects-sort']).to eq('name')
+    end
+
+    # The type of "Alle Meetings": the font of the page, digits of one width. Mono is the heads'.
+    it 'writes the figures and the date in the font of the page' do
+      ticket(alpha, 'Open', due_date: Date.current - 1)
+
+      row = row(page_for(admin), alpha)
+
+      expect(row.css('[class~="font-mono"]')).to be_empty
+      expect(row.css('td[data-column]').select { |cell| cell['class'].split.include?('tabular-nums') }.pluck('data-column'))
+        .to eq(%w[open overdue unbilled last_activity])
+    end
+
+    # A phone keeps the pin, the name and the two counts; head and cells hide together.
     it 'hides the hours and the date on a narrow screen, and nothing else' do
       doc = page_for(admin)
 
@@ -309,19 +331,17 @@ RSpec.describe 'The projects page', :ci_guard, type: :request do
   end
 
   describe 'the tools of the head' do
-    it 'offers a new project and the archive to an account admin' do
-      doc = page_for(admin)
+    it 'offers a new project to an account admin, and nothing else' do
+      links = page_for(admin).css('.people-head a')
 
-      expect(doc.at_css(%(.people-head a[href="#{new_organisation_project_path(organisation)}"]))).to be_present
-      expect(doc.at_css('[data-projects-archive-link]')['href']).to eq(organisation_archives_path(organisation))
+      expect(links.pluck('href')).to eq([new_organisation_project_path(organisation)])
     end
 
-    it 'offers neither to a member who may not create a project' do
+    it 'offers nothing to a member who may not create a project' do
       doc = page_for(reader)
 
       expect(doc.at_css('.people-head')).to be_present
-      expect(doc.at_css(%(.people-head a[href="#{new_organisation_project_path(organisation)}"]))).to be_nil
-      expect(doc.at_css('[data-projects-archive-link]')).to be_nil
+      expect(doc.css('.people-head a')).to be_empty
     end
   end
 
@@ -392,7 +412,7 @@ RSpec.describe 'The projects page', :ci_guard, type: :request do
       pin_from_page(reader, alpha, { show: 'pinned', sort: 'name' })
 
       list = Nokogiri::HTML.fragment(stream(ProjectsListing::LIST_FRAME_ID))
-      expect(list.css('tr[data-project-row] td:first-child a').map { |link| link.text.strip }).to eq(%w[Beta])
+      expect(list.css('tr[data-project-row] td[data-column="name"] a').map { |link| link.text.strip }).to eq(%w[Beta])
       tabs = Nokogiri::HTML.fragment(stream(ProjectsListing::TABS_ID))
       expect(tabs.at_css('[data-projects-tab="pinned"] .people-pill__count').text.to_i).to eq(1)
       expect(tabs.at_css('[data-projects-tab="open"]')['href']).to include('sort=name')

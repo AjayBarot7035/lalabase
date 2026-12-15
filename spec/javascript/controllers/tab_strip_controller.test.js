@@ -17,8 +17,11 @@ const source = readFileSync(new URL("../../../app/javascript/controllers/tab_str
 const KI_TABS = [65.3, 50.9, 69.5, 79.1, 100.4, 61.1]
 const GAP = 24
 const ORIGIN = 16
+// How a row marks its open tab: a link of a nav by aria-current, a tab of a tablist by aria-selected.
+const CURRENT = "[aria-current]"
+const SELECTED = "[aria-selected='true']"
 
-function fixture({ widths = KI_TABS, open, clientWidth = 358, scrollLeft = 0 } = {}) {
+function fixture({ widths = KI_TABS, open, marked = CURRENT, clientWidth = 358, scrollLeft = 0 } = {}) {
   const layout = { widths: [...widths], clientWidth }
   const page = [] // every call that would move the page
   const writes = [] // every scrollLeft the controller set
@@ -51,7 +54,7 @@ function fixture({ widths = KI_TABS, open, clientWidth = 358, scrollLeft = 0 } =
       offset = clamp(value)
     },
     getBoundingClientRect: () => ({ left: ORIGIN, right: ORIGIN + layout.clientWidth }),
-    querySelector: selector => (selector === "[aria-current]" && open !== undefined ? items[open].tab : null),
+    querySelector: selector => (selector.split(", ").includes(marked) && open !== undefined ? items[open].tab : null),
     contains: node => inRow(node),
     scrollIntoView: () => page.push("scrollIntoView"),
     // As the browser keeps them: the same function twice for one type is one.
@@ -193,6 +196,14 @@ test("a tab past the edge of a long row comes to the middle of the row", () => {
   const [left, right] = f.openTab()
   assert.ok(Math.abs((left + right) / 2 - f.row.clientWidth / 2) < 0.5, `the open tab stands at ${left}..${right}`)
   assert.deepEqual(f.page, [])
+})
+
+// The tabs of the projects page are a tablist, whose open tab says aria-selected.
+test("the open tab of a tablist is kept in view like the one of a nav", () => {
+  const f = fixture({ open: 5, marked: SELECTED })
+  f.controller.connect()
+  f.resized()
+  assertInView(f, "the last tab")
 })
 
 test("a tab cut off at the start comes back into view", () => {

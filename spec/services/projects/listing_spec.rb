@@ -172,6 +172,67 @@ RSpec.describe Projects::Listing do
     end
   end
 
+  # What an account admin gets on top. Who that is, is the controller's question
+  # (ProjectsListing): here the relation is handed in or not.
+  describe 'the archived tab' do
+    let!(:old_wharf) { archived_project('Alte Werft', 3.days.ago) }
+    let!(:new_wharf) { archived_project('Neue Werft', 1.day.ago) }
+
+    def archived_project(name, archived_at)
+      project(name).tap { |created| created.update!(archived_at: archived_at) }
+    end
+
+    def admin_listing(params = {})
+      described_class.new(user: user, organisation: organisation, projects: Project.none,
+                          archived: Project.archived, params: params)
+    end
+
+    it 'stands behind the others, and only where the archived projects are handed in' do
+      expect(admin_listing.tabs).to eq(%w[all pinned open archived])
+      expect(listing.tabs).to eq(%w[all pinned open])
+      expect(listing.counts.keys).to eq(%w[all pinned open])
+      expect(listing('show' => 'archived').archived_projects).to eq([])
+    end
+
+    it 'holds the archived projects, the latest first, whatever order the address names' do
+      list = admin_listing('show' => 'archived', 'sort' => 'name')
+
+      expect(list).to be_archived_tab
+      expect(list.archived_projects).to eq([new_wharf, old_wharf])
+      expect(list.rows).to eq([])
+      expect(list.state).to eq('show' => 'archived', 'sort' => 'name')
+    end
+
+    it 'is counted under the search on every tab, and its projects are in no other count' do
+      expect(admin_listing.counts).to eq('all' => 3, 'pinned' => 0, 'open' => 2, 'archived' => 2)
+      expect(admin_listing('q' => 'NEUE').counts).to eq('all' => 0, 'pinned' => 0, 'open' => 0, 'archived' => 1)
+    end
+  end
+
+  # What the page offers where the open tab has no hit.
+  describe '#other_tab_with_hits' do
+    before { project('Werft').update!(archived_at: 1.day.ago) }
+
+    def hits_tab(params, archived: Project.archived)
+      described_class.new(user: user, organisation: organisation, projects: Project.none,
+                          archived: archived, params: params).other_tab_with_hits
+    end
+
+    it 'names "all" before the archive, and the archive where only it matches' do
+      expect(hits_tab({ 'q' => 'alpha', 'show' => 'pinned' })).to eq('all')
+      expect(hits_tab({ 'q' => 'alpha', 'show' => 'archived' })).to eq('all')
+      expect(hits_tab({ 'q' => 'wer', 'show' => 'pinned' })).to eq('all')
+      expect(hits_tab({ 'q' => 'werft' })).to eq('archived')
+    end
+
+    it 'is nil where nothing matches, where only the open tab does, and without a search' do
+      expect(hits_tab({ 'q' => 'zzz' })).to be_nil
+      expect(hits_tab({ 'q' => 'werft', 'show' => 'archived' })).to be_nil
+      expect(hits_tab({})).to be_nil
+      expect(hits_tab({ 'q' => 'werft' }, archived: nil)).to be_nil
+    end
+  end
+
   describe 'the state the address carries' do
     it 'is empty for the defaults' do
       expect(listing.state).to eq({})

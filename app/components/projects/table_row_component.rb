@@ -23,8 +23,11 @@ module Projects
   #                   the project's ticket list, as it did before the projects page existed
   #   :projects_page  the page of the projects: cells on the edge of the page, the name leads to
   #                   the project itself (ProjectsController#show, its start page), a dot behind
-  #                   the name for unread inbox rows, a pin at the end; the hours and the date
-  #                   hide on a narrow screen, so the name, the two counts and the pin fit a phone
+  #                   the name for unread inbox rows, a pin in front of it; the hours and the date
+  #                   hide on a narrow screen, so the pin, the name and the two counts fit a phone
+  #
+  # Figures and dates stand in the font of the page, as in the lists of tickets and meetings, with
+  # digits of one width (tabular-nums), so they line up down a column.
   #
   # The heads of both tables read CELL_PADDING and HIDDEN_WHEN_NARROW as well, so a head cell and
   # the cells below it cannot drift apart.
@@ -33,8 +36,8 @@ module Projects
 
     CELL_PADDING = {
       overview: 'px-5 py-3',
-      # The page has no frame: the first column starts on the edge of the page head above it.
-      projects_page: 'px-4 py-3 first:ps-0'
+      # The page has no frame: the outer cells take the row inset (.projects-table).
+      projects_page: 'px-4 py-3'
     }.freeze
 
     # Below 640 px (Tailwind's sm) the cell goes.

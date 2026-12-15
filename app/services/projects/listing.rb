@@ -4,36 +4,52 @@
 # Projects::Portfolio, narrowed by the search and the tab, in the order asked for, and the
 # addresses that change one of those three.
 #
-# `projects` is the relation the reader may see (the controller's policy_scope); `params` are the
+# `projects` is the relation the reader may see (the controller's policy_scope); `archived` the
+# archived projects for a reader who may restore one, nil for everybody else; `params` are the
 # parameters as they came. Only what this list knows is read from them, and only as text:
 #   q     a part of the project's name, upper and lower case alike
-#   show  the tab: all (default), pinned, open (projects with open tickets)
+#   show  the tab: all (default), pinned, open (projects with open tickets), archived
 #   sort  the column: activity (default), name, open, overdue, unbilled
 # A value that is no text (a list, a hash) or no known word counts as absent: the page shows the
-# default list for it, never an error.
+# default list for it, never an error. Without `archived` the word "archived" is such an unknown
+# one: the tab does not exist for that reader, and neither does its count.
+#
+# The archived tab has rows of its own (#archived_projects, records without figures): an archived
+# project is in no other tab, "all" included, and its order is fixed, the latest one first.
 #
 # Search, tabs and order run in Ruby over all rows, not in SQL: the figures come from one grouped
 # statement each (Projects::Portfolio), an organisation has tens of projects, and the sidebar
 # already holds every project in the page. No paging either, for the same reason. Once an
 # organisation has hundreds of projects, the search and the paging move into the statement.
 #
-# Entry point: rows, counts, state, state_for
+# Entry point: rows, archived_projects, counts, state, state_for
 module Projects
   class Listing
     TABS = %w[all pinned open].freeze
     DEFAULT_TAB = 'all'
+    # Behind the others, and only where `archived` is handed in (#tabs).
+    ARCHIVED_TAB = 'archived'
     SORTS = %w[activity name open overdue unbilled].freeze
     DEFAULT_SORT = 'activity'
     # A term longer than this narrows nothing a shorter one would not.
     MAX_QUERY_LENGTH = 100
 
+    # @param archived [ActiveRecord::Relation, nil] the archived projects, nil for a reader who
+    #   may not open the archive
     # @param params [Hash, ActionController::Parameters] the query of the page, or the body of a
     #   pin form that carries the list state (Organisations::SidebarPinsController)
-    def initialize(user:, organisation:, projects:, params:)
+    def initialize(user:, organisation:, projects:, params:, archived: nil)
       @user = user
       @organisation = organisation
       @projects = projects
+      @archived = archived
       @params = plain_hash(params)
+    end
+
+    # The tabs this reader has, in their order.
+    # @return [Array<String>]
+    def tabs
+      archived.nil? ? TABS : [*TABS, ARCHIVED_TAB]
     end
 
     def query
@@ -41,7 +57,11 @@ module Projects
     end
 
     def tab
-      @tab ||= text('show').presence_in(TABS) || DEFAULT_TAB
+      @tab ||= text('show').presence_in(tabs) || DEFAULT_TAB
+    end
+
+    def archived_tab?
+      tab == ARCHIVED_TAB
     end
 
     def sort
@@ -70,17 +90,38 @@ module Projects
       wanted.compact
     end
 
-    # The rows of the tab, in order.
+    # The rows of the tab, in order. None on the archived tab: see #archived_projects.
     # @return [Array<Projects::Portfolio::Row>]
     def rows
-      @rows ||= sorted(in_tab(searched_rows, tab))
+      @rows ||= archived_tab? ? [] : sorted(in_tab(searched_rows, tab))
+    end
+
+    # The archived projects under the search, the latest one first; none for a reader without the
+    # tab. Whoever archived each comes along, the row names them.
+    # @return [Array<Project>]
+    def archived_projects
+      return [] if archived.nil?
+
+      @archived_projects ||= archived.includes(:archived_by).order(archived_at: :desc, name: :asc)
+                                     .select { |project| found?(project) }
     end
 
     # How many rows each tab holds under the search, whichever tab is shown: the counts on the
     # tabs say what a click would show.
     # @return [Hash{String => Integer}]
     def counts
-      @counts ||= TABS.index_with { |name| in_tab(searched_rows, name).size }
+      @counts ||= tabs.index_with do |name|
+        name == ARCHIVED_TAB ? archived_projects.size : in_tab(searched_rows, name).size
+      end
+    end
+
+    # Where a search that finds nothing on the open tab has its hits: among the active projects,
+    # else in the archive, nil where nothing matches at all.
+    # @return [String, nil]
+    def other_tab_with_hits
+      return unless query
+
+      [DEFAULT_TAB, ARCHIVED_TAB].find { |name| name != tab && counts.fetch(name, 0).positive? }
     end
 
     # Whether the reader may see any project here at all, whatever the search and the tab say.
@@ -97,7 +138,7 @@ module Projects
 
     private
 
-    attr_reader :user, :organisation, :projects, :params
+    attr_reader :user, :organisation, :projects, :archived, :params
 
     # Reading the parameters unfiltered (to_unsafe_h) is safe here: nothing is assigned from them,
     # three keys are read and each only as a string (#text). String keys, so a plain hash from a
@@ -119,7 +160,11 @@ module Projects
     def searched_rows
       return all_rows unless query
 
-      @searched_rows ||= all_rows.select { |row| row.project.name.to_s.downcase.include?(query.downcase) }
+      @searched_rows ||= all_rows.select { |row| found?(row.project) }
+    end
+
+    def found?(project)
+      query.nil? || project.name.to_s.downcase.include?(query.downcase)
     end
 
     def in_tab(rows, name)
