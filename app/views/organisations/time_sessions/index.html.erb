@@ -68,7 +68,7 @@
     <div data-controller="time-session-bulk"
          data-time-session-bulk-scope-value="<%= current_user.id %>"
          class="time-list-layout">
-      <div class="min-w-0 pb-24 lg:flex-1 lg:pb-0">
+      <div class="min-w-0 pb-24 lg:pb-0">
         <%= render 'title_box' %>
         <%= render 'overview_trail' if params[:from] == 'overview' %>
         <%= render 'list_filters' unless time_sessions_first_use? %>

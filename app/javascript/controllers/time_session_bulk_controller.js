@@ -94,7 +94,7 @@ export default class extends Controller {
   }
 
   applySelection(checkbox, isChecked) {
-    if (isChecked && !checkbox.disabled) {
+    if (isChecked) {
       this.selection.set(checkbox.value, this.entryFor(checkbox))
     } else {
       this.selection.delete(checkbox.value)
@@ -122,10 +122,9 @@ export default class extends Controller {
     // Cheap, but it runs on every frame render on the page, including the
     // billing-entries frames this panel opens itself. Nothing to do when nobody
     // has selected anything.
-    if (this.selection.size === 0 && this.actionBarTarget.inert && this.checkboxTargets.every(box => !box.checked)) return
+    if (this.selection.size === 0 && this.checkboxTargets.every(box => !box.checked)) return
 
-    // Refresh the billing and minutes from newly loaded rows. A booking
-    // billed in the meantime is no longer selectable.
+    // Refresh the billing and minutes from newly loaded rows.
     this.checkboxTargets.forEach(checkbox => {
       if (this.selection.has(checkbox.value)) this.applySelection(checkbox, true)
     })
