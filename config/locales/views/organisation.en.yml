@@ -72,6 +72,10 @@ en:
             one: "%{count} unread notification"
             other: "%{count} unread notifications"
           no_hits_title: "No project matches “%{query}”."
+          no_hits_in_tab: "No project on this tab matches “%{query}”."
+          show_all_hits:
+            one: Show the match under “All”
+            other: Show the %{count} matches under “All”
           no_hits_text: The search looks at the names of the projects.
           clear_search: Clear search
           empty_title: No projects yet

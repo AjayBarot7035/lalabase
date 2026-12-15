@@ -176,8 +176,10 @@ module Projects
       helpers.organisation_sidebar_pins_path(organisation_id: organisation.id)
     end
 
+    # `pinned` is the state a click asks for, not a toggle: the row may be stale (a pin set in the
+    # sidebar meanwhile), and the click must do what the button's name says.
     def pin_form_params
-      @pin_form_params.merge(project_id: project.id)
+      @pin_form_params.merge(project_id: project.id, pinned: pinned? ? '0' : '1')
     end
   end
 end

@@ -262,6 +262,26 @@ RSpec.describe 'The projects page', :ci_guard, type: :request do
         .to include(I18n.t('views.organisations.projects.index.empty_tab.pinned', locale: :de))
     end
 
+    # The search form keeps the tab, so a search from "Angepinnt" is the common way in. A term
+    # that matches outside the tab is no "nothing matches": the page says where the hits are.
+    it 'points to the hits under "Alle" where the search matches only outside the tab' do
+      doc = page_for(reader, { show: 'pinned', q: 'alp' })
+
+      expect(listed(doc)).to be_empty
+      expect(doc.at_css('[data-projects-empty="no-hits"]')).to be_nil
+      hint = doc.at_css('[data-projects-empty="no-hits-in-tab"]')
+      expect(hint.text).to include(I18n.t('views.organisations.projects.index.no_hits_in_tab', query: 'alp', locale: :de))
+      expect(hint.at_css('a')['href']).to eq(organisation_projects_path(organisation, q: 'alp'))
+    end
+
+    it 'says that nothing matches only where no project matches at all' do
+      doc = page_for(reader, { show: 'pinned', q: 'zzz' })
+
+      expect(doc.at_css('[data-projects-empty="no-hits"]').text)
+        .to include(I18n.t('views.organisations.projects.index.no_hits_title', query: 'zzz', locale: :de))
+      expect(doc.at_css('[data-projects-empty="no-hits-in-tab"]')).to be_nil
+    end
+
     it 'takes a parameter that is no text for none' do
       doc = page_for(reader, { q: ['bet'], show: { tab: 'pinned' }, sort: ['name'] })
 
@@ -365,6 +385,29 @@ RSpec.describe 'The projects page', :ci_guard, type: :request do
       tabs = Nokogiri::HTML.fragment(stream(ProjectsListing::TABS_ID))
       expect(tabs.at_css('[data-projects-tab="pinned"] .people-pill__count').text.to_i).to eq(1)
       expect(tabs.at_css('[data-projects-tab="open"]')['href']).to include('sort=name')
+    end
+
+    # The row can be stale: a pin set in the sidebar of the same page, or in another tab, does not
+    # draw the list again. Its button names what it does ("anpinnen"), and the click has to do
+    # that, never the opposite.
+    it 'sends the state the row offers, and the endpoint sets that state instead of toggling' do
+      doc = page_for(reader)
+      form = row(doc, alpha).at_css('form')
+      expect(form.at_css('input[name="pinned"]')['value']).to eq('1')
+
+      pin(reader, beta)
+      pin(reader, alpha)
+      pin_from_page(reader, alpha, { pinned: '1' })
+
+      expect(reader.reload.sidebar_pins.pins_for(organisation)['projects']).to eq([alpha.id.to_s, beta.id.to_s])
+      list = Nokogiri::HTML.fragment(stream(ProjectsListing::LIST_FRAME_ID))
+      expect(list.at_css("tr[data-project-row='#{alpha.id}'] [data-project-pin]")['data-project-pin']).to eq('pinned')
+      expect(list.at_css("tr[data-project-row='#{alpha.id}'] input[name='pinned']")['value']).to eq('0')
+
+      reader.sidebar_pins.unpin_project!(organisation, alpha.id)
+      pin_from_page(reader, alpha, { pinned: '0' })
+
+      expect(reader.reload.sidebar_pins.project_pinned?(organisation, alpha.id)).to be false
     end
 
     it 'names in the answer no project the reader may not see' do

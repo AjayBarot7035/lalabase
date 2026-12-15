@@ -72,6 +72,10 @@ de:
             one: "%{count} ungelesene Mitteilung"
             other: "%{count} ungelesene Mitteilungen"
           no_hits_title: "Kein Projekt passt zu „%{query}“."
+          no_hits_in_tab: "Auf diesem Tab passt kein Projekt zu „%{query}“."
+          show_all_hits:
+            one: Den Treffer unter „Alle“ zeigen
+            other: Die %{count} Treffer unter „Alle“ zeigen
           no_hits_text: Gesucht wird im Namen der Projekte.
           clear_search: Suche zurücksetzen
           empty_title: Noch keine Projekte

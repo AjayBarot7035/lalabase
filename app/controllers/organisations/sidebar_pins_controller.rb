@@ -67,11 +67,23 @@ module Organisations
         else
           current_user.sidebar_pins.pin_section!(current_organisation, project.id, section)
         end
-      elsif current_user.sidebar_pins.project_pinned?(current_organisation, project.id)
-        current_user.sidebar_pins.unpin_project!(current_organisation, project.id)
       else
-        current_user.sidebar_pins.pin_project!(current_organisation, project.id)
+        set_project_pin(project)
       end
+    end
+
+    # A row of the projects page names the state it offers (`pinned`: 1 pins, 0 unpins), because
+    # the row can be stale: a pin set in the sidebar of the same page, or in another tab, does not
+    # draw the list again, and a toggle would then do the opposite of what the row's button says.
+    # A state that holds already changes nothing (a pinned project keeps its place). The sidebar's
+    # own pin names no state and toggles, as it did before.
+    def set_project_pin(project)
+      pins = current_user.sidebar_pins
+      pinned = pins.project_pinned?(current_organisation, project.id)
+      wanted = { '1' => true, '0' => false }.fetch(params[:pinned].to_s, !pinned)
+      return if wanted == pinned
+
+      wanted ? pins.pin_project!(current_organisation, project.id) : pins.unpin_project!(current_organisation, project.id)
     end
   end
 end

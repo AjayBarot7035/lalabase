@@ -59,6 +59,15 @@
         </tbody>
       </table>
     </div>
+  <% elsif listing.query && listing.counts['all'].positive? %>
+    <%# The search matches, only not in this tab (the search form keeps the tab):
+        no "nothing matches", but where the hits are. %>
+    <div class="people-empty" data-projects-empty="no-hits-in-tab">
+      <p class="people-empty__text width-text"><%= t('views.organisations.projects.index.no_hits_in_tab', query: listing.query) %></p>
+      <%= link_to t('views.organisations.projects.index.show_all_hits', count: listing.counts['all']),
+                  organisation_projects_path(current_organisation, listing.state_for('show' => Projects::Listing::DEFAULT_TAB)),
+                  class: 'people-text-action' %>
+    </div>
   <% elsif listing.query %>
     <div class="people-empty" data-projects-empty="no-hits">
       <p class="people-empty__title"><%= t('views.organisations.projects.index.no_hits_title', query: listing.query) %></p>
