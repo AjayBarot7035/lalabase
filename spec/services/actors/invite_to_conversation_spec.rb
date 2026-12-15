@@ -328,6 +328,50 @@ RSpec.describe Actors::InviteToConversation, :ci_guard, type: :service do
     expect(invitation_mails.size).to eq(1)
   end
 
+  # Between the look at the row and the locks its invitation can be withdrawn on the members
+  # page, which takes the row along. Sending the row again then sends nothing: the address
+  # is invited as one that had no row, never answered as invited with nothing waiting.
+  it 'invites the address afresh when the row it found is gone under the locks' do
+    row = waiting_row(sent_at: 4.days.ago, by: ada)
+    withdrawn = false
+    allow(Conversations::GuestInvitation).to receive(:call).and_wrap_original do |original, **arguments, &block|
+      Invitation.find(row.invitation_id).destroy! unless withdrawn
+      withdrawn = true
+      original.call(**arguments, &block)
+    end
+
+    result = invite
+
+    expect(result).to be_success
+    expect(result.resource).to have_attributes(email: address, role_id: guest_role.id, conversation_only: true)
+    expect(rows.sole).to have_attributes(invitation_id: result.resource.id, added_by_id: ben.id)
+    expect(conversation.waiting_invitations.pluck(:invitation_id)).to eq([result.resource.id])
+    expect(invitation_mails.map { |mail| mail[:invitation] }).to eq([result.resource])
+  end
+
+  # The same withdrawal one statement earlier: after the row was found, before its
+  # invitation is read.
+  it 'invites the address as one without a row when the invitation is gone before it is read' do
+    row = waiting_row(sent_at: 1.hour.ago, by: ada)
+    found = /FROM "conversation_invitations".*ORDER BY "conversation_invitations"\."sent_at" DESC/m
+    withdrawn = false
+    subscriber = ActiveSupport::Notifications.subscribe('sql.active_record') do |*, payload|
+      next if withdrawn || !payload[:sql].match?(found)
+
+      withdrawn = true
+      Invitation.find(row.invitation_id).destroy!
+    end
+
+    result = invite
+
+    expect(withdrawn).to be(true)
+    expect(result).to be_success
+    expect(rows.sole).to have_attributes(invitation_id: result.resource.id, added_by_id: ben.id)
+    expect(invitation_mails.map { |mail| mail[:invitation] }).to eq([result.resource])
+  ensure
+    ActiveSupport::Notifications.unsubscribe(subscriber)
+  end
+
   # The statements that carry `text`, in their SQL or among their binds.
   def statements_with(recorded, text)
     recorded.select { |sql, binds| sql.include?(text) || binds.any? { |bind| bind.to_s.include?(text) } }.map(&:first)

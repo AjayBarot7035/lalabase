@@ -22,13 +22,16 @@
 #   but invitations: whether an account with it exists, whether it belongs to a
 #   member or to somebody who takes part already, is never asked. Nobody joins
 #   before accepting.
-# * An address has one line in a conversation. Invited here already with a
-#   period that runs: the period starts again, no second mail. With a period
-#   that ended here (or an invitation that is no guest's any more): the row is
-#   sent again as "Erneut einladen" sends it (`renewing:`), so it keeps the
-#   person who invited first, and the mail goes. A row another write left for
-#   the address beside the one linked here goes under the locks (the role of a
-#   running invitation changed between the look and the lock).
+# * An address has one line in a conversation. A row whose period runs under
+#   the guest invitation the address can accept: the period starts again, no
+#   second mail. Every other row is sent again as "Erneut einladen" sends it
+#   (`renewing:`), so it keeps the person who invited first: one whose period
+#   ended gets its mail again, one that runs under an invitation an admin gave
+#   another role stays as it is, as it still brings the address in. A row that
+#   is gone once its locks are held (its invitation withdrawn meanwhile) was
+#   sent nothing: the address is invited as one without a row. A row another
+#   write left for the address beside the one linked here goes under the locks
+#   (the role of a running invitation changed between the look and the lock).
 # * Nothing else is written: no system entry, no notification, no activity, and
 #   no signal to the open pages. The door draws the waiting line for the person
 #   who asked; everybody else reads it with their next draw.
@@ -63,10 +66,10 @@ module Actors
         refuse!(:own_address) if Conversations::GuestInvitation.own_address?(@address, current_user: current_user)
 
         row = standing_row
-        sent = Conversations::GuestInvitation.call(conversation: @conversation, current_user: current_user,
-                                                   **(send_again?(row) ? { renewing: row } : { emails: [@address] })) do
-          lock_and_ask_again
-        end
+        sent = invite_by(row)
+        # The row went between the look and the locks, so nothing was sent again. The
+        # address and the conversation are held by now: invited as one without a row.
+        sent = invite_by(nil) if row && sent.invitations.empty? && !rows_of_the_address.exists?
         keep_one_row(sent.invitations)
         @invitation = sent.invitations.first || row&.invitation
       end
@@ -74,9 +77,21 @@ module Actors
 
     private
 
-    # The row this conversation waits for the address with, the newest first.
+    # The way of a row that is sent again, or the way of an address without one. Either
+    # way the service holds the address and its invitations before the block locks the
+    # conversation.
+    def invite_by(row)
+      way = send_again?(row) ? { renewing: row } : { emails: [@address] }
+      Conversations::GuestInvitation.call(conversation: @conversation, current_user: current_user, **way) do
+        lock_and_ask_again
+      end
+    end
+
+    # The row this conversation waits for the address with, the newest first, read with
+    # its invitation: one withdrawn since the row was found leaves no row to send again.
     def standing_row
-      rows_of_the_address.order(sent_at: :desc, id: :desc).first
+      row = rows_of_the_address.order(sent_at: :desc, id: :desc).first
+      row if row&.invitation
     end
 
     def rows_of_the_address
