@@ -311,6 +311,20 @@ RSpec.describe Actors::InviteToConversation, :ci_guard, type: :service do
     end
   end
 
+  # The one row is the conversation's own: what another conversation waits for the address
+  # with, under an invitation of its own, is not this write's to take away.
+  it 'leaves the row another conversation waits for the address with alone' do
+    other = conversation_of(ada, ben)
+    elsewhere = waiting_row(sent_at: 4.days.ago, by: ada, into: other)
+
+    result = invite
+
+    expect(result).to be_success
+    expect(rows.sole.invitation_id).to eq(result.resource.id)
+    expect(result.resource.id).not_to eq(elsewhere.invitation_id)
+    expect(rows(other).map(&:id)).to eq([elsewhere.id])
+  end
+
   # Between the look at the row and the locks an admin can change the role of the
   # invitation on the members page: the service then takes it for no guest invitation and
   # gives the address a new one. The row of the old one must not stand beside it.
