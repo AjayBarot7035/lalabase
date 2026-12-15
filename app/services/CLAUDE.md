@@ -179,9 +179,10 @@ Directory overview (selection):
   `invite_to_conversation` (since 2026-12-15) calls it the same way for one address sent from
   the participants panel of a conversation that exists: its block locks the conversation row and
   asks `ConversationPolicy#invite_guest?` again there, an address the conversation waits for
-  already keeps its one row (a running period starts again, an expired one goes the way of
-  `renewing:`), and nothing of the conversation is written. `resend_conversation_invitation`
-  sends one again in one conversation (`renewing:`; the address
+  already keeps its one row (a period that runs under its guest invitation starts again, every
+  other row goes the way of `renewing:`, and a row gone once the locks are held is invited as
+  an address without one), and nothing of the conversation is written.
+  `resend_conversation_invitation` sends one again in one conversation (`renewing:`; the address
   and the invitation locked, no conversation; rules: root `CLAUDE.md`, "Inviting an address").
   All three put their mails on the queue through `conversations/invitation_mails.rb`, after the commit:
   a mail that cannot be queued is reported, never raised into the written conversation.

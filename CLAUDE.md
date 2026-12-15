@@ -1334,19 +1334,22 @@ guard stood before the first reader did.
         conversation, and a reader who may not invite (a guest, a role without a seat; the
         panel drew no form for them), also when the right or the conversation went while the
         write waited for the lock. Every other refusal is a 422 with the reason at the field
-        and the address as it was typed: no address, a text that is none, what the service
-        refuses (a custom role that holds the name of the guest role; demo mode, where no form
-        is drawn), and the inviter's own address (`services.actors.conversations.own_address`),
-        which the form of a new conversation drops without a word and this one names, since
-        the person typed it.
+        and the address as it was typed: no address, a text that is none (held to the shape
+        of an address before a statement names it, so a NUL byte is refused like it), what
+        the service refuses (a custom role that holds the name of the guest role; demo mode,
+        where no form is drawn), and the inviter's own address
+        (`services.actors.conversations.own_address`), which the form of a new conversation
+        drops without a word and this one names, since the person typed it.
       * **An address has one line in a conversation.** The actor reads the row that waits for
         the address here (`Conversation#waiting_invitations`). One whose period runs under the
         guest invitation the address can accept goes the way of a new address: the period
         starts again, no second mail, the row stays its first inviter's. Every other row goes
         the way of "Erneut einladen" (`renewing:`), which reads it again under the locks: an
         expired one is sent again, with its mail; one that runs under an invitation an admin
-        gave another role stays as it is, as it still brings the address in. Under all locks
-        another waiting row of the address here is deleted (`#keep_one_row`).
+        gave another role stays as it is, as it still brings the address in. A row that is
+        gone once its locks are held (its invitation withdrawn meanwhile) was sent nothing:
+        the address is invited as one without a row. Under all locks another waiting row of
+        the address here is deleted (`#keep_one_row`).
       * **Nothing else is written**: no participant row, no system entry, no live signal, no
         notification, no activity. Other open pages show the line at their next draw.
       * **The answer** is a stream into the opening that asked (`conversation_view`,

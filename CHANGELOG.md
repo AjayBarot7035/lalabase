@@ -37,12 +37,13 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
   the conversation. The person joins the organisation as a guest when they accept, and then
   reads everything written so far. While the invitation waits, the conversation says until
   when, as for an invitation sent with a new conversation. An address has one such line per
-  conversation: typed again, its period starts again, or the invitation is sent again once
-  it ran out. Somebody who was alone in the conversation can write again while the
-  invitation runs. Nobody is notified and the conversation gets no entry before the person
-  accepts. A person sends at most 20 invitations from conversations an hour, counted
-  together with those of a new conversation and "Invite again". A guest has no such field,
-  and neither has the public demo.
+  conversation, however often it is typed: a period that runs starts again, and an
+  invitation that ran out is sent again. (An invitation whose role an admin changed on the
+  members page keeps its period.) Somebody who was alone in the conversation can write
+  again while the invitation runs. Nobody is notified and the conversation gets no entry
+  before the person accepts. A person sends at most 20 invitations from conversations an
+  hour, counted together with those of a new conversation and "Invite again". A guest has
+  no such field, and neither has the public demo.
 - The REST API lists the meetings of one organisation across its projects, as "Alle
   Meetings" does on the web: `GET /api/v1/organisations/:organisation_id/meetings` with
   search and pages like the list of a project, and `mine=1` for the meetings the token's
