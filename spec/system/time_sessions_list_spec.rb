@@ -115,6 +115,52 @@ RSpec.describe 'Zeiten-Index Ticket-Gruppen', type: :system do
     page.driver.browser.execute_cdp('Emulation.clearDeviceMetricsOverride')
   end
 
+  # A sheet folded and then closed must not open folded for the next selection: the fold
+  # belongs to one selection, and an empty one unfolds it (updateUI).
+  it 'opens the sheet unfolded again after it was folded and closed' do
+    page.driver.browser.execute_cdp('Emulation.setDeviceMetricsOverride', width: 320, height: 568, deviceScaleFactor: 1, mobile: true)
+    visit_list organisation_time_sessions_path(organisation, viewport: 'mobile', date_range: 'all')
+    find('.group-checkbox').click
+    find('[data-time-session-bulk-target="minimizeButton"]').click
+    expect(page).to have_no_css('[data-time-session-bulk-target="formContent"]')
+    find('#bulk-action-bar button[aria-label][data-action$="cancelBulkAssignment"]').click
+    expect(page).to have_no_css('#bulk-action-bar')
+
+    find('.group-checkbox').click
+    expect(page).to have_css('[data-time-session-bulk-target="formContent"]')
+    expect(page).to have_css('[data-time-session-bulk-target="minimizeButton"]')
+    expect(page).to have_no_css('[data-time-session-bulk-target="maximizeButton"]')
+  ensure
+    page.driver.browser.execute_cdp('Emulation.clearDeviceMetricsOverride')
+  end
+
+  # updateUI is the one writer of the ticks, the row tint, the group boxes and the month box:
+  # the month box and a booking dropped from the lane no longer set any of them by hand.
+  it 'ticks the page through the month box and unticks a dropped booking in every copy' do
+    second = ActsAsTenant.with_tenant(organisation) do
+      create(:time_session, organisation: organisation, project: project, ticket: nil,
+                            creator: user, duration: 30, description: 'Zweiter Eintrag')
+    end
+    boxes = ->(session) { all("input[data-time-session-bulk-target='checkbox'][value='#{session.id}']", visible: :all) }
+    master = '[data-time-session-bulk-target="masterCheckbox"]'
+    visit_list organisation_time_sessions_path(organisation, date_range: 'all', expand_all: '1')
+
+    find(master).click
+    expect(page).to have_css('#bulk-action-bar [data-time-session-bulk-target="selectionTotal"]', text: '01:15')
+    expect(page).to have_css('#time_sessions_table [data-time-session-bulk-row][data-selected="true"]', count: 2)
+    expect(page).to have_no_css('#time_sessions_table .group-checkbox:not(:checked)')
+
+    find("#bulk-action-bar [data-action='click->time-session-bulk#deselect'][data-time-session-id='#{time_session.id}']").click
+    expect(page).to have_css('#bulk-action-bar [data-time-session-bulk-target="selectionTotal"]', text: '00:30')
+    expect(boxes.call(time_session).map(&:checked?)).to all(be(false)).and(be_present)
+    expect(boxes.call(second).map(&:checked?)).to all(be(true)).and(be_present)
+    expect(page).to have_no_css("#time_sessions_table #time_session_#{time_session.id}[data-selected]")
+    expect(page).to have_css("#time_sessions_table #time_session_#{second.id}[data-selected='true']")
+    group = find("#time_sessions_table #time_session_#{time_session.id}").ancestor('[data-time-session-bulk-group]')
+    expect(group).to have_no_css('.group-checkbox:checked', visible: :all)
+    expect(page.evaluate_script("document.querySelector('#{master}').indeterminate")).to be(true)
+  end
+
   it 'keeps the selection while searching and assigns the time from the lane' do
     previous = ActionController::Base.allow_forgery_protection
     ActionController::Base.allow_forgery_protection = true
