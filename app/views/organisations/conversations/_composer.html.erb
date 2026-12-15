@@ -48,7 +48,7 @@
       <%= form.label :body, t('views.organisations.conversations.composer.label'), for: 'conversation_reply', class: 'sr-only' %>
       <% actions = ['input->neo-chat-composer#autogrow', 'input->neo-translate#edited'] %>
       <% actions << 'keydown->neo-chat-composer#submitOnEnter' if conversation_enter_sends?(viewport_mode) %>
-      <div class="relative">
+      <div class="message-files-box">
         <%= form.text_area :body, id: 'conversation_reply', value: body, rows: (body.present? ? 2 : 1),
                                   placeholder: t('views.organisations.conversations.composer.placeholder'),
                                   class: 'people-input people-input--area message-files-field',

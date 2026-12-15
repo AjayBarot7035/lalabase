@@ -739,9 +739,18 @@
   .people-input { @apply box-border w-full rounded-lg border border-cream-400 bg-surface-raised px-2.5 py-2 text-sm text-heading focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink; }
   .people-input--area { @apply resize-y leading-normal; }
   .people-input--locked { @apply bg-cream-100 text-cream-700; }
-  /* A text field with the "+" of a message's files inside it, at its left edge
-     (organisations/conversations/_message_files_button). */
+  /* A text field with the "+" of a message's files inside it
+     (organisations/conversations/_message_files_button). One line: the "+" stands
+     at the left edge, beside the text. Several lines (--stacked): the text takes
+     the whole width and the "+" moves to a row of its own at the bottom left
+     (neo_chat_composer_controller#syncStacked decides for the reply field; the
+     form that starts a conversation is several lines from the start). Its
+     background covers text that scrolls behind it in a field at its full height. */
+  .message-files-box { @apply relative; }
   .message-files-field { @apply block pl-10; }
+  .message-files-plus { @apply absolute left-1 top-1/2 -translate-y-1/2; }
+  .message-files-box--stacked .message-files-field { @apply pb-11 pl-2.5; }
+  .message-files-box--stacked .message-files-plus { @apply bottom-1.5 left-1.5 top-auto translate-y-0 bg-surface-raised; }
   .people-form__actions { @apply flex items-center gap-4 pt-0.5; }
   /* The additional details (PersonDetail): kind, label and remove button on
      one line, the value below across the first two columns. */

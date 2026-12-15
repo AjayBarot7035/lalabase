@@ -108,7 +108,7 @@
 
   <div class="people-form__field">
     <%= form.label :body, t('views.organisations.conversations.new.body'), for: 'conversation_body' %>
-    <div class="relative">
+    <div class="message-files-box message-files-box--stacked">
       <%= form.text_area :body, id: 'conversation_body', value: values[:body], rows: 5,
                                 placeholder: t('views.organisations.conversations.new.body_placeholder'),
                                 class: 'people-input people-input--area message-files-field',

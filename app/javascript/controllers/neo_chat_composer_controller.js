@@ -10,7 +10,14 @@ import { Controller } from "@hotwired/stimulus"
 // icon-only send button inside the field is shown only while there is content,
 // a text or a file (`syncSend`, again whenever the files change). A fresh composer arrives via turbo_stream replace after each
 // sent message, so field height and button visibility reset on their own.
+//
+// A field with the "+" of a message's files inside it (a `message-files-box`)
+// stands in one of two layouts: one line with the "+" beside the text, or several
+// lines with the text across the whole width and the "+" in a row below it
+// (`syncStacked`). The choice is always measured in the one-line layout, so a
+// text that fits there never flips back and forth between the two.
 const MAX_HEIGHT_PX = 200
+const STACKED = "message-files-box--stacked"
 
 export default class extends Controller {
   static targets = ["field", "send"]
@@ -18,6 +25,7 @@ export default class extends Controller {
   connect() {
     // Browsers may restore form state (back navigation) — sync to the actual
     // content instead of assuming an empty field.
+    this.syncStacked()
     this.syncSend()
   }
 
@@ -34,6 +42,7 @@ export default class extends Controller {
 
   autogrow() {
     const field = this.fieldTarget
+    this.syncStacked()
     // Collapse first so scrollHeight reflects the actual content height (it
     // never shrinks below the current CSS height otherwise).
     field.style.height = "auto"
@@ -43,6 +52,31 @@ export default class extends Controller {
     field.style.overflowY = fullHeight > MAX_HEIGHT_PX ? "auto" : "hidden"
 
     this.syncSend()
+  }
+
+  // Several lines in the one-line layout: the "+" moves below the text. Measured
+  // with one row and the one-line padding, then the field's own height and rows
+  // are put back (autogrow sets the height afterwards). An empty field stays one
+  // line, whatever its placeholder needs.
+  syncStacked() {
+    if (!this.hasFieldTarget) return
+    const field = this.fieldTarget
+    const box = field.closest(".message-files-box")
+    if (!box) return
+
+    box.classList.remove(STACKED)
+    if (field.value === "") return
+
+    const { height } = field.style
+    const { rows } = field
+    field.style.height = "auto"
+    field.rows = 1
+    const style = getComputedStyle(field)
+    const text = field.scrollHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+    const stacked = text > parseFloat(style.lineHeight) * 1.5
+    field.rows = rows
+    field.style.height = height
+    box.classList.toggle(STACKED, stacked)
   }
 
   syncSend() {
