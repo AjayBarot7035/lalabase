@@ -64,7 +64,6 @@ RSpec.describe 'Creating a project needs the right in that organisation', :ci_gu
 
     it 'offers no "+" for a new project in the other organisation' do
       get organisation_root_path(other)
-      follow_redirect! while response.redirect?
 
       expect(response).to have_http_status(:ok)
       expect(new_project_link?(other)).to be false
@@ -76,7 +75,6 @@ RSpec.describe 'Creating a project needs the right in that organisation', :ci_gu
 
     it 'still offers the "+" in the organisation it is admin of' do
       get organisation_root_path(home)
-      follow_redirect! while response.redirect?
 
       expect(response).to have_http_status(:ok)
       expect(new_project_link?(home)).to be true
