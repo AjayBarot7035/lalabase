@@ -578,6 +578,15 @@ export default class extends Controller {
     const gap = parseFloat(styles.columnGap) || 0
     if (grid.classList.contains("hide-content")) return Math.max(0, grid.clientWidth - gap)
 
+    // The selection lane has its own width. During the slide columnGap is
+    // still changing, so use the final gutter and keep the list's minimum.
+    const fixedLane = parseFloat(styles.getPropertyValue("--fixed-lane-width"))
+    if (fixedLane) {
+      const gutter = parseFloat(styles.getPropertyValue("--lane-gap"))
+      const listMin = parseFloat(styles.getPropertyValue("--list-min")) || 0
+      return Math.max(listMin, grid.clientWidth - gutter - fixedLane)
+    }
+
     const split = styles.getPropertyValue("--list-split").trim()
     return split.endsWith("px") ? parseFloat(split) : null
   }

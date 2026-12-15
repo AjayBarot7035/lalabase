@@ -59,6 +59,14 @@ RSpec.describe 'The tones of the ticket selection box (System)', type: :system d
     page.evaluate_script("getComputedStyle(document.querySelector(#{selector.to_json})).borderTopColor")
   end
 
+  def background(selector)
+    page.evaluate_script('getComputedStyle(document.querySelector(arguments[0])).backgroundColor', selector)
+  end
+
+  def width(selector)
+    page.evaluate_script('document.querySelector(arguments[0]).offsetWidth', selector)
+  end
+
   # The colour a box stands on: the first background up its ancestors that is not transparent.
   def surface_behind(selector)
     page.evaluate_script(<<~JS, selector)
@@ -99,6 +107,46 @@ RSpec.describe 'The tones of the ticket selection box (System)', type: :system d
     Timeout.timeout(Capybara.default_max_wait_time) { sleep 0.05 until yield }
   rescue Timeout::Error
     raise "waited in vain for #{description}"
+  end
+
+  it 'uses the column picker background for the full selection lane and restores the ticket detail surface' do
+    open_list(theme: 'pop')
+    lane = '#ticket-index-container .column.content'
+    detail_color = background(lane)
+    picker_color = background('#column-picker')
+    expect(picker_color).not_to eq(detail_color)
+
+    find(hovered_box_css).click
+    expect(page).to have_css("#{lane} .ticket-bulk-panel")
+    expect(background(lane)).to eq(picker_color)
+
+    find("#{hovered_row_css} .title-column").click
+    expect(page).to have_css("#ticket-content-#{tickets.first.id}")
+    expect(background(lane)).to eq(detail_color)
+  end
+
+  it 'keeps the selection lane compact and leaves the draggable split to individual tickets' do
+    open_list(theme: 'pop')
+    find(hovered_box_css).click
+    expect(page).to have_css('.ticket-bulk-panel')
+    expect(page).to have_no_css('.lane-split')
+
+    [1280, 1920].each do |window_width|
+      page.driver.browser.manage.window.resize_to(window_width, 900)
+      wait_for('the selection lane to settle') { page_at_rest? }
+      expect(width('.layout--lane .column.content')).to eq(384)
+    end
+
+    page.driver.browser.manage.window.resize_to(1024, 800)
+    find('[data-ticket-bulk-panel-target="pickerButton"]').click
+    expect(page).to have_css('[data-ticket-bulk-panel-target="pickerMenu"]')
+    expect(width('.layout--lane .column.list')).to be >= 320
+    lane = find('.layout--lane .column.content')
+    expect(page.evaluate_script('arguments[0].scrollWidth <= arguments[0].clientWidth', lane)).to be(true)
+    find('[data-ticket-bulk-panel-target="pickerButton"]').click
+    find("#{hovered_row_css} .title-column").click
+    expect(page).to have_css("#ticket-content-#{tickets.first.id}")
+    expect(page).to have_css('.lane-split')
   end
 
   %w[light dark pop].each do |theme|

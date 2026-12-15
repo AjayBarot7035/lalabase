@@ -687,6 +687,12 @@
    one filled surface in the panel, and it appears only when there is
    something to confirm (29a §6).
    ------------------------------------------------------------------------ */
+/* Ticket details and bulk editing take turns in this column. Tint its full
+   height, including the padding, only while the selection is being edited. */
+#ticket-index-container .column.content:has(.ticket-bulk-panel) {
+  background-color: rgb(var(--cream-100));
+}
+
 #ticket-index-container .ticket-bulk-panel .tbp-control {
   height: 2rem;
   max-width: 100%;
@@ -706,7 +712,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 2rem;
+  min-height: 2rem;
   max-width: 100%;
   padding: 0 0.625rem;
   border: 1px solid rgb(var(--cream-400));
@@ -749,12 +755,12 @@
   color: rgb(var(--cream-600));
 }
 #ticket-index-container .ticket-bulk-panel .tbp-cancel:focus-visible {
-  background-color: rgb(var(--cream-100));
+  background-color: rgb(var(--cream-200));
   color: rgb(var(--cream-900));
 }
 @media (hover: hover) and (pointer: fine) {
   #ticket-index-container .ticket-bulk-panel .tbp-cancel:hover:not(:disabled) {
-    background-color: rgb(var(--cream-100));
+    background-color: rgb(var(--cream-200));
     color: rgb(var(--cream-900));
   }
 }
@@ -772,13 +778,16 @@
 /* The layer hangs off the ROW, not the control column: the column is as
    narrow as the lane leaves it, and a layer sized to it would overflow a
    narrow lane sideways. Under the row it can be as wide as the row. */
-#ticket-index-container .ticket-bulk-panel .ticket-bulk-row { position: relative; }
+#ticket-index-container .ticket-bulk-panel .ticket-bulk-row {
+  position: relative;
+  overflow-wrap: anywhere;
+}
 
 #ticket-index-container .ticket-bulk-panel .tbp-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
   height: 1.75rem;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 0 0.625rem;
   border-radius: 9999px;
   border: 1px solid rgb(var(--cream-300));
@@ -914,10 +923,10 @@
   color: rgb(var(--cream-800));
   text-align: start;
 }
-@media (hover: hover) and (pointer: fine) { #ticket-index-container .ticket-bulk-panel .tbp-other:hover { background-color: rgb(var(--cream-100)); color: rgb(var(--cream-900)); } }
+@media (hover: hover) and (pointer: fine) { #ticket-index-container .ticket-bulk-panel .tbp-other:hover { background-color: rgb(var(--cream-200)); color: rgb(var(--cream-900)); } }
 #ticket-index-container .ticket-bulk-panel .tbp-other:focus-visible { outline: 2px solid rgb(var(--ink)); outline-offset: -2px; }
 #ticket-index-container .ticket-bulk-panel .tbp-other:disabled { color: rgb(var(--cream-500)); cursor: not-allowed; background-color: transparent; }
-#ticket-index-container .ticket-bulk-panel .tbp-other--danger:not(:disabled) { color: rgb(185 28 28); }
+#ticket-index-container .ticket-bulk-panel .tbp-other--danger:not(:disabled) { color: var(--wash-danger-text, rgb(185 28 28)); }
 
 #ticket-index-container .ticket-bulk-panel .tbp-dialog {
   width: min(28rem, calc(100vw - 2rem));

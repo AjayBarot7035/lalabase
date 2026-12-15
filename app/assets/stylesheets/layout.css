@@ -1261,7 +1261,17 @@ main:has(.layout) > div {
    once. The list still ends up exactly --list-split wide: 100% minus the lane
    minus the channel is the same number. */
 .layout--lane.two-column.hide-panel:not(.hide-content):not(.hide-list) {
-  grid-template-columns: 1fr calc(100% - var(--list-split, 40%) - 24px);
+  grid-template-columns: 1fr var(--lane-track, calc(100% - var(--list-split, 40%) - var(--lane-gap)));
+}
+
+/* A selection edits fields in a fixed lane. Keep the saved split for reading
+   a ticket. Size the first opening while Turbo still shows the placeholder
+   so the list only moves once. The column picker reads the same target in px. */
+.layout--lane:has(.ticket-bulk-panel),
+.layout--lane:has(.ticket-placeholder):has([data-ticket-selection-target="row"]:not([hidden])) {
+  --fixed-lane-width: 384px;
+  --lane-track: min(var(--fixed-lane-width), 100% - var(--lane-gap) - var(--list-min, 320px));
+  --split-handle-display: none;
 }
 
 /* Shut: the same two tracks, the lane at zero. It stays in the layout instead
@@ -1326,6 +1336,7 @@ main:has(.layout) > div {
    track: a track would take width from the two columns, and every other
    grid-template-columns in this file would have to know about it. */
 .lane-split {
+  display: var(--split-handle-display, block);
   position: absolute;
   top: 0;
   bottom: 0;
