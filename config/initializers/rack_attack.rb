@@ -91,14 +91,18 @@ class Rack::Attack
   CONVERSATION_LIVE_LIMIT = 300
   CONVERSATION_LIVE_PERIOD = 5.minutes
   # The writes that send invitations into a conversation: a start that names
-  # addresses (conversation[invite_emails][]) and "Erneut einladen". Each mails
-  # up to Conversations::GuestInvitation::MAX_ADDRESSES addresses nobody has
+  # addresses (conversation[invite_emails][]), "Erneut einladen" and an address
+  # sent from the participants panel of a conversation. Each mails up to
+  # Conversations::GuestInvitation::MAX_ADDRESSES addresses nobody has
   # confirmed, and every member whose role takes a seat may write them, so they
   # count per person (conversation_invitations/user below): 20 an hour, at most
   # 200 mails, is more than somebody who answers people in conversations sends,
-  # and keeps one account from spending the sender of the instance.
+  # and keeps one account from spending the sender of the instance. One bucket
+  # for the three doors: a bucket each would give one person three times the
+  # mails.
   CONVERSATION_START_PATH = %r{\A/org/[^/]+/conversations#{FORMAT_SUFFIX}\z}
   CONVERSATION_INVITATION_RESEND_PATH = %r{\A/org/[^/]+/conversations/[^/]+/invitations/[^/]+/resend#{FORMAT_SUFFIX}\z}
+  CONVERSATION_INVITATION_CREATE_PATH = %r{\A/org/[^/]+/conversations/[^/]+/invitations#{FORMAT_SUFFIX}\z}
   CONVERSATION_INVITATIONS_LIMIT = 20
   CONVERSATION_INVITATIONS_PERIOD = 1.hour
   # A successor proposed by an account admin ("Nachfolge vorschlagen …"): the job
@@ -396,8 +400,9 @@ class Rack::Attack
   end
 
   ### Invitations into a conversation, per person ###
-  # A start that names addresses and "Erneut einladen", in one bucket; the
-  # address of the request where nobody is signed in (the door then refuses).
+  # A start that names addresses, "Erneut einladen" and an address sent from
+  # the participants panel, in one bucket; the address of the request where
+  # nobody is signed in (the door then refuses).
   throttle('conversation_invitations/user', limit: CONVERSATION_INVITATIONS_LIMIT,
                                             period: CONVERSATION_INVITATIONS_PERIOD) do |req|
     signed_in_user_id(req) || req.ip if conversation_invitation_write?(req)
@@ -561,10 +566,6 @@ class Rack::Attack
       req.query_string.to_s.match?(CONVERSATION_LIVE_QUERY)
   end
 
-  # A write that sends invitations into a conversation: "Erneut einladen", or a
-  # start whose form names at least one address (read from Rails' own
-  # parameters, as the controller reads them). A start to people alone is an
-  # ordinary request.
   # "Verbindung testen", or a save of the own access with "Speichern und prüfen"
   # (the `check` the controller reads, Organisations::AiConfigurationsController).
   # A save without it asks no model and stays out of the bucket.
@@ -575,8 +576,15 @@ class Rack::Attack
     rails_params(req)['check'].present?
   end
 
+  # A write that sends invitations into a conversation: "Erneut einladen", an
+  # address sent from the participants panel (every POST there: the door
+  # refuses a form without an address by itself), or a start whose form names
+  # at least one address (read from Rails' own parameters, as the controller
+  # reads them). A start to people alone is an ordinary request, and so is a
+  # member added from the panel: neither mails anybody.
   def self.conversation_invitation_write?(req)
     return true if post_to?(req, CONVERSATION_INVITATION_RESEND_PATH)
+    return true if post_to?(req, CONVERSATION_INVITATION_CREATE_PATH)
     return false unless post_to?(req, CONVERSATION_START_PATH)
 
     conversation = rails_params(req)['conversation']
