@@ -1,10 +1,34 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static targets = ["panel", "close"]
+  static targets = ["layout", "panel", "close"]
 
-  connect() {
-    this.listPath = window.location.pathname
+  // The new rows are already interactive before turbo:frame-load fires.
+  // Waiting for that event can overwrite the next click's URL and focus.
+  layoutTargetConnected(layout) {
+    const url = new URL(layout.dataset.membershipWorkspaceUrl, window.location.href)
+    if (!this.listPath) {
+      // Old activity bookmarks also render the member list.
+      this.listPath = url.pathname
+      if (this.listPath !== window.location.pathname) history.replaceState(history.state, "", url)
+      return
+    }
+
+    history.replaceState({ membershipWorkspace: true }, "", url)
+    this.restoreFocus()
+  }
+
+  panelTargetConnected(element) {
+    this.fitPanel()
+    if (this.openingPanel) element.classList.add("members-lane--enter")
+    this.openingPanel = false
+  }
+
+  fitPanel() {
+    const panel = this.panelTarget
+    if (getComputedStyle(panel).position === "sticky") {
+      panel.style.setProperty("--members-lane-top", panel.getBoundingClientRect().top + "px")
+    }
   }
 
   // Like the knowledge lane, keep selection in the URL without promoting
@@ -15,6 +39,8 @@ export default class extends Controller {
     const url = new URL(link.href)
     if (url.origin !== window.location.origin || url.pathname !== this.listPath || url.hash) return
     event.preventDefault()
+    this.focusId = link.dataset.returnFocus
+    this.openingPanel = !this.hasPanelTarget && (url.searchParams.has("user_id") || url.searchParams.has("membership_id"))
     // detail is 0 for Enter on a link and for the row's own synthetic click (see openRow).
     this.openedByPointer = this.openedByPointer || event.detail > 0
     this.visit(url)
@@ -29,7 +55,7 @@ export default class extends Controller {
 
   visit(url) {
     if (url.href !== window.location.href) history.pushState({ membershipWorkspace: true }, "", url.href)
-    this.element.src = url.href
+    this.restore()
   }
 
   restore() {
@@ -39,10 +65,6 @@ export default class extends Controller {
   }
 
   restoreFocus() {
-    // A deletion may redirect back to the unselected list. Mirror that result,
-    // so reload never tries to reopen the membership that was just removed.
-    const path = this.element.querySelector("[data-membership-workspace-url]")?.dataset.membershipWorkspaceUrl
-    if (path) history.replaceState({ membershipWorkspace: true }, "", path)
     // Focus stays inside the workspace, so Escape still closes the panel. Opened by
     // the keyboard, it lands on the close button. Opened by the mouse, it lands on the
     // panel itself: a script focus on the button after a click on the row (nothing
@@ -86,19 +108,20 @@ export default class extends Controller {
   }
 
   closeMenu(event) {
+    if (!event.currentTarget.open) return
     event.stopPropagation()
     event.currentTarget.open = false
     event.currentTarget.querySelector("summary").focus()
   }
 
   closeOutside(event) {
-    this.element.querySelectorAll("details[open]").forEach(menu => {
+    this.element.querySelectorAll("details.more-menu[open]").forEach(menu => {
       if (!menu.contains(event.target)) menu.open = false
     })
   }
 
   closePanel(event) {
-    if (event.target.closest("select, details")) return
+    if (event.target.closest("select, details[open]")) return
     if (this.hasCloseTarget) this.closeTarget.click()
   }
 

@@ -484,8 +484,8 @@ Rails.application.routes.draw do
     # Org-wide access matrix: read-only overview of who can access which project (admin-only)
     resources :access_matrix, only: %i[index]
 
-    # User Activities for organization members
-    resources :user_activities, only: [:index]
+    # Old bookmarks open the same member list with its activity lane.
+    get 'user_activities', to: 'memberships#index', as: :user_activities
 
     # Notification system (URL path "inbox" — see doc/inbox_feature_spec.md)
     resources :notifications, path: 'inbox', only: %i[index show update destroy] do

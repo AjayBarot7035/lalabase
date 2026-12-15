@@ -46,10 +46,8 @@
 
 /* Verwaltung / Mitglieder: compact rows and a contextual membership lane. */
 @layer components {
-  .members-toolbar { max-width: var(--width-capped-wide); @apply flex flex-wrap items-center justify-between gap-4 mb-5; }
+  .members-toolbar { @apply flex flex-wrap items-center justify-between gap-4 mb-5; }
   .members-tools { @apply flex flex-wrap items-center gap-4; }
-  .members-layout { display: grid; grid-template-columns: minmax(0, 1fr); max-width: var(--width-capped-wide); gap: 24px; align-items: start; }
-  .members-list { min-width: 0; }
   .members-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
   /* The type is the column head's, on each cell (.column-head, F43). */
   .members-table th { @apply border-b border-ink pb-3 text-left; }
@@ -73,12 +71,10 @@
   .members-role-select { @apply w-full cursor-pointer rounded border-0 bg-transparent py-1 pl-1 pr-6 text-[13px] text-heading hover:bg-cream-200; background-size: 12px; background-position: right 4px center; }
   .members-invitation-row { @apply flex items-center gap-4 border-b border-cream-200 py-3; }
   .members-invitation-row .more-menu { margin-inline-start: auto; }
-  .members-panel { @apply rounded-xl border border-cream-300 bg-surface-raised p-5; position: sticky; top: 16px; }
-  /* The panel takes focus only from the script, after a mouse opened it (membership_workspace_controller#restoreFocus). */
-  .members-panel:focus { outline: none; }
-  .members-panel .members-role-select { @apply border border-cream-400 px-2 pr-6; width: auto; max-width: 190px; }
-  .members-setting { @apply flex items-center justify-between gap-4 border-b border-cream-200 py-4; }
-  .members-setting form { flex-shrink: 0; }
+  .members-setting { @apply grid grid-cols-[1fr_60%] items-center gap-3 py-3; }
+  .members-setting + .members-setting { @apply border-t border-divider; }
+  .members-setting label { @apply flex items-center gap-2 text-[13px] text-muted; }
+  .members-setting form { min-width: 0; }
   .members-search { @apply flex items-center rounded-lg border border-cream-400; }
   .members-search-input { @apply w-32 rounded-lg border-0 bg-transparent px-2 py-1 text-sm; }
   #members_workspace :is(a, button, select, input, summary):focus-visible { outline: 2px solid rgb(var(--ink)); outline-offset: 3px; }
@@ -86,17 +82,68 @@
   .members-row--selected, .members-row--selected:focus-within { @apply bg-cream-200; }
   @media (hover: hover) and (pointer: fine) { .members-row--selected:hover { background-color: rgb(var(--selected-row-hover)); } }
   .dark .members-danger { color: var(--wash-danger-text); }
-  /* The list is capped (layout.css, "Page widths"); open, the lane docks at the
-     cap and adds its 24 px gap and its 400 px. */
-  @media (min-width: 1100px) {
-    .members-layout--open { max-width: calc(var(--width-capped-wide) + 24px + 400px); grid-template-columns: minmax(380px, var(--width-capped-wide)) minmax(330px, 400px); }
-    #members_workspace:has(.members-layout--open) .members-toolbar { max-width: calc(var(--width-capped-wide) + 24px + 400px); }
+
+  /* Membership and activity share a full-height lane. Only the body scrolls. */
+  .members-lane {
+    @apply fixed inset-x-0 bottom-0 z-mobile-nav flex min-w-0 flex-col border-t border-ink bg-surface-shell p-4 text-body;
+    max-height: 85dvh;
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
   }
-  @media (max-width: 1099px) { .members-layout--open .members-panel { grid-row: 1; position: static; } }
+  .members-lane:focus { outline: none; }
+  .members-lane__body {
+    @apply -mr-3 min-h-0 overflow-y-auto overscroll-contain pr-3;
+    overflow-wrap: anywhere;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--cream-400)) transparent;
+  }
+  .members-activity__tool { @apply border-t border-divider; }
+  .members-activity__tool summary { @apply flex min-h-9 cursor-pointer list-none items-center gap-2 text-[13px] text-muted; }
+  .members-activity__tool summary::-webkit-details-marker { display: none; }
+  .members-activity__tool[open] .bi-chevron-down { transform: rotate(180deg); }
+  .members-activity__tool dd { @apply text-right font-mono text-heading; }
+  @media (hover: hover) and (pointer: fine) { .members-activity__tool summary:hover { @apply text-heading; } }
+  #members_workspace .members-lane__body :is(summary, select, input, a, button):focus-visible { outline-offset: -2px; }
+  .dark .members-activity input[type="date"] { color-scheme: dark; }
+  @media (max-width: 1023px) and (prefers-reduced-motion: no-preference) {
+    @keyframes member-sheet-in { from { transform: translateY(24px); opacity: 0; } }
+    .members-lane--enter { animation: member-sheet-in 200ms ease-out; }
+  }
+  @screen lg {
+    /* Put the header and results in the left track. The frame still updates
+       the results and the lane together, without replacing the header. */
+    main:has(.members-lane) { @apply bg-surface; }
+    main:has(.members-lane) > div { margin-bottom: 0; }
+    .members-page:has(.members-lane) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) clamp(360px, 44%, 420px);
+      grid-template-rows: auto 1fr;
+      column-gap: var(--lane-gap);
+    }
+    #members_workspace:has(.members-lane) { display: contents; }
+    .members-page:has(.members-lane) .members-results { container-type: inline-size; }
+    .members-lane {
+      @apply sticky inset-auto top-0 z-auto self-start -mt-4 max-h-none border-l border-t-0 border-divider bg-surface-raised p-6;
+      grid-column: 2;
+      grid-row: 1 / -1;
+      /* Match the top edge and bottom gutter of layout--lane, also for an empty log. */
+      height: max(200px, calc(100dvh - var(--members-lane-top, 0px) - 1.5rem));
+    }
+    .members-lane__body { flex: 1; }
+    @media (prefers-reduced-motion: no-preference) {
+      .members-lane--enter { animation: fadeSlideInRight 200ms ease-out; }
+    }
+    @container (max-width: 520px) {
+      .members-results .members-col-since { display: none; }
+      .members-results .members-col-role { width: 140px; padding-right: 6px !important; }
+      .members-results .members-identity { flex-wrap: wrap; }
+      .members-results .members-invitation-row { flex-wrap: wrap; gap: 8px; }
+    }
+  }
   @media (max-width: 639px) {
     #members_workspace { display: block; padding-bottom: 80px; }
     .members-col-since { display: none; }
     .members-col-role { width: 140px; padding-right: 6px !important; }
+    .members-identity { flex-wrap: wrap; }
     .members-toolbar, .members-tools { gap: 12px; }
     .members-invitation-row { flex-wrap: wrap; gap: 8px; }
     .members-invitation-row > span:first-child { flex-basis: 100%; }

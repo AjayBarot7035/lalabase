@@ -41,8 +41,8 @@ RSpec.describe 'Membership management', :ci_guard, type: :request do
     invite = Nokogiri::HTML(response.body).css("a[href='#{new_organisation_invitation_path(organisation)}'][title='#{I18n.t('member_management.invite')}']")
     expect(invite.size).to eq(1)
     expect(workspace.at_css("#membership_#{admin_membership.id}").text).to include('du')
-    expect(workspace.at_css("#membership_#{admin_membership.id}").text).not_to include('Aus der Organisation entfernen')
-    expect(workspace.at_css("#membership_#{membership.id}").text).to include('Aus der Organisation entfernen')
+    expect(workspace.at_css("#membership_#{admin_membership.id} .more-menu__danger")).to be_nil
+    expect(workspace.at_css("#membership_#{membership.id} .more-menu__danger").text).to eq('Aus Organisation entfernen')
     expect(workspace.css('input[type="search"]')).to be_empty
   end
 
@@ -78,8 +78,77 @@ RSpec.describe 'Membership management', :ci_guard, type: :request do
 
     expect(workspace.css('.members-panel').size).to eq(1)
     expect(workspace.at_css('.members-row--selected')['id']).to eq("membership_#{membership.id}")
-    expect(workspace.at_css('.members-panel').text).to include('Änderungen greifen sofort.', member.email)
-    expect(workspace.at_css('.members-panel').text).not_to include('Speichern', 'Abbrechen')
+    panel = workspace.at_css('.members-panel')
+    expect(panel.text).to include(member.email)
+    expect(panel.text).not_to include('Fertig', 'Änderungen greifen sofort.')
+    expect(panel.css('footer')).to be_empty
+    expect(panel.css('select[aria-describedby~="membership-save-status"]').size).to eq(2)
+    expect(panel.at_css('header a')['aria-label']).to eq('Mitgliedschaft schließen')
+  end
+
+  describe 'activity lane' do
+    def lane = workspace.at_css('.members-activity')
+
+    def log(trait, **attributes)
+      create(:user_activity, trait, user: member, organisation: organisation, **attributes)
+    end
+
+    it 'keeps list state when opening, sorting and closing, and switches cleanly to the role panel' do
+      order = { q: 'Anna', sort: 'role', direction: 'desc' }
+      get organisation_memberships_path(organisation, **order, membership_id: membership.id)
+      link = workspace.css('.members-row .more-menu a').find { |a| a.text == 'Aktivität ansehen' }
+      expect(link['href']).to eq(organisation_memberships_path(organisation, **order, user_id: member.id))
+      expect(link['data-turbo-frame']).not_to eq('_top')
+
+      get link['href'], params: { status: 'failed' }, headers: { 'Turbo-Frame' => 'members_workspace' }
+      expect(workspace.at_css('.members-row--selected')['id']).to eq("membership_#{membership.id}")
+      expect(workspace.css('.members-panel')).to be_empty
+      expect(lane.at_css('header a')['href']).to eq(organisation_memberships_path(organisation, **order))
+      expect(lane.text).to include('Keine Aktivitäten für diese Filter')
+      expect(workspace.at_css('.members-col-name a')['href']).to include('sort=name', "user_id=#{member.id}", 'status=failed')
+      expect(workspace.css('.members-row .more-menu a').last['href']).to eq(organisation_memberships_path(organisation, **order, membership_id: membership.id))
+    end
+
+    it 'shows only this organisation and member, including a blocked member, on an old link' do
+      membership.update!(active: false)
+      log(:role_assigned, created_at: 2.days.ago)
+      log(:login, ip_address: '192.0.2.45', user_agent: 'Mozilla/5.0 (Test Browser)')
+      log(:login, user: admin, ip_address: '192.0.2.46')
+      log(:login, organisation: create(:organisation), ip_address: '192.0.2.47')
+      get organisation_user_activities_path(organisation, user_id: member.id)
+
+      expect(lane.text).to include('Anna Berg', 'gesperrt', role.title, I18n.l(membership.created_at.to_date))
+      expect(lane.css('ol li').map { |row| row.text.squish }).to match([/Anmeldung .*Erfolgreich.*192.0.2.45.*Test Browser/, /Rolle 'Admin' zugewiesen/])
+      expect(lane.text.scan('192.0.2.45').size).to eq(1)
+      expect(lane.css('dl').first.css('dd').map(&:text)).to eq(%w[2 1 0 0])
+      expect(lane.css('dl').last.css('dt').map(&:text)).to contain_exactly('Authentifizierung', 'Berechtigungen')
+    end
+
+    it 'filters the log inclusively by date, status and category without narrowing the statistics' do
+      day = Date.current
+      log(:login_failed, created_at: day.beginning_of_day, failure_reason: 'At midnight')
+      log(:login_failed, created_at: 2.days.ago, failure_reason: 'Too early')
+      log(:login, created_at: day.beginning_of_day)
+      log(:account_locked, created_at: day.beginning_of_day)
+      get organisation_memberships_path(organisation, user_id: member.id, date_from: day, date_to: day, status: 'failed', category: 'auth')
+
+      expect(lane.css('ol li').size).to eq(1)
+      expect(lane.at_css('ol li').text).to include('At midnight', 'Fehlgeschlagen')
+      expect(lane.css('dl').first.css('dd').map(&:text)).to eq(%w[4 1 1 1])
+      reset = lane.css('a').find { |a| a.text.strip == 'Zurücksetzen' }
+      expect(reset['href']).to eq(organisation_memberships_path(organisation, user_id: member.id))
+    end
+
+    it 'denies other members and users who have no membership here' do
+      log(:login, ip_address: '192.0.2.45')
+      get organisation_memberships_path(organisation, user_id: create(:user).id)
+      expect(response).to redirect_to(organisation_memberships_path(organisation))
+      sign_in member
+      get organisation_memberships_path(organisation, user_id: member.id)
+      expect(response).to redirect_to(organisation_memberships_path(organisation))
+      get organisation_user_activities_path(organisation, user_id: admin.id)
+      expect(response).to redirect_to(organisation_memberships_path(organisation))
+    end
   end
 
   it 'updates just the selected field and preserves the open panel and filters' do
@@ -90,7 +159,26 @@ RSpec.describe 'Membership management', :ci_guard, type: :request do
     expect(membership.role_id).to eq(role.id)
     follow_redirect!
     expect(workspace.at_css('.members-panel').text).to include('Anna')
+    expect(workspace.at_css('#membership-save-status').text).to include('Zugang gesperrt.')
     expect(workspace.at_css('.members-row--selected').text).to include('gesperrt')
+  end
+
+  it 'does not confirm a list edit as a change to another open membership' do
+    patch organisation_membership_path(organisation, membership), params: { membership: { role_id: nil }, membership_id: admin_membership.id }
+    follow_redirect!
+
+    expect(workspace.at_css('#membership-save-status').text.strip).to be_empty
+    expect(workspace.at_css('.members-panel').text).to include(I18n.t('flash.memberships.updated'))
+  end
+
+  it 'keeps the saved role and access in both controls when a change would remove the last admin' do
+    patch organisation_membership_path(organisation, admin_membership),
+          params: { membership_id: admin_membership.id, membership: { role_id: role.id, active: false } }
+
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(workspace.at_css('#membership-save-status[role="alert"]').text).to include('Nicht gespeichert.', 'mindestens einen aktiven Admin')
+    expect(workspace.at_css('.members-panel select[name="membership[role_id]"] option[selected]')['value']).to eq(admin_membership.role_id)
+    expect(workspace.at_css('#membership_access option[selected]')['value']).to eq('true')
   end
 
   it 'updates database roles including memberships without an old role' do
@@ -112,6 +200,7 @@ RSpec.describe 'Membership management', :ci_guard, type: :request do
     expect(response).to have_http_status(:unprocessable_content)
     expect(workspace.at_css('.members-panel [role="alert"]')).to be_present
     expect(workspace.css('.members-panel select option').map(&:text)).to include(role.title)
+    expect(workspace.at_css('#membership_access option[selected]')['value']).to eq('true')
     expect(membership.reload).to be_active
   end
 

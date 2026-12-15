@@ -2072,6 +2072,39 @@ de:
         send_invitation: Einladung senden
         title: Mitglied einladen
     memberships:
+      activity_lane:
+        title: Aktivitäten
+        close: Aktivitäten schließen
+        since: "seit %{date}"
+        empty: Noch keine Aktivitäten
+        no_matches: Keine Aktivitäten für diese Filter
+        overview: Statistik
+        total: Aktivitäten insgesamt
+        logins: Anmeldungen
+        failed_logins: Fehlanmeldungen (24 Std.)
+        security: Sicherheitsereignisse
+        last_login: Letzte Anmeldung
+        never: Noch nie
+        categories: Kategorien
+        category:
+          auth: Authentifizierung
+          profile: Profil
+          permissions: Berechtigungen
+          security: Sicherheit
+          invitations: Einladungen
+        status:
+          success: Erfolgreich
+          failed: Fehlgeschlagen
+          pending: Ausstehend
+      activity_filters:
+        title: Filter
+        all: Alle
+        category: Kategorie
+        status: Status
+        from: Von
+        to: Bis
+        reset: Zurücksetzen
+        submit: Anwenden
       index:
         cannot_delete_self: Sie können sich nicht selbst aus der Organisation entfernen
         confirm_delete_member: Sind Sie sicher?
@@ -2423,48 +2456,6 @@ de:
         project_prompt: Projekt wählen
         select_project_first: Bitte erst Projekt wählen
         ticket_label: Ticket (optional)
-    user_activities:
-      index:
-        active_member: Aktives Mitglied
-        activities_list:
-          title: Aktivitätsliste
-        back_to_members: Zurück zu Mitgliedern
-        category_breakdown:
-          title: Kategorienübersicht
-        filter:
-          all: Alle
-          authentication: Authentifizierung
-          category: Kategorie
-          failed: Fehlgeschlagen
-          from: Von
-          invitations: Einladungen
-          pending: Ausstehend
-          permissions: Berechtigungen
-          profile: Profil
-          reset: Zurücksetzen
-          security: Sicherheit
-          status: Status
-          submit: Anwenden
-          successful: Erfolgreich
-          to: Bis
-        inactive_member: Inaktives Mitglied
-        member_since: Mitglied seit
-        no_activities:
-          description: Es wurden noch keine Aktivitäten aufgezeichnet
-          title: Keine Aktivitäten
-        no_role: Keine Rolle
-        role: Rolle
-        stats:
-          activities: Aktivitäten
-          failed_24h: Fehler (24h)
-          last_login: Letzte Anmeldung
-          logins: Anmeldungen
-          never: Nie
-          security_events: Sicherheitsereignisse
-        status:
-          failed: Fehlgeschlagen
-          successful: Erfolgreich
-        title: Aktivitätsverlauf
     view_configurations:
       form:
         table_columns_title: Spalten

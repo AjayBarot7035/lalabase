@@ -21,7 +21,7 @@ de:
     actions_for: "Aktionen für %{name}"
     activity: "Aktivität ansehen"
     edit_role: "Rolle ändern …"
-    remove: "Aus der Organisation entfernen …"
+    remove: "Aus Organisation entfernen"
     confirm_remove: "%{name} aus der Organisation entfernen? Der Zugang zu dieser Organisation entfällt. Aufgaben und bisherige Zuweisungen bleiben bestehen und müssen bei Bedarf neu zugewiesen werden."
     # Asked before somebody leaves: after the remove question and under the hint of the
     # access. The same for every member and
@@ -68,8 +68,14 @@ de:
     membership: "Mitgliedschaft"
     close: "Mitgliedschaft schließen"
     access: "Zugang"
-    access_hint: "Gesperrt heißt: hat keinen Zugang zu dieser Organisation, bleibt aber Aufgaben zugewiesen."
+    access_hint: "Gesperrte Mitglieder haben keinen Zugang zur Organisation. Ihre Aufgaben bleiben ihnen zugewiesen."
     member_since: "Mitglied seit"
-    immediate: "Änderungen greifen sofort."
-    done: "Fertig"
-    more_actions: "Weitere Aktionen – jede mit eigener Rückfrage"
+    autosave:
+      hint: "Deine Auswahl wird sofort gespeichert."
+      saving: "Wird gespeichert …"
+      role_saved: "Rolle gespeichert."
+      activated: "Zugang aktiviert."
+      blocked: "Zugang gesperrt."
+      failed: "Nicht gespeichert. %{reason}"
+      unconfirmed: "Speichern nicht bestätigt. Bitte lade die Seite neu."
+    more_actions: "Weitere Aktionen"

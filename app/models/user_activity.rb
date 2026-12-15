@@ -191,14 +191,14 @@ class UserActivity < ApplicationRecord
   # Instance Methods
 
   # Returns a readable description of the activity
-  def description
+  def description(include_ip: true)
     case action
     when ACTIONS[:login]
-      I18n.t('models.user_activity.descriptions.login', location_info: location_info)
+      I18n.t('models.user_activity.descriptions.login', location_info: include_ip ? location_info : '')
     when ACTIONS[:logout]
       I18n.t('models.user_activity.descriptions.logout')
     when ACTIONS[:login_failed]
-      I18n.t('models.user_activity.descriptions.login_failed', location_info: location_info)
+      I18n.t('models.user_activity.descriptions.login_failed', location_info: include_ip ? location_info : '')
     when ACTIONS[:registered]
       I18n.t('models.user_activity.descriptions.registered')
     when ACTIONS[:password_reset_requested]
@@ -229,10 +229,9 @@ class UserActivity < ApplicationRecord
       invitation_description(I18n.t('models.user_activity.descriptions.invitation_action_accepted'))
     when ACTIONS[:invitation_declined]
       invitation_description(I18n.t('models.user_activity.descriptions.invitation_action_declined'))
-    when ACTIONS[:data_export_requested]
-      I18n.t('models.user_activity.descriptions.data_export_requested')
-    when ACTIONS[:data_export_downloaded]
-      I18n.t('models.user_activity.descriptions.data_export_downloaded')
+    when ACTIONS[:api_token_created], ACTIONS[:api_token_deleted], ACTIONS[:suspicious_activity],
+         ACTIONS[:data_export_requested], ACTIONS[:data_export_downloaded]
+      I18n.t("models.user_activity.descriptions.#{action}")
     else
       action.humanize
     end
