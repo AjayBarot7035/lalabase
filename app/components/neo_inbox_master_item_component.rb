@@ -12,8 +12,9 @@ class NeoInboxMasterItemComponent < ViewComponent::Base
   include Notifications::Constants
 
   def initialize(notification:, selected: false, group_count: 1, group_unread: nil, query_context: nil,
-                 organisation_name: nil)
+                 organisation_name: nil, time_zone: Time.zone)
     @notification = notification
+    @time_zone = time_zone
     # Given on the inbox above the organisations (AllInboxesController), where a
     # row names its organisation and leaves for that organisation's inbox. Its
     # "···" menu and its bulk checkbox act in place there, on addresses of that
@@ -56,18 +57,42 @@ class NeoInboxMasterItemComponent < ViewComponent::Base
     t('views.organisations.notifications.item.bundle_badge_title', count: group_count)
   end
 
-  # The kind icon before the title (Inbox::RowKind).
+  # In place of the avatar when there is no actor.
   def kind_icon
     Inbox::RowKind.icon(notification, single: single_event?)
   end
 
-  # The small line under the title: who did what, and in which project. A
-  # notification without an actor (a system message) names the event alone.
-  # Above the organisations the organisation comes first: it is what tells two
-  # rows of two customers apart.
+  def row_title
+    notifiable_title.presence || short_label
+  end
+
+  def short_label
+    @short_label ||= activity_line.short_label(single: single_event?)
+  end
+
+  # Don't repeat a project (or a handover request's organisation) that
+  # already serves as the subject of the row.
+  def places
+    @places ||= begin
+      project = project_name unless notification.notifiable_type == 'Project' && notifiable_title == project_name
+      organisation = @organisation_name unless notification.notifiable_type == 'Organisation'
+      [project, organisation].compact_blank
+    end
+  end
+
   def meta_line
-    what = notification.actor ? "#{actor_name} #{event_label}" : event_label
-    [@organisation_name, what, project_name].compact_blank.join(' · ')
+    action = tag.span(short_label, class: 'inbox-row__action') if notifiable_title.present?
+    safe_join([action, *places].compact, ' · ')
+  end
+
+  def badge_label
+    return t('views.organisations.notifications.item.archived_badge') if archived?
+
+    t('views.organisations.notifications.item.new_count', count: new_count) if new_count.positive?
+  end
+
+  def link_label
+    [notifiable_title, activity_line.row_sentence(single: single_event?), *places, time_ago, badge_label].compact_blank.join(', ')
   end
 
   def above_organisations?
@@ -100,16 +125,21 @@ class NeoInboxMasterItemComponent < ViewComponent::Base
     notification.respond_to?(:state_archived?) && notification.state_archived?
   end
 
-  def actor_name
-    activity_line.actor_name
-  end
-
   def time_ago
-    activity_line.time_ago
+    @time_ago ||= activity_line.time_ago
   end
 
-  def event_label
-    activity_line.label
+  # In a narrow list, use the reader's clock for today and the date otherwise.
+  # Use the event time even when the notification arrived a day later.
+  def local_time
+    @local_time ||= notification.happened_at&.in_time_zone(@time_zone)
+  end
+
+  def compact_time
+    today = Time.current.in_time_zone(@time_zone).to_date
+    return local_time.strftime('%H:%M') if local_time.to_date == today
+
+    l(local_time.to_date, format: local_time.year == today.year ? :short : :default)
   end
 
   # What the row is titled with: the subject's own name (the ticket's title, the
@@ -118,9 +148,9 @@ class NeoInboxMasterItemComponent < ViewComponent::Base
   # project or moved in or out) shows that title, from the payload; a bundle of
   # events keeps the project's name, it is about several things.
   def notifiable_title
-    return activity_line.object_title.presence || subject_title if single_event?
+    return @notifiable_title if defined?(@notifiable_title)
 
-    subject_title
+    @notifiable_title = (activity_line.object_title.presence if single_event?) || subject_title
   end
 
   def subject_title
@@ -201,7 +231,7 @@ class NeoInboxMasterItemComponent < ViewComponent::Base
 
   # The name of the row's "···": which notification its actions act on.
   def menu_label
-    t('views.organisations.notifications.item.actions_for', title: notifiable_title.presence || event_label)
+    t('views.organisations.notifications.item.actions_for', title: row_title)
   end
 
   # The look lives in the inbox block of application.tailwind.css, the row

@@ -88,8 +88,8 @@ RSpec.describe 'Inbox above the organisations', :ci_guard, :real_transactions, t
 
     it 'names the organisation on every row' do
       doc = page
-      expect(row_of(doc, north_row).at_css('.inbox-row__meta-text').text).to start_with('Nordwind GmbH · ')
-      expect(row_of(doc, south_row).at_css('.inbox-row__meta-text').text).to start_with('Suedhang AG · ')
+      expect(row_of(doc, north_row).at_css('.inbox-row__meta-text').text).to end_with(' · Nordwind GmbH')
+      expect(row_of(doc, south_row).at_css('.inbox-row__meta-text').text).to end_with(' · Suedhang AG')
     end
 
     # S3: a ticket row opens in the lane of this page (all_inboxes_lane_spec.rb), as a row
@@ -557,12 +557,12 @@ RSpec.describe 'Inbox above the organisations', :ci_guard, :real_transactions, t
       expect(row_of(doc, north_row).css('a[data-turbo-frame="ticket_pane"]')).not_to be_empty
     end
 
-    it 'draws the kind icon on every row' do
+    it 'draws the actor on each row across organisations' do
       conversation_rows(south, 1)
       doc = page(view_mode: 'chronological')
       expect(doc.css('.inbox-row').size).to eq(2)
-      expect(doc.css('.inbox-row .inbox-row__kind').size).to eq(2)
-      expect(row_of(doc, south_row).at_css('.inbox-row__kind')).to be_present
+      expect(doc.css('.inbox-row .neo-user-avatar').size).to eq(2)
+      expect(row_of(doc, south_row).at_css('.neo-user-avatar')).to be_present
     end
   end
 end

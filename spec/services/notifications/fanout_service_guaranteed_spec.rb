@@ -42,6 +42,16 @@ RSpec.describe Notifications::FanoutService, 'guaranteed recipients' do
   end
 
   describe 'ticket creator receives notifications' do
+    %w[assigned unassigned].each do |action|
+      it "marks only the affected person's row for #{action}" do
+        activity = create(:activity, organisation: organisation, trackable: ticket, actor: actor, secondary: assignee,
+                                     action: action, key: "ticket.#{action}", parameters: { display_name: ticket.display_title })
+        run_fanout(activity)
+        expect(notifications_for(assignee).sole.payload['assignment_for_recipient']).to be(true)
+        expect(notifications_for(creator).sole.payload['assignment_for_recipient']).to be(false)
+      end
+    end
+
     it 'receives notification for ticket comment (post_added)' do
       activity = create(:activity, :post_added,
                         organisation: organisation, trackable: ticket, actor: actor)

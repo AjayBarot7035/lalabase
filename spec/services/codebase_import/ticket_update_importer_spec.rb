@@ -32,11 +32,14 @@ RSpec.describe CodebaseImport::TicketUpdateImporter do
   end
 
   it 'writes the imported changes at the time of the update and puts none of them in the outbox' do
+    create(:ticket_attribute_definition, project: project, name: 'status', field_type: 'select',
+                                         options: { 'allowed_values' => [{ 'value' => 'Erledigt', 'labels' => { 'de' => 'Fertig', 'en' => 'Done' } }] })
     import('assignee-id' => ['', 'Ada Beispiel'], 'status-id' => %w[Neu Erledigt], 'priority-id' => %w[Normal Hoch])
 
     imported = Activity.where(trackable: ticket, created_at: updated_at)
     expect(imported.pluck(:action)).to contain_exactly('assigned', 'status_changed', 'priority_changed')
     expect(imported.find_by(action: 'assigned').secondary).to eq(assignee)
+    expect(imported.find_by(action: 'status_changed').parameters['to_status_label']).to eq('de' => 'Fertig', 'en' => 'Done')
     expect(OutboxEvent.where(activity_id: imported.select(:id))).to be_empty
   end
 end

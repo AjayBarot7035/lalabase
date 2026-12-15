@@ -256,7 +256,12 @@ RSpec.describe 'Inbox by the latest event of a row', type: :request do
       expect(late.happened_at).to be_within(1.second).of(2.days.ago)
       expect(late.last_event_at).to be > 1.minute.ago
 
-      time = web_inbox.at_css("[data-notification-item='#{late.id}'] .inbox-row__time").text.strip
+      row = web_inbox.at_css("[data-notification-item='#{late.id}']")
+      time = row.at_css('.inbox-row__relative').text.strip
+      expect(Time.iso8601(row.at_css('time.inbox-row__time')['datetime'])).to be_within(1.second).of(late.happened_at)
+      date = late.happened_at.in_time_zone(user.time_zone).to_date
+      format = date.year == user.time_zone.today.year ? :short : :default
+      expect(row.at_css('.inbox-row__compact').text).to eq(I18n.l(date, locale: :de, format: format))
 
       expect(time).to eq(I18n.with_locale(:de) do
         I18n.t('views.common.relative_time_ago', time: I18n.t('datetime.distance_in_words.x_days', count: 2))
@@ -282,7 +287,7 @@ RSpec.describe 'Inbox by the latest event of a row', type: :request do
 
       expect(bundled).to eq([written_in_time.id, late.id, yesterday.id, day_before.id])
       expect(headings_by_row(page)).to include(written_in_time.id => 'today')
-      expect(page.at_css("[data-notification-item='#{written_in_time.id}'] .inbox-row__time").text.strip)
+      expect(page.at_css("[data-notification-item='#{written_in_time.id}'] .inbox-row__relative").text.strip)
         .to eq(I18n.with_locale(:de) do
           I18n.t('views.common.relative_time_ago', time: I18n.t('datetime.distance_in_words.about_x_hours', count: 1))
         end)

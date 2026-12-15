@@ -138,7 +138,7 @@ RSpec.describe 'Conversations in every organisation', :ci_guard, type: :request 
     expect(html.at_css('[data-testid="conversation-mail-choices"]')).to be_present
   end
 
-  it 'words a request to hand over as one, leads it to the handover list, and draws the kind icons of the rows' do
+  it 'words a request to hand over as one, leads it to the handover list, and shows who asked' do
     result = Actors::RequestConversationHandover.call(membership: membership_of(ben), current_user: ada)
     raise result.errors.to_s unless result.success?
 
@@ -149,8 +149,9 @@ RSpec.describe 'Conversations in every organisation', :ci_guard, type: :request 
     expect(response).to have_http_status(:ok)
     listed = html.at_css(%(.inbox-row[data-notification-id="#{request.id}"]))
     words = I18n.t('views.organisations.notifications.handover_request')
-    expect(listed.at_css('.inbox-row__meta-text').text.squish).to eq("Ada Admin #{words}")
-    expect(listed.at_css('.inbox-row__kind')).to be_present
+    expect(listed.at_css('.inbox-row__meta-text').text.squish).to eq(words)
+    expect(listed.at_css('.inbox-row__link')['aria-label']).to include("Ada Admin #{words}")
+    expect(listed.at_css('.neo-user-avatar[title="Ada Admin"]')).to be_present
 
     get open_organisation_notification_path(organisation, request)
     target = URI(response.location)

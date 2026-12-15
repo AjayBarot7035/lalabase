@@ -46,16 +46,47 @@ module Inbox
     # event card has a text for it: the event type of such a row is a coarse
     # bucket ("document added" for a note, "announcement" for a new member).
     def event_words
-      action = project_parameters && @notification.payload['action'].to_s
-      return label unless Inbox::LaneKind::WORDED_CARDS.include?(action)
+      return label unless worded_project_event?
 
-      I18n.t("views.organisations.notifications.pane.event_card.#{action}.what")
+      I18n.t("views.organisations.notifications.pane.event_card.#{@notification.payload['action']}.what")
     end
 
     # Who did what: a notification without an actor (a system message) names
     # the event alone.
     def who_did_what
       @notification.actor ? "#{actor_name} #{event_words}" : event_words
+    end
+
+    # Only the list uses these short words. The pane, REST and MCP keep their
+    # sentences. A status belongs to one change, never to an entire bundle.
+    def short_label(single:)
+      return event_words if Conversations::HandoverRequest.row?(@notification)
+
+      if worded_project_event?
+        return I18n.t('views.organisations.notifications.event_short_row.document_added') if @notification.payload['action'] == 'document_created'
+
+        return event_words
+      end
+
+      if single && row_key == EVENT_TYPE_TICKET_STATUS_CHANGED && (status = status_label)
+        return I18n.t('views.organisations.notifications.event_short_row.status', status: status)
+      end
+
+      I18n.t("views.organisations.notifications.event_short_row.#{row_key}", default: event_words)
+    end
+
+    # Keep the actor and a complete sentence in the accessible name, including
+    # the distinction between an assignment to the reader and one they watched.
+    def row_sentence(single:)
+      if assignment_action
+        audience = for_recipient? ? 'you' : 'unnamed'
+        return I18n.t("notifications.line.#{assignment_action}.#{audience}", actor: actor_name)
+      end
+
+      return Notifications::RowLine.new(@notification, viewer: nil).text if ticket_edit? || Notifications::RowLine::EVENT_WORDS.include?(row_key)
+      return "#{who_did_what}: #{status_label}" if single && row_key == EVENT_TYPE_TICKET_STATUS_CHANGED && status_label
+
+      who_did_what
     end
 
     # The title of the object a project's event is about, or nil.
@@ -89,6 +120,55 @@ module Inbox
     end
 
     private
+
+    def worded_project_event?
+      project_parameters && Inbox::LaneKind::WORDED_CARDS.include?(@notification.payload['action'])
+    end
+
+    def assignment_action
+      case @notification.event_type
+      when EVENT_TYPE_TICKET_ASSIGNED then 'assigned'
+      when EVENT_TYPE_TICKET_UNASSIGNED then 'unassigned'
+      end
+    end
+
+    def for_recipient?
+      @notification.payload['assignment_for_recipient'] == true
+    end
+
+    # Older event types cover several actions. The action names the actual edit.
+    def ticket_edit?
+      return false unless Notifications::RowLine.ticket_row?(@notification)
+
+      action = @notification.payload['action']
+      case @notification.event_type
+      when EVENT_TYPE_TICKET_STATUS_CHANGED then action == 'updated'
+      when EVENT_TYPE_TICKET_BLOCKER then action == 'priority_changed'
+      when EVENT_TYPE_SYSTEM_MESSAGE
+        @notification.actor && (Notifications::RowLine::QUIET_ACTIONS.include?(action) || %w[created moved].include?(action))
+      end
+    end
+
+    def row_key
+      if ticket_edit?
+        action = @notification.payload['action']
+        return 'updated' if %w[custom_attributes_changed subscriber_added subscriber_removed].include?(action)
+
+        return action
+      end
+      return "#{assignment_action}_other" if assignment_action && !for_recipient?
+
+      @notification.event_type
+    end
+
+    def status_label
+      params = @notification.payload['parameters']
+      return unless params.is_a?(Hash)
+
+      label = params['to_status_label']
+      label = label[I18n.locale.to_s].presence || label[I18n.default_locale.to_s] if label.is_a?(Hash)
+      label.presence if label.is_a?(String)
+    end
 
     # The parameters of the event, for a notification about a project only.
     def project_parameters

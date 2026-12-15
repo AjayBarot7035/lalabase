@@ -276,7 +276,7 @@ RSpec.describe 'The lane of the inbox above the organisations', :ci_guard, :real
     it 'redraws the open row with the name of its organisation and the list state' do
       body = lane(south_row.id)
       template = doc(body).at_css(%(turbo-stream[action="replace"][target="notification_#{south_row.id}"] template))
-      expect(template.at_css('.inbox-row__meta-text').text).to start_with('Suedhang AG · ')
+      expect(template.at_css('.inbox-row__meta-text').text).to end_with(' · Suedhang AG')
       link = URI(template.at_css('a.inbox-row__link')['href'])
       expect(link.path).to eq(all_inboxes_path)
       expect(Rack::Utils.parse_nested_query(link.query)).to include('state_filters' => %w[read unread])
@@ -673,7 +673,7 @@ RSpec.describe 'The lane of the inbox above the organisations', :ci_guard, :real
       expect(inbox_addresses).to all(end_with('/open?source=inbox'))
       # The redrawn row names its organisation and keeps the title of the note.
       template = doc(body).at_css(%(turbo-stream[action="replace"][target="notification_#{south_note_row.id}"] template))
-      expect(template.at_css('.inbox-row__meta-text').text).to start_with('Suedhang AG · ')
+      expect(template.at_css('.inbox-row__meta-text').text).to end_with(' · Suedhang AG')
       expect(template.at_css('.inbox-row__title').text).to eq('Protokoll Versand')
     end
 

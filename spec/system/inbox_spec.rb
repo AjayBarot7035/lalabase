@@ -102,7 +102,7 @@ RSpec.describe 'Inbox (System)', type: :system, inbox_e2e: true do
     expect(page).not_to have_css("[data-notification-item='#{n.id}']", wait: 9)
   end
 
-  # C9 — The "···" of a row stands in the place of the time on hover and acts
+  # C9 — The "···" of a row stands below the time on hover and acts
   # on that row without opening it; the lane keeps the notification it shows.
   it 'archiviert eine Zeile über ihr Menü, ohne die offene Bahn zu wechseln (C9)' do
     open_ticket = ActsAsTenant.with_tenant(organisation) { create(:ticket, project: project, title: 'Offen in der Bahn') }
@@ -114,17 +114,60 @@ RSpec.describe 'Inbox (System)', type: :system, inbox_e2e: true do
     expect(page).to have_css('#ticket_pane', text: 'Offen in der Bahn')
     row = find("[data-notification-item='#{other.id}'] .inbox-row")
     expect(row).to have_no_css('.inbox-row__menu summary', visible: true)
-    expect(row).to have_css('.inbox-row__time', visible: true)
+    time = row.find('.inbox-row__time', visible: true)
+    position = time.evaluate_script('this.getBoundingClientRect().toJSON()')
+    center_y = 'this.getBoundingClientRect().y + this.getBoundingClientRect().height / 2'
+    avatar_y = row.find('.inbox-row__avatar').evaluate_script(center_y)
+    expect(row.find('.inbox-row__dot').evaluate_script(center_y)).to be_within(1).of(avatar_y)
 
+    row.find('.inbox-row__link').send_keys(:tab)
+    expect(row).to have_css('.inbox-row__menu summary:focus', visible: true)
+    expect(time).to be_visible
+    page.send_keys(:tab)
     row.hover
-    expect(row).to have_no_css('.inbox-row__time', visible: true)
-    row.find('.inbox-row__menu summary', visible: true).click
+    menu = row.find('.inbox-row__menu summary', visible: true)
+    expect(row.find('.inbox-row__check', visible: true).evaluate_script(center_y)).to be_within(1).of(avatar_y)
+    expect(time).to be_visible
+    expect(menu.evaluate_script('this.getBoundingClientRect().top')).to be >= position['bottom']
+    menu.click
+    expect(time).to be_visible
+    expect(time.evaluate_script('this.getBoundingClientRect().right')).to be_within(1).of(position['right'])
+    expect(time.evaluate_script('this.getBoundingClientRect().top')).to be_within(1).of(position['top'])
     row.click_button('Archivieren')
 
     expect(page).to have_no_css("[data-notification-item='#{other.id}']")
     expect(other.reload).to be_state_archived
     expect(page).to have_css('#ticket_pane', text: 'Offen in der Bahn')
     within('#inbox_pane_status_pills') { expect(page).to have_button('Als gelesen') }
+  end
+
+  it 'shows two dots for several updates on a phone and keeps the count in the accessible name' do
+    driven_by :selenium_chrome_headless_touch
+    page.driver.browser.execute_cdp('Emulation.setDeviceMetricsOverride', width: 320, height: 844, deviceScaleFactor: 1, mobile: true)
+    ticket = ActsAsTenant.with_tenant(organisation) { create(:ticket, project: project, title: 'Pilotkunden und Namensideen') }
+    create_notification(state: :delivered, ticket: ticket, created_at: 2.hours.ago)
+    create_notification(state: :delivered, ticket: ticket, created_at: 1.hour.ago)
+    single = ActsAsTenant.with_tenant(organisation) { create(:ticket, project: project, title: 'Einzeln') }
+    create_notification(state: :delivered, ticket: single)
+    visit inbox_path
+
+    row = find('.inbox-row', text: ticket.title)
+    menu = row.find('.inbox-row__menu summary', visible: true)
+    time = row.find('.inbox-row__time', visible: true)
+    expect(row).to have_no_css('.inbox-row__new', visible: true)
+    expect(row.find('.inbox-row__link')['aria-label']).to include('2 neu')
+    second_dot = 'getComputedStyle(this, "::after").content'
+    expect(row.find('.inbox-row__dot').evaluate_script(second_dot)).to eq('""')
+    expect(find('.inbox-row', text: single.title).find('.inbox-row__dot').evaluate_script(second_dot)).to eq('none')
+    expect(time).to have_css('.inbox-row__compact', visible: true)
+    expect(time).to have_no_css('.inbox-row__relative', visible: true)
+    expect(menu.evaluate_script('this.getBoundingClientRect().top')).to be >= time.evaluate_script('this.getBoundingClientRect().bottom')
+    expect(menu.evaluate_script('this.getBoundingClientRect().left')).to be >= row.find('.inbox-row__meta-text').evaluate_script('this.getBoundingClientRect().right')
+    menu.click
+    expect(row).to have_button('Archivieren')
+    expect(time).to be_visible
+  ensure
+    page.driver.browser.execute_cdp('Emulation.clearDeviceMetricsOverride')
   end
 
   # C10 — The search answers while typing, without Enter: only the list

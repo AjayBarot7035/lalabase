@@ -21,7 +21,43 @@ RSpec.describe NeoInboxMasterItemComponent, type: :component do
     allow_any_instance_of(ApplicationController).to receive(:current_organisation).and_return(organisation)
   end
 
-  it 'zeigt den Ticket-Titel vorn und darunter wer, was und wo' do
+  it 'keeps the name on the avatar and in the sentence for screen readers' do
+    notification.actor = create(:user, first_name: 'Nina', last_name: 'Beispiel')
+    notification.event_type = 'ticket_commented'
+    render_inline(described_class.new(notification: notification))
+    expect(page).to have_css('.neo-user-avatar[title="Nina Beispiel"]', text: 'NB')
+    expect(page).to have_no_css('.inbox-row__kind')
+    expect(page.find('.inbox-row__meta-text').text).to eq("+ Kommentar · #{project.name}")
+    expect(page.find('.inbox-row__link')['aria-label']).to include("#{ticket.title}, Nina Beispiel hat kommentiert, #{project.name}, ")
+  end
+
+  it 'draws a picture when the actor has one' do
+    notification.actor.avatar.attach(io: Rails.root.join('spec/fixtures/files/test_avatar.png').open,
+                                     filename: 'avatar.png', content_type: 'image/png')
+    render_inline(described_class.new(notification: notification))
+    expect(page).to have_css('.neo-user-avatar img[src][alt=""]')
+  end
+
+  it 'shows the event clock in the reader’s time zone when the list is narrow' do
+    zone = ActiveSupport::TimeZone['Europe/Berlin']
+    notification.happened_at = zone.now.beginning_of_day + 15.minutes
+    render_inline(described_class.new(notification: notification, time_zone: zone))
+
+    time = page.find('time.inbox-row__time')
+    expect(time.find('.inbox-row__compact').text).to eq('00:15')
+    expect(time[:title]).to include('00:15')
+    expect(page.find('.inbox-row__link')['aria-label']).to include(time.find('.inbox-row__relative').text)
+  end
+
+  it 'shows the system tile and words in the absence of an actor' do
+    notification.actor = nil
+    render_inline(described_class.new(notification: notification))
+    expect(page).to have_no_css('.neo-user-avatar')
+    expect(page).to have_css('.inbox-row__kind.bi-hash[aria-hidden="true"]')
+    expect(page).to have_css('.inbox-row__action', text: 'Systemnachricht')
+  end
+
+  it 'zeigt den Ticket-Titel vorn und darunter die Aktion und das Projekt' do
     render_inline(described_class.new(notification: notification))
     expect(page).to have_css('.inbox-row__title', text: ticket.title)
     expect(page).to have_css('.inbox-row__meta-text', text: project.name)
@@ -61,8 +97,9 @@ RSpec.describe NeoInboxMasterItemComponent, type: :component do
       render_inline(described_class.new(notification: notification, organisation_name: 'Nordwind GmbH'))
     end
 
-    it 'names the organisation first in the small line' do
-      expect(page.find('.inbox-row__meta-text').text).to start_with('Nordwind GmbH · ')
+    it 'puts the organisation after the project in the visible and spoken lines' do
+      expect(page.find('.inbox-row__meta-text').text).to eq("Ticket angelegt · #{project.name} · Nordwind GmbH")
+      expect(page.find('.inbox-row__link')['aria-label']).to include("#{notification.actor.display_name} hat das Ticket angelegt, #{project.name}, Nordwind GmbH")
     end
 
     # S3: a ticket row opens in the lane of /inbox, as inside an organisation; below lg the
@@ -147,7 +184,8 @@ RSpec.describe NeoInboxMasterItemComponent, type: :component do
       render_inline(described_class.new(notification: note_row))
 
       expect(page).to have_css('.inbox-row__title', text: 'Protokoll Kickoff', exact_text: true)
-      expect(page).to have_css('.inbox-row__meta-text', text: project.name)
+      expect(page.find('.inbox-row__meta-text').text).to eq("hat eine Notiz angelegt · #{project.name}")
+      expect(page.find('.inbox-row__link')['aria-label']).to include('Kai Kollege hat eine Notiz angelegt')
     end
 
     it 'shows the name of the project on a bundle of two events' do
@@ -193,7 +231,7 @@ RSpec.describe NeoInboxMasterItemComponent, type: :component do
 
     label = I18n.t('views.organisations.notifications.event_short.conversation_posted')
     expect(page).to have_css('.inbox-row__title', text: label, exact_text: true)
-    expect(page).to have_css('.inbox-row__meta-text', text: "Nina Beispiel #{label}", exact_text: true)
+    expect(page.find('.inbox-row__link')['aria-label']).to include("Nina Beispiel #{label}")
     expect_no_trace_of_conversation(html, conversation)
   end
 
@@ -210,11 +248,11 @@ RSpec.describe NeoInboxMasterItemComponent, type: :component do
     html = render_inline(described_class.new(notification: row)).to_html
 
     label = I18n.t('views.organisations.notifications.event_short.conversation_posted')
-    expect(page).to have_css('.inbox-row__meta-text', text: "Nina Beispiel #{label}", exact_text: true)
+    expect(page.find('.inbox-row__link')['aria-label']).to include("Nina Beispiel #{label}")
     expect(html).not_to include('Relaunch-Zebra')
   end
 
-  # Every row carries a kind icon (Inbox::RowKind). A row about a conversation is no row
+  # Rows without an actor carry a kind icon (Inbox::RowKind). A row about a conversation is no row
   # of a list of the notifications (Inbox::ListedElsewhere); drawn all the same, it is
   # titled by its event, and its markup names no id and no address of a conversation.
   describe 'the kind icon and a row about a conversation' do
@@ -228,11 +266,12 @@ RSpec.describe NeoInboxMasterItemComponent, type: :component do
     end
 
     def kind_icon_of(row, **options)
+      row.actor = nil
       render_inline(described_class.new(notification: row, **options))
       page.find('.inbox-row__kind', visible: :all)[:class].split.find { |name| name.start_with?('bi-') }
     end
 
-    it 'draws the kind icon of every kind of row, flat and hidden from screen readers' do
+    it 'draws each kind of fallback icon, hidden from screen readers' do
       conversation_row, = conversation_notification_row(organisation: organisation, recipient: user, author: author)
       note = ActsAsTenant.with_tenant(organisation) { create(:note, project: project, creator: author, title: 'Protokoll') }
       document = ActsAsTenant.with_tenant(organisation) { create(:document, project: project, title: 'Angebot') }
@@ -264,7 +303,7 @@ RSpec.describe NeoInboxMasterItemComponent, type: :component do
 
       label = I18n.t('views.organisations.notifications.event_short.conversation_posted')
       expect(page).to have_css('.inbox-row__title', text: label, exact_text: true)
-      expect(page).to have_css('.inbox-row__meta-text', text: "Nina Beispiel #{label}", exact_text: true)
+      expect(page.find('.inbox-row__link')['aria-label']).to include("Nina Beispiel #{label}")
       expect(html).not_to include('Der Termin steht.')
       expect_no_trace_of_conversation(html, conversation)
     end

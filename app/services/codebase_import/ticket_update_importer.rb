@@ -323,10 +323,7 @@ module CodebaseImport
         trackable: ticket,
         action: 'status_changed',
         key: 'ticket.status_changed',
-        parameters: {
-          from_status: old_status,
-          to_status: new_status
-        },
+        parameters: ticket.status_change_parameters(old_status, new_status),
         attribute_changes: {
           'status' => [old_status, new_status]
         },

@@ -38,6 +38,7 @@ RSpec.describe 'Trackable#activity_context', :bulk_edit do
     ticket.update!(custom_attributes: { 'status' => 'wip' })
 
     activity = Activity.find_by(trackable: ticket, action: 'status_changed')
+    expect(activity.parameters).to include('to_status' => 'wip', 'to_status_label' => { 'de' => 'in Arbeit', 'en' => 'in progress' })
     expect(activity.parameters.keys).not_to include('bulk_run_id', 'skip_notifications')
     expect(OutboxEvent.where(activity_id: activity.id)).to exist
   end

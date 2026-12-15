@@ -1129,14 +1129,13 @@ RSpec.describe 'The lane of the inbox for the kinds of things', :ci_guard, type:
     end
   end
 
-  # The kind icon of a row is drawn on every row, in every organisation.
-  describe 'the kind icon' do
+  describe 'the actor avatar' do
     it 'is drawn on the row the lane draws again' do
       row = note_row
       redrawn = lane(row).at_css(%(turbo-stream[action="replace"][target="notification_#{row.id}"] template))
 
       expect(redrawn.at_css('.inbox-row__title')).to be_present
-      expect(redrawn.at_css('.inbox-row__kind')).to be_present
+      expect(redrawn.at_css('.neo-user-avatar')).to be_present
     end
   end
 end
