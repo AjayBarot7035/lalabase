@@ -285,10 +285,10 @@ module NavigationHelper
     'notifications' => :inbox, 'all_inboxes' => :inbox,
     'conversations' => :messages, 'all_conversations' => :messages,
     'people' => :people, 'all_people' => :people,
-    'meetings' => :meetings, 'meetings_overview' => :meetings,
-    'time_sessions' => :times, 'time_session_groups' => :times,
+    'meetings' => :meetings,
     'knowledge' => :knowledge, 'documentation' => :documentation
-  }.freeze
+  }.merge(MEETINGS_SECTION_CONTROLLERS.index_with { :meetings },
+          TIMES_TAB_CONTROLLERS.index_with { :times }).freeze
 
   def account_return_key(name, action)
     return action == 'index' ? :projects : :project if name == 'projects'
@@ -306,10 +306,10 @@ module NavigationHelper
     path = account_return_path
     return [user_home_path(current_user), :home] unless path
 
-    route = Rails.application.routes.recognize_path(path.split('?', 2).first)
-    [path, account_return_key(route[:controller].split('/').last, route[:action])]
-  rescue ActionController::RoutingError
-    [user_home_path(current_user), :home]
+    name, action = ReturnPath.route_of(path)
+    return [user_home_path(current_user), :home] unless name
+
+    [path, account_return_key(name, action)]
   end
 
   # True on any organisation-management page: a section, or a page below one. It switches

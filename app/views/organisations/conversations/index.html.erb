@@ -34,8 +34,8 @@
   <% list = capture do %>
     <%# On a phone the fixed head names the page and the title box keeps only its
         tool (MobileNavigationHelper#mobile_head_echo), the "+", 40 px there.
-        The box drops its margin below for the bar of the two views ("Alle",
-        "Archiviert"), as the heads of Personen, Glossar and the inbox do. %>
+        The bar of the two views ("Alle", "Archiviert") follows the header
+        directly, as in the heads of Personen, Glossar and the inbox. %>
     <%= render NeoOrganisationHeaderComponent.new(title: t('views.organisations.conversations.index.title')) do |box| %>
       <% if policy(Conversation).create? %>
         <% box.with_title_action do %>

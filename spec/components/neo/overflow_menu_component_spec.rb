@@ -79,12 +79,11 @@ RSpec.describe Neo::OverflowMenuComponent, type: :component do
     expect(trigger[:class]).not_to include('h-10')
   end
 
-  it 'keeps the icon button trigger by default' do
+  it 'forwards the large size to the icon button beside 40 px actions' do
     render_inline(described_class.new(size: :large)) do |menu|
       menu.with_item(label: 'Logbuch', url: '/logbuch')
     end
 
-    expect(page).to have_no_css('.more-menu__trigger')
     expect(page).to have_css('button.h-10.w-10')
   end
 

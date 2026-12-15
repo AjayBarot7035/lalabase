@@ -46,7 +46,12 @@ RSpec.describe Dashboard::CrossOrgActionSummary do
     ticket
   end
 
-  describe '#slices / #total' do
+  # Assigned tickets and unread notifications over every shown slice; an error slice adds 0.
+  def actionable_total
+    summary.slices.sum(&:actionable_count)
+  end
+
+  describe '#slices' do
     it 'aggregates the user\'s assigned open tickets for orgs they belong to' do
       ActsAsTenant.with_tenant(org_a) do
         admin_member(user, org_a)
@@ -57,7 +62,7 @@ RSpec.describe Dashboard::CrossOrgActionSummary do
 
       expect(summary.slices.map(&:organisation)).to contain_exactly(org_a)
       expect(summary.slices.first.ticket_count).to eq(2)
-      expect(summary.total).to eq(2)
+      expect(actionable_total).to eq(2)
     end
 
     it 'never includes data from an org the user is not a member of (tenant isolation)' do
@@ -69,7 +74,7 @@ RSpec.describe Dashboard::CrossOrgActionSummary do
       end
 
       expect(summary.slices).to be_empty
-      expect(summary.total).to eq(0)
+      expect(actionable_total).to eq(0)
     end
 
     it 'applies permissions per org: admin in one org, no-access member in another' do
@@ -87,7 +92,7 @@ RSpec.describe Dashboard::CrossOrgActionSummary do
       end
 
       expect(summary.slices.map(&:organisation)).to contain_exactly(org_a)
-      expect(summary.total).to eq(1)
+      expect(actionable_total).to eq(1)
     end
 
     it 'excludes closed and backlog tickets, keeping only active work' do
@@ -100,12 +105,12 @@ RSpec.describe Dashboard::CrossOrgActionSummary do
         assigned_ticket(org_a, project, status: 'backlog')
       end
 
-      expect(summary.total).to eq(1)
+      expect(actionable_total).to eq(1)
     end
   end
 
   describe 'unread notifications (ALL unread, not just mentions — Plan B)' do
-    it 'counts every unread in-app notification and includes them in #total' do
+    it 'counts every unread in-app notification and includes them in the actionable count' do
       ActsAsTenant.with_tenant(org_a) do
         admin_member(user, org_a)
         project = create(:project, organisation: org_a)
@@ -123,7 +128,7 @@ RSpec.describe Dashboard::CrossOrgActionSummary do
       slice = summary.slices.find { |s| s.organisation == org_a }
       expect(slice.notification_count).to eq(2)  # both unread (mention + assigned); read one excluded
       expect(slice.unread_count).to eq(2)        # tile count == notification_count by construction
-      expect(summary.total).to eq(2)             # 0 tickets + 2 unread notifications
+      expect(actionable_total).to eq(2) # 0 tickets + 2 unread notifications
     end
 
     # The slice lists through Notification.recent, by the latest event of a row: a row whose
@@ -239,11 +244,11 @@ RSpec.describe Dashboard::CrossOrgActionSummary do
       expect(summary.unread_counts.keys).to contain_exactly(org_a.id, org_b.id)
     end
 
-    it 'returns no slices and zero total when everything is clean' do
+    it 'returns no slices and nothing actionable when everything is clean' do
       ActsAsTenant.with_tenant(org_a) { admin_member(user, org_a) }
 
       expect(summary.slices).to be_empty
-      expect(summary.total).to eq(0)
+      expect(actionable_total).to eq(0)
     end
   end
 

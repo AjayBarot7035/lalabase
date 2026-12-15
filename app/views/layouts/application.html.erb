@@ -120,7 +120,8 @@
         are decided CENTRALLY; returns only valid hex (no 'off' leak as a CSS value).
         The line is gated (only when a color is present) -> default orgs: no line -> pixel-identical. %>
     <% org_brand = current_user&.org_colors&.effective_color(@current_organisation) if user_signed_in? && @current_organisation %>
-    <%# The account links in the sidebar and the narrow layout share one controller. %>
+    <%# What the sidebar's middle shows has ONE owner, NavigationHelper#sidebar_mode
+        (Belegungstabelle F44, F48); this layout only renders by it. %>
     <% mode = sidebar_mode %>
     <%# The account layer rises over this sidebar on an organisation's page and on the
         level above the organisations (common/_account_layer, F47);

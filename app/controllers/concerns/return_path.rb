@@ -21,6 +21,15 @@ module ReturnPath
     local_path?(value) && value.bytesize <= MAX_RETURN_PATH_BYTES
   end
 
+  # The Rails controller_name and action of the page at `path` (a query is ignored),
+  # nil for a path no route answers.
+  def self.route_of(path, method: :get)
+    route = Rails.application.routes.recognize_path(path.to_s.split('?', 2).first, method: method)
+    [route[:controller].to_s.split('/').last, route[:action]]
+  rescue ActionController::RoutingError
+    nil
+  end
+
   private
 
   # The referer as a URI when it is a page of this host, else nil. Whether its path may be
@@ -39,8 +48,6 @@ module ReturnPath
 
   # The controller_name of the page at `path`, nil for a path no route answers.
   def controller_name_of(path, method: :get)
-    Rails.application.routes.recognize_path(path, method: method)[:controller].to_s.split('/').last
-  rescue ActionController::RoutingError
-    nil
+    ReturnPath.route_of(path, method: method)&.first
   end
 end

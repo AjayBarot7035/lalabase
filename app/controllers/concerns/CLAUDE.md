@@ -138,9 +138,9 @@ are the eighth lane, with the same Stimulus controllers: `?card=<organisation id
 (never `organisation_id`) opens a person's card; the lane requests the
 page's own URL with its frame's header (`all_people_card`) and receives only the card.
 An address identifying no one gets ONE response (404). The row is a table row
-(`list-row` on the `<tr>`, checkbox and menu carry `no-click`). ⚠️ In the list column,
-the ticket table's rules affect every table (`layout.css`, `.list table`: one row height,
-clipped cells); `.all-people-table` overrides them for itself.
+(`list-row` on the `<tr>`, checkbox and menu carry `no-click`). Its row height and rules
+come from `list-table` (`layout.css`, `--list-row-height`), shared with the other lists;
+`.all-people-table` sets only its own columns.
 The glossary (`Organisations::GlossaryController`, K4a, 4 November 2026) is the seventh lane, built
 like the people list (the same Stimulus controllers and `people-*` classes), with `term_id` as
 the only selection and the filters `project_id`, `category`, `status` (`LIST_PARAMS`, unknown
