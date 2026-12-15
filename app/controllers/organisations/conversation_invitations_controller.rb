@@ -83,6 +83,13 @@ module Organisations
       form[:email] if form.is_a?(ActionController::Parameters)
     end
 
+    # What was typed, for the field of a refusal: text only, and as text the page can
+    # hold. A part of a hand-made form can name a charset of its own, and drawn in that
+    # one beside the page's own text it would be an error of the template.
+    def typed_again(typed)
+      typed.encode(Encoding::UTF_8, invalid: :replace, undef: :replace) if typed.is_a?(String)
+    end
+
     def answer_invited(typed)
       invited = Conversations::GuestInvitation.addresses([typed]).first
       respond_to do |format|
@@ -98,8 +105,7 @@ module Organisations
     end
 
     def answer_refused(typed, reason)
-      panel = participants_panel_locals(@conversation, invite_error: reason,
-                                                       invite_address: (typed if typed.is_a?(String)))
+      panel = participants_panel_locals(@conversation, invite_error: reason, invite_address: typed_again(typed))
       respond_to do |format|
         format.turbo_stream do
           render PANEL_ANSWER, status: :unprocessable_content,

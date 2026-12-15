@@ -449,6 +449,26 @@ RSpec.describe 'Inviting an address from the participants panel', :ci_guard, typ
       expect(invitation_mails).to be_empty
     end
 
+    # A part of a hand-made form can name a charset of its own. The refusal draws what was
+    # typed into the field again, as text the page can hold, whatever the part called it.
+    it 'asks for a full address for a part that names another charset, and draws it as text' do
+      conversation
+      before = written
+      body = "--grenze\r\nContent-Disposition: form-data; name=\"invitation[email]\"\r\n" \
+             "Content-Type: text/plain; charset=ISO-8859-1\r\n\r\nj\xF6rg@example.com\r\n" \
+             "--grenze\r\nContent-Disposition: form-data; name=\"conversation_view\"\r\n\r\n#{token}\r\n--grenze--\r\n"
+
+      post organisation_conversation_invitations_path(organisation, conversation),
+           params: body.b, headers: stream_headers.merge('CONTENT_TYPE' => 'multipart/form-data; boundary=grenze')
+
+      expect(response).to have_http_status(:unprocessable_content)
+      panel = drawn('conversation_people_panel')
+      expect(invite_error(panel)).to eq(I18n.t('services.actors.conversations.invalid_invitation'))
+      expect(invite_field(panel)['value']).to eq('jörg@example.com')
+      expect(written).to eq(before)
+      expect(invitation_mails).to be_empty
+    end
+
     it 'asks for a full address for a value that is no text, and for a form that names none' do
       expect_refused(%w[a@example.com b@example.com], :invalid_invitation, kept: nil)
       expect_refused({ 'first' => 'a@example.com' }, :invalid_invitation, kept: nil)
