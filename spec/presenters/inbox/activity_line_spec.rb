@@ -146,6 +146,17 @@ RSpec.describe Inbox::ActivityLine, :ci_guard do
       expect(line.row_sentence(single: true)).to eq('Kai Kollege hat eine Datei hinzugefügt')
     end
 
+    it "words a project's ticket events as the ticket's own, never as an assignment or announcement" do
+      created = event_line('ticket_created', { 'ticket_title' => 'Login' }, event_type: 'ticket_assigned')
+      expect(created.short_label(single: true)).to eq('Ticket angelegt')
+      expect(created.row_sentence(single: true)).to eq('Kai Kollege hat das Ticket angelegt')
+      %w[ticket_moved_in ticket_moved_out].each do |action|
+        moved = event_line(action, { 'ticket_title' => 'Login' })
+        expect(moved.short_label(single: true)).to eq('Ticket verschoben')
+        expect(I18n.with_locale(:en) { moved.row_sentence(single: true) }).to eq('Kai Kollege moved the ticket')
+      end
+    end
+
     it 'keeps the words of the event type for an action without a text of its own' do
       line = event_line('tickets_bulk_changed', {}, event_type: 'project_announcement')
 

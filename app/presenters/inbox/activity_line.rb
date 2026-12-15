@@ -24,6 +24,11 @@ module Inbox
     OBJECT_TITLE_KEYS = %w[note_title document_title meeting_title ticket_title].freeze
     # Every parameter that names what an event on a project is about, titles first.
     OBJECT_NAME_KEYS = (OBJECT_TITLE_KEYS + %w[user_name chat_title folder_name view_name]).freeze
+    # A project's events about one of its tickets (ProjectTrackable). Their event
+    # types are coarse buckets (ticket_created falls back to ticket_assigned), so
+    # the list words them by action, with the words of a ticket's own row.
+    PROJECT_TICKET_ACTIONS = { 'ticket_created' => 'created', 'ticket_moved_in' => 'moved',
+                               'ticket_moved_out' => 'moved' }.freeze
 
     def initialize(notification)
       @notification = notification
@@ -67,6 +72,7 @@ module Inbox
 
         return event_words
       end
+      return I18n.t("views.organisations.notifications.event_short_row.#{project_ticket_key}") if project_ticket_key
 
       if (status = single_status(single))
         return I18n.t('views.organisations.notifications.event_short_row.status', status: status)
@@ -78,6 +84,8 @@ module Inbox
     # Keep the actor and a complete sentence in the accessible name, including
     # the distinction between an assignment to the reader and one they watched.
     def row_sentence(single:)
+      return I18n.t("notifications.line.#{project_ticket_key}", actor: actor_name) if project_ticket_key
+
       if assignment_action
         audience = for_recipient? ? 'you' : 'unnamed'
         return I18n.t("notifications.line.#{assignment_action}.#{audience}", actor: actor_name)
@@ -127,7 +135,15 @@ module Inbox
       project_parameters && Inbox::LaneKind::WORDED_CARDS.include?(@notification.payload['action'])
     end
 
+    def project_ticket_key
+      PROJECT_TICKET_ACTIONS[@notification.payload['action']] if project_parameters
+    end
+
+    # Only a ticket's own row is an assignment: a project's ticket_created shares
+    # the event type through the legacy fallback.
     def assignment_action
+      return unless Notifications::RowLine.ticket_row?(@notification)
+
       case @notification.event_type
       when EVENT_TYPE_TICKET_ASSIGNED then 'assigned'
       when EVENT_TYPE_TICKET_UNASSIGNED then 'unassigned'
