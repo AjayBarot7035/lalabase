@@ -78,6 +78,32 @@ RSpec.describe 'The archived tab of the projects page', :ci_guard, type: :reques
       expect(response.body).not_to include(unarchive_organisation_project_path(organisation, active_project))
     end
 
+    # The other side of the tab: "Alle" holds the active projects, and the archived one is
+    # counted on its own tab alone.
+    it 'keeps the archived project off "Alle"' do
+      doc = page_at(organisation_projects_path(organisation))
+
+      expect(doc.css('tr[data-project-row] td[data-column="name"] a').map { |link| link.text.strip }).to eq(['Projekt Aktiv'])
+      expect(listed(doc)).to be_empty
+      expect(doc.at_css('[data-projects-tab="all"] .people-pill__count').text).to eq('1')
+      expect(doc.at_css('[data-projects-tab="archived"] .people-pill__count').text).to eq('1')
+    end
+
+    # Without any project, "Alle" says there is none yet; the archived tab still speaks of the
+    # archive, not of the organisation.
+    it 'says that nothing is archived where the organisation has no project at all' do
+      empty = create(:organisation)
+      ActsAsTenant.with_tenant(empty) do
+        create(:membership, user: admin, organisation: empty, role: create(:admin_role, organisation: empty), active: true)
+      end
+
+      expect(page_at(organisation_projects_path(empty)).at_css('[data-projects-empty="no-projects"]')).to be_present
+      doc = page_at(organisation_projects_path(empty, show: 'archived'))
+      expect(doc.at_css('[data-projects-tab="archived"]')['aria-selected']).to eq('true')
+      expect(doc.at_css('[data-projects-empty="archived"]')).to be_present
+      expect(doc.at_css('[data-projects-empty="no-projects"]')).to be_nil
+    end
+
     it 'links the row to the project settings, where deletion lives, and offers no pin' do
       row = page_at(archived_tab_path).at_css("tr[data-archived-project-row='#{archived_project.id}']")
 

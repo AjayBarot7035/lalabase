@@ -203,6 +203,16 @@ RSpec.describe Projects::Listing do
       expect(list.state).to eq('show' => 'archived', 'sort' => 'name')
     end
 
+    # Created in the other order on purpose: without the name, two projects archived at one
+    # moment would come back as the table happens to hold them.
+    it 'orders projects archived at the same moment by their name' do
+      moment = 2.days.ago.change(usec: 0)
+      zeche = archived_project('Zeche', moment)
+      anker = archived_project('Anker', moment)
+
+      expect(admin_listing('show' => 'archived').archived_projects).to eq([new_wharf, anker, zeche, old_wharf])
+    end
+
     it 'is counted under the search on every tab, and its projects are in no other count' do
       expect(admin_listing.counts).to eq('all' => 3, 'pinned' => 0, 'open' => 2, 'archived' => 2)
       expect(admin_listing('q' => 'NEUE').counts).to eq('all' => 0, 'pinned' => 0, 'open' => 0, 'archived' => 1)
