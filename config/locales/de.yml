@@ -1703,7 +1703,24 @@ de:
     invite_member: Mitglied einladen
     account_section: Mein Konto
     billing_accounts: Rechnungskonten
-    account_back: Zurück
+    account_return:
+      more: "Zu „Mehr“"
+      home: "Zur Startseite"
+      overview: "Zur Übersicht"
+      project: "Zum Projekt"
+      projects: "Zu Projekten"
+      tickets: "Zu Tickets"
+      ticket: "Zum Ticket"
+      numbered_ticket: "Zu Ticket #%{number}"
+      inbox: "Zu Mitteilungen"
+      messages: "Zu Nachrichten"
+      people: "Zu Personen"
+      meetings: "Zu Meetings"
+      times: "Zu Zeiten"
+      knowledge: "Zum Wissen"
+      documentation: "Zur Doku"
+      management: "Zur Verwaltung"
+      back: "Zurück"
     delete_account: Konto löschen
     tasks: Tickets
     team: Team

@@ -4,6 +4,7 @@ class NeoProjectLayoutHeaderComponent < ViewComponent::Base
   renders_one :title_action
   renders_one :center_content
   renders_one :right_content
+  renders_one :filter_bar, NeoFilterBarComponent
 
   def initialize(
     title:,
@@ -13,12 +14,9 @@ class NeoProjectLayoutHeaderComponent < ViewComponent::Base
     selected_item: nil,
     content_open: false,
     context_type: :tickets,
-    view_mode: 'table',
-    # The gap to whatever follows. 'mb-6' is the page-wide default (a title
-    # above a page); a title that stands directly on the list's head passes
-    # the head's own gap instead, so the two fugues of that column match.
-    margin_bottom: 'mb-6'
+    view_mode: 'table'
   )
+    super()
     @title = title
     @subtitle = subtitle
     @project = project
@@ -27,13 +25,12 @@ class NeoProjectLayoutHeaderComponent < ViewComponent::Base
     @content_open = content_open
     @context_type = context_type.to_sym
     @view_mode = view_mode
-    @margin_bottom = margin_bottom
   end
 
   private
 
   attr_reader :title, :subtitle, :project, :active_smart_folder, :selected_item, :content_open, :context_type,
-              :view_mode, :margin_bottom
+              :view_mode
 
   def computed_title
     title

@@ -199,8 +199,10 @@ module TicketColumnsHelper
     tag.span(display_time_split(time, area: 'ticket_list_compact', user: current_user), class: 'font-mono')
   end
 
+  # A long relative date can wrap. Keep a minimum width inside a folded
+  # column so that the hidden date cannot stretch the whole row.
   def date_cell(time)
-    tag.div(class: 'text-sm') do
+    tag.div(class: 'min-w-20 whitespace-normal text-xs') do
       safe_join([
                   tag.span(display_time_split(time, area: 'ticket_list_large', user: current_user), class: 'date-full'),
                   tag.span(display_time_split(time, area: 'ticket_list_compact', user: current_user), class: 'date-compact hidden')

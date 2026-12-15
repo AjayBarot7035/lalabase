@@ -37,7 +37,7 @@ module Projects
     CELL_PADDING = {
       overview: 'px-5 py-3',
       # The page has no frame: the outer cells take the row inset (.projects-table).
-      projects_page: 'px-4 py-3'
+      projects_page: 'px-4'
     }.freeze
 
     # Below 640 px (Tailwind's sm) the cell goes.

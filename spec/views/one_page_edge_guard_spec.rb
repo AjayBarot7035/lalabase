@@ -20,18 +20,15 @@ require 'rails_helper'
 # problem, for one structural reason: its subnav partial rendered the title box
 # AND the bar, so there was only ever one owner.
 #
-# The fix was to make the times area work the way management already did
-# (organisations/shared/_subnav renders both), which is why the assertions below
-# are structural rather than measured. Nothing here can measure a pixel: system
-# specs do not run in CI, and a request spec sees classes, not geometry. What it
-# CAN hold is that the structure which produced the offset cannot come back.
+# NeoOrganisationHeaderComponent owns both rows. These assertions guard the
+# markup, and spec/system/page_title_edge_spec.rb measures the rendered page.
 #
 # No allowlist, deliberately. Every offender was fixed rather than
 # grandfathered, so this guard starts at zero (the same choice
 # no_rails_ujs_options_guard_spec documents).
 RSpec.describe 'one page edge guard' do
-  # The one file that owns the area header.
-  let(:subnav_partial) { Rails.root.join('app/views/organisations/shared/_subnav.html.erb') }
+  # The component that renders the area navigation.
+  let(:area_tabs) { Rails.root.join('app/components/neo_area_tabs_component.html.erb') }
 
   # Everything a page of the organisation area renders.
   def organisation_views
@@ -262,7 +259,7 @@ RSpec.describe 'one page edge guard' do
   end
 
   describe 'the tab bar' do
-    let(:source) { strip_erb_comments(File.read(subnav_partial)) }
+    let(:source) { strip_erb_comments(File.read(area_tabs)) }
     let(:nav_block) { source[%r{<nav\b.*?</nav>}m] }
 
     it 'marks the active tab with the edge colour, never with an accent' do
@@ -366,8 +363,7 @@ RSpec.describe 'one page edge guard' do
     end
 
     it 'is the only tab bar the organisation area defines' do
-      candidates = organisation_views.reject { |path| path == subnav_partial.to_s }
-      others = candidates.filter_map do |path|
+      others = organisation_views.filter_map do |path|
         body = strip_erb_comments(File.read(path))
         relative(path) if body.include?('border-b-2') && body.include?('aria-current')
       end

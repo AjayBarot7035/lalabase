@@ -28,6 +28,17 @@
   transition: translate 0.25s ease;
 }
 
+/* The organisation stripe takes space inside the sidebar. Its width belongs
+   to the gutter so the account rows stay put when the stripe goes away. */
+.sidebar.border-s-brand {
+  --sidebar-stripe: 3px;
+  border-inline-start-width: var(--sidebar-stripe);
+}
+
+.sidebar.border-s-brand .sidebar-layer > div {
+  margin-inline-start: calc(-1 * var(--sidebar-stripe));
+}
+
 .sidebar-layer[hidden] {
   display: none;
 }

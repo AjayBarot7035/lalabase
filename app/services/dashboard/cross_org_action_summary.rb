@@ -67,12 +67,6 @@ module Dashboard
       @slices ||= all_slices.select { |slice| slice.any? || slice.error }
     end
 
-    # Σ(assigned tickets + mentions) across all orgs — the honest "X Dinge brauchen dich".
-    # Error slices contribute 0.
-    def total
-      @total ||= slices.sum(&:actionable_count)
-    end
-
     # Permission-correct unread-in-app count per org, for EVERY active org (the org tiles need
     # it, not just the actionable ones). Computed from the same per-org pass, so no extra
     # queries beyond the iteration. Replaces the old without_tenant grouped count, which

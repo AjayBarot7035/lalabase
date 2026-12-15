@@ -223,6 +223,7 @@ jobs:
           spec/components/neo_list_search_component_spec.rb
           spec/components/neo_sidebar_project_item_component_spec.rb
           spec/components/neo_filter_bar_component_spec.rb
+          spec/components/neo_organisation_header_component_spec.rb
           spec/config/active_storage_variable_content_types_spec.rb
           spec/config/active_storage_media_limits_spec.rb
           spec/config/provisioning_configuration_spec.rb

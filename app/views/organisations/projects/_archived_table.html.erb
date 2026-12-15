@@ -10,18 +10,18 @@
 <% padding = Projects::TableRowComponent::CELL_PADDING.fetch(:projects_page) %>
 <% detail_classes = "#{padding} #{Projects::TableRowComponent::HIDDEN_WHEN_NARROW} whitespace-nowrap" %>
 <div class="overflow-x-auto">
-  <table class="projects-table" data-projects-archive-table>
+  <table class="list-table projects-table" data-projects-archive-table>
     <thead>
       <tr>
-        <th scope="col" class="column-head border-b border-ink text-start <%= padding %>"><%= t('views.organisations.projects.archived.name') %></th>
-        <th scope="col" class="column-head border-b border-ink text-start <%= detail_classes %>"><%= t('views.organisations.projects.archived.archived_at') %></th>
-        <th scope="col" class="column-head border-b border-ink text-start <%= detail_classes %>"><%= t('views.organisations.projects.archived.archived_by') %></th>
-        <th scope="col" class="column-head border-b border-ink <%= padding %>">
+        <th scope="col" class="column-head text-start <%= padding %>"><%= t('views.organisations.projects.archived.name') %></th>
+        <th scope="col" class="column-head text-start <%= detail_classes %>"><%= t('views.organisations.projects.archived.archived_at') %></th>
+        <th scope="col" class="column-head text-start <%= detail_classes %>"><%= t('views.organisations.projects.archived.archived_by') %></th>
+        <th scope="col" class="column-head <%= padding %>">
           <span class="sr-only"><%= t('views.organisations.projects.archived.actions') %></span>
         </th>
       </tr>
     </thead>
-    <tbody class="divide-y divide-cream-200">
+    <tbody>
       <% projects.each do |project| %>
         <tr class="hover:bg-cream-100 transition-colors" data-archived-project-row="<%= project.id %>">
           <td class="<%= padding %>" data-column="name">
@@ -38,7 +38,7 @@
                 and unarchive! clears it). %>
             <%= render Neo::Users::NameComponent.new(user: project.archived_by, text_class: 'text-sm text-cream-600') %>
           </td>
-          <td class="py-1 ps-4 text-end whitespace-nowrap" data-column="restore">
+          <td class="ps-4 text-end whitespace-nowrap" data-column="restore">
             <%= render Neo::Buttons::ButtonComponent.new(
                   variant: :success,
                   size: :small,

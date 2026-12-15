@@ -70,11 +70,12 @@ Reading order for understanding a list page:
    in the management sidebar. ⚠️ A `before_action` must never call `helpers` here: the proxy
    is memoized and would retain the instance variables from that moment (before the subclass's `@project`
    and others); `NavigationHelper.section_key_for` answers the section question.
-   `account_return.rb` (15 November 2026, in `ApplicationController`): the same for the account area,
-   “Back” on an account page (`NavigationHelper#account_return_path`). It remembers the first account page's Referer;
-   another account page retains it, entry from elsewhere replaces it, and
-   without a valid Referer it falls back to `user_home_path`. `NavigationHelper::ACCOUNT_PAGES` identifies
-   account pages (module function `account_page?`, no `helpers`).
+   `account_return.rb` in `ApplicationController` keeps the first account page's local
+   GET referer. `NavigationHelper#account_return_destination` pairs it with a label,
+   falling back to `user_home_path` on direct entry. `account_return_controller.js`
+   keeps the full destination per user and tab across account pages. Only short
+   paths enter the session cookie as a fallback. `NavigationHelper::ACCOUNT_PAGES`
+   identifies account pages (module function `account_page?`, no `helpers`).
    Both share `return_path.rb` (`ReturnPath`): same host, a path only, never a path starting
    with `//`, the single size limit `MAX_RETURN_PATH_BYTES` for the session cookie.
    A third return-path implementation must include `ReturnPath` instead of copying the checks.
@@ -137,9 +138,9 @@ are the eighth lane, with the same Stimulus controllers: `?card=<organisation id
 (never `organisation_id`) opens a person's card; the lane requests the
 page's own URL with its frame's header (`all_people_card`) and receives only the card.
 An address identifying no one gets ONE response (404). The row is a table row
-(`list-row` on the `<tr>`, checkbox and menu carry `no-click`). ⚠️ In the list column,
-the ticket table's rules affect every table (`layout.css`, `.list table`: one row height,
-clipped cells); `.all-people-table` overrides them for itself.
+(`list-row` on the `<tr>`, checkbox and menu carry `no-click`). Its row height and rules
+come from `list-table` (`layout.css`, `--list-row-height`), shared with the other lists;
+`.all-people-table` sets only its own columns.
 The glossary (`Organisations::GlossaryController`, K4a, 4 November 2026) is the seventh lane, built
 like the people list (the same Stimulus controllers and `people-*` classes), with `term_id` as
 the only selection and the filters `project_id`, `category`, `status` (`LIST_PARAMS`, unknown

@@ -4,7 +4,7 @@ require 'rails_helper'
 
 # What: the ways to the inbox above the organisations (GET /inbox): a row in the
 #       organisation switcher, an entry in the account list (the cockpit's sidebar
-#       and the account layer), a link at the cockpit's heading in both layouts,
+#       and the account layer),
 #       and a row on the phone's "Mehr" page.
 # Why:  until S2 the page was reached only by typing its address. Each way shows
 #       for a person with two or more organisations and for nobody else (the route
@@ -84,15 +84,14 @@ RSpec.describe 'Ways to the inbox above the organisations', :real_transactions, 
     end
 
     %w[stacked rows_compact rows_detailed].each do |layout|
-      it "has the link at the cockpit's heading in the #{layout} layout" do
+      it "keeps one heading and just the sidebar link in the #{layout} layout" do
         user.preference_store.update('cockpit_layout' => layout)
         doc = doc_of(select_organisation_path)
 
-        expect(doc.at_css('#cockpit-summary-heading, #cockpit-rows-heading')).to be_present
-        link = doc.at_css('[data-all-inboxes-entry="cockpit"]')
-        expect(link).to be_present
-        expect(link.text.squish).to eq(I18n.t('views.organisations.select.cockpit.all_inboxes'))
-        follow(link)
+        expect(doc.css('main h1').map { |heading| heading.text.squish }).to eq([I18n.t('views.organisations.select.cockpit.title')])
+        expect(doc.at_css('main [data-action="click->cockpit-settings-modal#open"]')).to be_present
+        expect(doc.at_css("main a[href='#{all_inboxes_path}']")).to be_nil
+        expect(doc.at_css("[data-all-inboxes-nav] a[href='#{all_inboxes_path}']")).to be_present
       end
     end
 
@@ -122,7 +121,7 @@ RSpec.describe 'Ways to the inbox above the organisations', :real_transactions, 
 
       expect(doc.at_css('[data-all-inboxes-nav]')).to be_present
       expect(doc.at_css('[data-account-nav-list]')).to be_present
-      expect(doc.at_css('#cockpit-summary-heading')).to be_present
+      expect(doc.at_css('main h1').text.squish).to eq(I18n.t('views.organisations.select.cockpit.title'))
       expect(inbox_links(doc)).to be_empty
     end
 

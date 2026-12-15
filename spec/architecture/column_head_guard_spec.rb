@@ -148,6 +148,30 @@ module ColumnHeads
 end
 
 RSpec.describe 'column head guard' do
+  # Discover list pages from their header slot. Admin matrices, widgets
+  # and tables inside a detail lane have different layout needs.
+  it 'uses the common spacing and dividers for full-page list tables' do
+    templates = ColumnHeads.files.grep(%r{\Aapp/views/(?:organisations/[^/]+|all_\w+)/[^/]+\.html\.erb\z})
+    lists = templates.select { |path| ColumnHeads.read(path).match?(/\.with_(?:list_tabs|filter_bar)\b/) }
+    directories = lists.map { |path| File.dirname(path) }.uniq
+    tables = templates.select { |path| directories.include?(File.dirname(path)) }
+                      .grep(%r{/(?:index|_list|_(?:\w+_)?(?:results|table))\.html\.erb\z})
+    found = tables.filter_map do |path|
+      # A space, not nothing: removing a comment could join its neighbours into a new one.
+      source = ColumnHeads.read(path).gsub(/<%#.*?%>|<!--.*?-->/m, ' ')
+      next unless source.match?(/<table\b/)
+
+      source.scan(/<(?:table|thead|tbody|tr|th)\b/) do |tag|
+        words = ColumnHeads.class_words(ColumnHeads.opening_tag(source, Regexp.last_match.begin(0)))
+        expect(words).to include('list-table'), path if tag == '<table'
+        expect(words.grep(/\A(?:divide-y|border|py-|pt-|pb-|p-\d)/)).to be_empty, path
+      end
+      File.basename(path)
+    end
+    expect(found).to include('_tickets_results.html.erb', '_knowledge_results.html.erb', '_meetings_table.html.erb',
+                             '_list.html.erb', '_archived_table.html.erb', '_results.html.erb')
+  end
+
   describe 'A: the head cells of a table' do
     let(:found) { ColumnHeads.counts { |text| ColumnHeads.heads_without_class(text) } }
 

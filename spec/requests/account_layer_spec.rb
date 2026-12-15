@@ -69,7 +69,7 @@ RSpec.describe 'Account layer of the sidebar', type: :request do
       expect(logout['data-turbo-method']).to eq('delete')
       expect(layer.at_css('button[data-action="sidebar-layer#close"]')['aria-label']).to eq(I18n.t('views.common.close'))
       # In the layer the reader has not left the organisation: nothing leads "back" to it.
-      expect(layer.text).not_to include(I18n.t('navigation.account_back'))
+      expect(layer.at_css('[data-account-return]')).to be_nil
       expect(layer.css('a').pluck('href')).not_to include(select_organisation_path, all_inboxes_path)
     end
 
@@ -154,14 +154,14 @@ RSpec.describe 'Account layer of the sidebar', type: :request do
       get edit_user_preferences_path
     end
 
-    it 'shows "Zurück", then the label of the account, then the pages, with no layer over it' do
+    it 'places the return link beside the account heading above the same list' do
       expect(response).to have_http_status(:ok)
       middle = sidebar.at_css('[data-account-sidebar]')
       expect(middle).to be_present
-      rows = middle.css('a').map { |a| a.text.squish }
-      expect(rows.first).to eq(I18n.t('navigation.account_back'))
-      expect(middle.text.squish.index(I18n.t('navigation.account_section').upcase) ||
-             middle.text.squish.index(I18n.t('navigation.account_section'))).to be > middle.text.squish.index(rows.first)
+      heading = middle.at_css('.section-label')
+      expect(heading.text.squish).to eq(I18n.t('navigation.account_section'))
+      expect(heading.parent.at_css('a[data-account-return]').text.squish).to eq(I18n.t('navigation.account_return.home'))
+      expect(heading.parent.at_css('button')).to be_nil
       expect(middle.css('[data-account-nav-list] a').map { |a| a['href'] }).to eq(account_pages)
       expect(middle.css('[data-account-nav-list] a').map { |a| a.text.squish })
         .not_to include(I18n.t('navigation.all_organisations'), I18n.t('navigation.all_inboxes'))
