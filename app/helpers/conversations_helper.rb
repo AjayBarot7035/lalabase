@@ -323,7 +323,8 @@ module ConversationsHelper
 
   # The answers that are drawn into the opening that asked, by the token it sent:
   # a reply, a timeline page, and what the head of a conversation sends (its
-  # title and label, archive and mute, the participants panel and its changes),
+  # title and label, archive and mute, the participants panel and its changes,
+  # an address invited from that panel),
   # "Erneut einladen" of the waiting line, whose answer draws the notice
   # above the reply field of that opening again, and the decision on a successor
   # proposed in that notice. Every other request draws a new opening.

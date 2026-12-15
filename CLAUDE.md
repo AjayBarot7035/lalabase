@@ -704,6 +704,14 @@ guard stood before the first reader did.
   is sent back unchanged (an archived one too); a reader who may not see the label leaves it alone.
   * **Adding** offers whom the form of a new conversation offers (`Conversations::Recipients`)
     and says that the person reads everything written so far; the actor looks the id up there again.
+  * **Inviting an address** (since 2026-12-15): below the member selection the panel has a form
+    of its own, one e-mail address and its own button, drawn where the reader may invite
+    (`ConversationInvitationsHelper#conversation_address_invitable?`, which "Erneut einladen" asks
+    as well: `ConversationPolicy#invite_guest?`, never in demo mode), with a sentence that an invitation makes a membership and that the person then reads
+    everything written so far. It stands beside the form that adds a member, never inside it,
+    also where nobody is left to add, and posts to a door of its own
+    (`Organisations::ConversationInvitationsController#create`, `Actors::InviteToConversation`;
+    "From the participants panel" under "Inviting an address" below).
   * **Removing** ends the participation through `Conversations::EndParticipation`, the one step
     for every way out, the end of a membership included (the read mark folds into `read_by_departed_position`, the row and the mute go,
     the conversation leaves every invitation still pending to the person's address, a system entry
@@ -753,7 +761,8 @@ guard stood before the first reader did.
     mail. Then "Füge jemanden hinzu …" and
     "Person hinzufügen", which asks for the participants panel as "+ Person" does (a stream into
     this opening, the address stays). The reply field drawn for an alone conversation is a
-    disabled `fieldset` with the reason in its hint line. `_audience_updates`, `_head_updates` and the answer of "Erneut einladen" (a stream
+    disabled `fieldset` with the reason in its hint line. `_audience_updates`, `_head_updates`, the answer to an address
+    invited from the participants panel and the answer of "Erneut einladen" (a stream
     inside the waiting line's own frame, for the opening the button names) draw the frame again,
     never the field: `conversation-head` reads the frame's `data-alone-state` and switches the
     `fieldset`, so a draft stays. Without a script the field stays as drawn and the actor refuses.
@@ -1220,7 +1229,11 @@ guard stood before the first reader did.
   (`Actors::DestroyConversation`, "Deleting a conversation" above), which takes the conversation
   and what hangs on it. And the withdrawal of a file (`Actors::WithdrawConversationPostFile`,
   through `Organisations::ConversationPostFilesController`, "Taking a file back" above), which
-  takes one file row of a message and moves its counters.
+  takes one file row of a message and moves its counters. And an address invited from the
+  participants panel (`Actors::InviteToConversation`, through
+  `Organisations::ConversationInvitationsController#create`, "Inviting an address" below), which
+  writes an invitation and its link to the conversation and nothing of the conversation itself:
+  no participant row and no system entry.
   * **What the actors of a conversation share** is `Actors::ConversationWrite` (a module they
     include, since 2026-12-12): `under_conversation_lock(question)` takes the row lock and asks
     `ConversationPolicy` that question under it, `signal_open_pages(position)` sends the live
@@ -1249,12 +1262,22 @@ guard stood before the first reader did.
     `conversation_read_concurrency_spec.rb` and `destroy_conversation_concurrency_spec.rb` (two
     connections, `:ci_guard`). An invitation row
     comes before the conversation row wherever a write touches both: the acceptance, an
-    invitation by address and its resend (which locks no conversation). An invitation by address
+    invitation by address (with a new conversation, or from the participants panel of one that
+    exists) and its resend (which locks no conversation). An invitation by address
     holds each address of the organisation first (a transaction advisory lock, in the order of
     the addresses), so two writes that name one address make one invitation. Guards: "the lock
     order" in `spec/services/conversations/guest_invitation_spec.rb`,
     `guest_invitation_concurrency_spec.rb` (two connections: two starts of one address, a resend
-    beside an acceptance; `:ci_guard`).
+    beside an acceptance; `:ci_guard`),
+    `spec/services/actors/invite_to_conversation_concurrency_spec.rb` (two connections: the
+    inviter removed or the conversation deleted beside an invitation from the panel, one address
+    into two conversations and twice into one, an invitation beside an acceptance and beside a
+    withdrawal that commits first; `:ci_guard`).
+    ⚠️ One writer has it the other way round: a withdrawal on the members page deletes the rows
+    that link an invitation before the invitation row (`Invitation`, `dependent: :delete_all`).
+    Beside a write that links that invitation to the same conversation again (the participants
+    panel, "Erneut einladen"), PostgreSQL ends one of the two with a deadlock: nothing is
+    half-written, the request that lost answers 500 and goes through when it is sent again.
   * **Inviting an address** (since 2026-12-08): "An" of the form that starts a conversation
     is a people field (`Neo::PeopleFieldComponent`, `neo-people-field`: the chosen as chips in
     the field, the list of `Conversations::Recipients` below it once the field has the focus,
@@ -1268,8 +1291,9 @@ guard stood before the first reader did.
     already has in the organisation (else creates one with `Role.guest_for`); the block saves and
     locks the conversation; after it come the link rows, and the mail of each NEW invitation after
     the outermost commit, through `Conversations::InvitationMails`, which reports a mail that
-    cannot be queued and never turns the written conversation into "not sent". A later write that
-    invites into a conversation that exists calls it the same way. The inviter's own addresses
+    cannot be queued and never turns the written conversation into "not sent". The participants
+    panel of a conversation that exists calls it the same way ("From the participants panel"
+    below). The inviter's own addresses
     (login and shown) are never invited, in the form or on the server, and nobody sends an
     invitation to their own address again ("Erneut einladen" is not offered to them and sends
     nothing: `GuestInvitation.own_address?`).
@@ -1304,9 +1328,56 @@ guard stood before the first reader did.
       members page lists, edits and withdraws such an invitation, and does not send it again
       (`InvitationPolicy#resend?`): a new period from there would bring the address into no
       conversation.
+    * **From the participants panel of a conversation that exists** (since 2026-12-15): the
+      address form of the panel behind "+ Person" ("The head of an open conversation" above)
+      sends one address to `POST /org/:organisation_id/conversations/:conversation_id/invitations`
+      (`Organisations::ConversationInvitationsController#create`): the conversation through
+      `policy_scope(Conversation)`, then `Actors::InviteToConversation`, which calls
+      `GuestInvitation` with that address and in its block locks the conversation row and asks
+      `ConversationPolicy#invite_guest?` there again. The order is the service's: the address,
+      the invitation rows, the conversation row, the link row.
+      * **Whoever may not is answered the 404, never a 403**: somebody who does not read the
+        conversation, and a reader who may not invite (a guest, a role without a seat; the
+        panel drew no form for them), also when the right or the conversation went while the
+        write waited for the lock. Every other refusal is a 422 with the reason at the field
+        and the address as it was typed: no address, a text that is none (held to the shape
+        of an address before a statement names it, so a NUL byte is refused like it), what
+        the service refuses (a custom role that holds the name of the guest role; demo mode,
+        where no form is drawn), and the inviter's own address
+        (`services.actors.conversations.own_address`), which the form of a new conversation
+        drops without a word and this one names, since the person typed it.
+      * **An address has one line in a conversation.** The actor reads the row that waits for
+        the address here (`Conversation#waiting_invitations`). One whose period runs under the
+        guest invitation the address can accept goes the way of a new address: the period
+        starts again, no second mail, the row stays its first inviter's. Every other row goes
+        the way of "Erneut einladen" (`renewing:`), which reads it again under the locks: an
+        expired one is sent again, with its mail; one that runs under an invitation an admin
+        gave another role stays as it is, as it still brings the address in. A row that is
+        gone once its locks are held (its invitation withdrawn meanwhile) was sent nothing:
+        the address is invited as one without a row. ⚠️ That is a second call of the
+        service, behind the conversation row: it asks again for the address and the
+        invitation rows the first call holds, and would wait there only for an invitation
+        an admin gave the guest role back between the two calls. Under all locks another
+        waiting row of the address here is deleted (`#keep_one_row`).
+      * **Nothing else is written**: no participant row, no system entry, no live signal, no
+        notification, no activity. Other open pages show the line at their next draw.
+      * **The answer** is a stream into the opening that asked (`conversation_view`,
+        `conversation_participants/invitation.turbo_stream.erb`): the panel with its field
+        empty and the address just typed named once, the waiting line, and the notice of
+        somebody left alone, which an invitation that runs ends (`conversation-head` opens the
+        reply field by that frame). Never the reply field, so a draft stays. A refusal draws
+        the panel alone. Without a script an invitation leads back to the conversation (303,
+        a flash that names no address) and a refusal is the panel on its page (422).
+      * **The answer is the same for every address**: the door looks no account, no membership
+        and no participant up by it. An address nobody has, one of an account outside the
+        organisation, the address a member shows, the login address a member hides, the
+        address of somebody who takes part already and one another conversation invited get
+        one status and one body, and nobody joins before accepting.
     * **Per person, 20 an hour** (Rack::Attack `conversation_invitations/user`): a start that
-      names addresses and "Erneut einladen" count; each mails up to `MAX_ADDRESSES` addresses
-      nobody has confirmed. Guard: `spec/requests/conversation_invitation_throttle_spec.rb`.
+      names addresses, every POST to the door of the participants panel and "Erneut einladen"
+      count, in one bucket; a start mails up to `MAX_ADDRESSES` addresses nobody has
+      confirmed, each of the other two one. Guard:
+      `spec/requests/conversation_invitation_throttle_spec.rb`.
     * **Only a person whose role takes a seat invites** (`ConversationPolicy#invite_guest?`: an
       active membership with a billable role, in the organisation of the request; a participant
       for a conversation that exists). Never a guest, never in demo mode.
@@ -1340,7 +1411,11 @@ guard stood before the first reader did.
     `spec/services/conversations/guest_invitation_spec.rb`,
     `spec/requests/conversation_invitation_throttle_spec.rb` (all `:ci_guard`),
     `spec/system/conversation_guest_invitation_spec.rb`, `invite_guest?` in
-    `spec/policies/conversation_policy_spec.rb`.
+    `spec/policies/conversation_policy_spec.rb`. For the participants panel:
+    `spec/requests/organisations/conversation_address_invitations_spec.rb`,
+    `spec/services/actors/invite_to_conversation_spec.rb` and
+    `invite_to_conversation_concurrency_spec.rb` (all `:ci_guard`),
+    `spec/system/conversation_address_invitation_spec.rb` (two browsers).
   * **A post notifies through `Notifications::ConversationNotifier`**, inside the post's
     transaction: ONE in-app row per recipient and conversation (`conversation_posted`, recipients
     `visible_participants` without the author), folded while unread (`RowEvents.fold!`), brought

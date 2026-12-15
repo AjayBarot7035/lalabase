@@ -23,8 +23,9 @@
 # newcomer's notification row.
 #
 # Adding by an address (a person without an account, or one the adder may not
-# see) is a second way in and does not go through here: it sends an invitation
-# for the conversation, and the person joins when it is accepted
+# see) is a second way in and does not go through here: the address form of the
+# same panel sends an invitation for the conversation
+# (Actors::InviteToConversation), and the person joins when it is accepted
 # (Conversations::JoinByInvitation).
 #
 # `person:` is the person to add, or the id a request named; either way it is

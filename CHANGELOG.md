@@ -32,6 +32,18 @@ starts (`db:prepare lalabase:data_backfills`). Without Docker, run
   The file is gone for everybody in the conversation; the message, its text and its other
   files stay, and the message says that a file was removed, without its name. Nobody is
   notified. A copy somebody downloaded before stays with them.
+- "+ Person" in the head of a conversation takes an e-mail address as well. Below the
+  members to add, a member whose role takes a seat types one address and invites it into
+  the conversation. The person joins the organisation as a guest when they accept, and then
+  reads everything written so far. While the invitation waits, the conversation says until
+  when, as for an invitation sent with a new conversation. An address has one such line per
+  conversation, however often it is typed: a period that runs starts again, and an
+  invitation that ran out is sent again. (An invitation whose role an admin changed on the
+  members page keeps its period.) Somebody who was alone in the conversation can write
+  again while the invitation runs. Nobody is notified and the conversation gets no entry
+  before the person accepts. A person sends at most 20 invitations from conversations an
+  hour, counted together with those of a new conversation and "Invite again". A guest has
+  no such field, and neither has the public demo.
 - The REST API lists the meetings of one organisation across its projects, as "Alle
   Meetings" does on the web: `GET /api/v1/organisations/:organisation_id/meetings` with
   search and pages like the list of a project, and `mine=1` for the meetings the token's

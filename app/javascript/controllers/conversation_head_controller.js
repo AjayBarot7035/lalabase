@@ -47,7 +47,8 @@ export default class extends Controller {
   }
 
   // Every answer that brings a change of the people draws the notice again
-  // (_audience_updates, _head_updates), never the reply field, whose draft
+  // (_audience_updates, _head_updates, an address invited from the
+  // participants panel), never the reply field, whose draft
   // stays: the field follows the state of the newest notice. The field the
   // server draws (the page, the answer to a reply) already stands in the
   // state it asked, so nothing is done when the field itself arrives.

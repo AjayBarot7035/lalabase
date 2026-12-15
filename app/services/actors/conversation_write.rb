@@ -18,6 +18,10 @@
 # invitation before any conversation (Actors::ResendConversationInvitation,
 # Actors::AcceptInvitation) and the end of a membership
 # (ConversationParticipationRelease), which lock in an order of their own.
+# Actors::InviteToConversation locks an invitation first as well and still
+# includes the module: it takes this lock and asks its question inside the
+# block of Conversations::GuestInvitation, once the address and the invitation
+# rows are held.
 module Actors
   module ConversationWrite
     private

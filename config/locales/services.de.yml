@@ -28,6 +28,7 @@ de:
         too_many_invitations: "Du kannst höchstens %{count} Adressen auf einmal einladen."
         invalid_invitation: "Bitte gib vollständige E-Mail-Adressen ein, zum Beispiel name@example.com."
         guest_role_taken: "Eine eigene Rolle trägt den Namen der Gastrolle. Benenne sie um, dann kannst du einladen."
+        own_address: "Das ist deine eigene Adresse. Dich selbst kannst du nicht einladen."
         already_participant: "Diese Person nimmt schon teil."
         not_participant: "Diese Person nimmt nicht teil."
         creator: "Wer die Unterhaltung begonnen hat, bleibt dabei."

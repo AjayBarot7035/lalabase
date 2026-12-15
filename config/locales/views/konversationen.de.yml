@@ -1,5 +1,8 @@
 de:
   controllers:
+    conversation_invitations:
+      create:
+        invited: "Die Adresse ist eingeladen."
     conversations:
       destroy:
         deleted: "Unterhaltung gelöscht."
@@ -184,3 +187,7 @@ de:
           history_warning: Die Person sieht alles, was bisher geschrieben wurde.
           add: Hinzufügen
           no_candidates: Hier ist niemand mehr, den du hinzufügen kannst.
+          invite_label: Per E-Mail-Adresse einladen
+          invite_note: Eine Einladung macht die Person zum Mitglied dieser Organisation, als Gast ohne Projekte. Nimmt sie an, liest sie alles, was bisher geschrieben wurde.
+          invite: Einladen
+          invited: "%{address} ist eingeladen."

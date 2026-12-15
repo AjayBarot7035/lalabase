@@ -77,18 +77,6 @@ RSpec.describe 'Inviting an address into a conversation', :ci_guard, type: :requ
     end
   end
 
-  # The invitation mails on the queue, as the params they were sent with. Reading them
-  # loads each record of a mail by its id, one at a time: a read of the spec, not of the
-  # application, so Prosopite does not count it.
-  def invitation_mails
-    Prosopite.pause do
-      ActiveJob::Base.queue_adapter.enqueued_jobs.select { |job| job[:job] <= ActionMailer::MailDeliveryJob }
-                     .map { |job| ActiveJob::Arguments.deserialize(job[:args]) }
-                     .select { |arguments| arguments[0..1] == %w[InvitationMailer invite_email] }
-                     .map { |arguments| arguments.last[:params] }
-    end
-  end
-
   # A conversation of Ben's (or of `by`) that waits for an invitation into it, sent `sent_at`.
   def waiting_conversation(sent_at:, with: [], email: address, by: ben)
     in_org do
