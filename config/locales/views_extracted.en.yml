@@ -326,11 +326,7 @@ en:
           between organisations here at any time.
         your_organisations: Your organisations
         cockpit:
-          needs_you:
-            one: 1 thing needs you
-            other: "%{count} things need you"
-          subtitle: Across all your organisations.
-          all_inboxes: All notifications
+          title: All your organisations
           tasks_count:
             one: 1 task
             other: "%{count} tasks"

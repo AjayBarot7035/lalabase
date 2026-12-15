@@ -339,11 +339,7 @@ de:
           zwischen Organisationen ist jederzeit hier möglich.
         your_organisations: Deine Organisationen
         cockpit:
-          needs_you:
-            one: 1 Sache braucht dich
-            other: "%{count} Dinge brauchen dich"
-          subtitle: Über alle deine Organisationen hinweg.
-          all_inboxes: Alle Mitteilungen
+          title: Alle deine Organisationen
           tasks_count:
             one: 1 Aufgabe
             other: "%{count} Aufgaben"

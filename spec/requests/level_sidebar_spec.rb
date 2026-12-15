@@ -172,19 +172,19 @@ RSpec.describe 'The sidebar of the level above the organisations', :ci_guard, :r
     end
   end
 
-  describe 'the cockpit is "Übersicht"' do
-    it 'names it so in its heading and in the browser title, in German' do
+  describe 'the global overview names the organisations in the heading' do
+    it 'shows the German page title in the browser and the page' do
       doc = page_at(select_organisation_path)
-      expect(doc.at_css('main h1').text.squish).to eq('Übersicht')
+      expect(doc.at_css('main h1').text.squish).to eq('Alle deine Organisationen')
       # The title the page sets, in the form of the other pages that set one ("Alle Mitteilungen").
-      expect(doc.at_css('title').text).to eq('Übersicht')
+      expect(doc.at_css('title').text).to eq('Alle deine Organisationen')
     end
 
     it 'names it so in English' do
       user.update!(language_preference: 'en')
       doc = page_at(select_organisation_path)
-      expect(doc.at_css('main h1').text.squish).to eq('Overview')
-      expect(doc.at_css('title').text).to include('Overview')
+      expect(doc.at_css('main h1').text.squish).to eq('All your organisations')
+      expect(doc.at_css('title').text).to include('All your organisations')
       expect(row_names(doc).first).to eq('Overview')
     end
   end
