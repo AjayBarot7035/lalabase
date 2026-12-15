@@ -176,6 +176,27 @@ RSpec.describe 'The tones of the ticket selection box (System)', type: :system d
     expect(samples.uniq).to eq([''])
   end
 
+  # A new address lets the selection lapse (D14) and leaves the panel standing with a count
+  # of zero. It is still the panel, so it keeps its width and the split stays without a handle.
+  it 'keeps the panel at its width when the selection lapses under a new address' do
+    open_list(theme: 'pop')
+    find(hovered_box_css).click
+    expect(page).to have_css('.ticket-bulk-panel')
+    wait_for('the selection lane to settle') { page_at_rest? }
+    expect(width('.layout--lane .column.content')).to eq(384)
+
+    page.execute_script(<<~JS)
+      window.history.replaceState({}, "", "?search=changed")
+      document.getElementById("tickets_list_frame")
+        .dispatchEvent(new CustomEvent("turbo:frame-load", { bubbles: true }))
+    JS
+    expect(page).to have_css('[data-ticket-selection-target="note"]', visible: true)
+    expect(page).to have_css('.ticket-bulk-panel')
+    wait_for('the lane after the lapse to settle') { page_at_rest? }
+    expect(width('.layout--lane .column.content')).to eq(384)
+    expect(page).to have_no_css('.lane-split')
+  end
+
   %w[light dark pop].each do |theme|
     it "keeps a row's box quietest at rest in the #{theme} theme" do
       open_list(theme: theme)
