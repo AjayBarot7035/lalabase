@@ -1034,20 +1034,145 @@
   text-decoration: underline;
 }
 
-/* --- Projects page: the ground of the lists ---
- * The whole content area on cream-50, as layout.css gives it to every list with a lane
- * (main:has(.layout), the reasons stand there). This page is a list without a lane, and on
- * the shell's tone it read darker than "Personen" and "Meetings" and its rows lost their
- * hover (cream-100). The archived tab is the same page. */
-main:has(.projects-page) {
-  background: rgb(var(--cream-50));
+/* Both tabs in Times use the same inset and tint for the three filter rows.
+   The result count and display options belong on the list surface below. */
+.time-filters {
+  padding: var(--row-inset);
+  border-radius: 0.5rem;
+  background: rgb(var(--cream-100));
 }
 
-/* A lane page fills the window by its grid; this one is as tall as its rows, and the
- * shell's tone would show below a short list. From the desk's width on: the phone's shell
- * gives its content area the height itself. */
-@media (min-width: 1024px) {
-  main:has(.projects-page) {
-    min-height: 100vh;
+@media (hover: hover) and (pointer: fine) {
+  .time-filters :is([data-filter-pill-state="open"], [data-filter-add-state="open"]) > summary:hover {
+    background: rgb(var(--white));
   }
+}
+
+/* Empty stream targets must not wrap onto an extra line beside the search. */
+#time_search_hits:not([data-search-hits]),
+#time_filter_reset:not(:has(a)) {
+  display: none;
+}
+
+/* Time assignment uses the same sliding tracks as the ticket lane. Both
+   columns stay available for selection, including while a filter reloads. */
+.time-assignment[inert] {
+  visibility: hidden;
+  transform: translateY(100%);
+}
+
+@media (min-width: 1024px) {
+  #timeSessions {
+    container: time-page / inline-size;
+  }
+
+  /* The assistant can take up much of a desktop window. Leave room for
+     a 320px panel, the 24px gutter and at least 344px of list. */
+  @container time-page (width < 43rem) {
+    .time-list-layout .time-assignment {
+      top: auto;
+      bottom: 0;
+      max-height: 50dvh;
+    }
+
+    .time-assignment[inert] { display: none; }
+  }
+
+  @container time-page (width >= 43rem) {
+    .time-list-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 0px;
+      column-gap: 0;
+      align-items: start;
+    }
+
+    .time-list-layout:has(> .time-assignment:not([inert])) {
+      grid-template-columns: minmax(0, 1fr) clamp(var(--panel-min), calc(var(--panel-share) * 100%), var(--panel-max));
+      column-gap: var(--lane-gap);
+    }
+
+    .time-list-layout .time-assignment {
+      height: 100dvh;
+      max-height: none;
+      margin-block: -1rem -2.5rem;
+      border-top: 0;
+      transform: none;
+    }
+
+    .time-assignment > div { min-width: var(--panel-min); }
+    .time-assignment .time-assignment-toggle { display: none; }
+    .time-assignment .time-assignment-form { display: flex; }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .time-list-layout {
+        transition: grid-template-columns 0.25s ease, column-gap 0.25s ease;
+      }
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .time-assignment {
+    transition: transform 0.25s ease, visibility 0.25s;
+  }
+}
+
+[data-time-session-bulk-group] > :first-child:has(.group-checkbox:checked),
+[data-time-session-bulk-row][data-selected="true"] {
+  background: rgb(var(--cream-200));
+}
+
+/* Once the lane opens, the list can be much narrower than the window.
+   Keep the selector, duration, title and disclosure on the first line. */
+#time_sessions_table {
+  container: time-rows / inline-size;
+}
+
+.time-row-columns {
+  column-gap: 0.875rem;
+}
+
+.time-row-meta, .time-row-spacers {
+  display: contents;
+}
+
+@container time-rows (width < 46rem) {
+  .time-row-spacers { display: none; }
+  #time_sessions_table .time-row-summary {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  .time-row-summary .time-row-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .time-row-meta {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.875rem;
+    padding-inline-start: 2.75rem;
+  }
+  .time-row-meta > span {
+    width: auto;
+    max-width: 100%;
+  }
+}
+
+@container time-rows (width < 38rem) {
+  #time_sessions_table .time-booking {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .time-booking .time-booking-details { flex-basis: 16rem; }
+  .time-booking .time-booking-billing {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+  }
+}
+
+@container time-rows (width < 30rem) {
+  .time-row-columns { column-gap: 0.375rem; }
 }

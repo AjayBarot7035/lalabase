@@ -159,10 +159,10 @@
      workbench in both, and the board's well keeps its own dark glaze on top.
      It used to be excluded ("its columns are cards ON the page ground"), a
      reason written for a page without a lane. */
+  main:has(.list-page),
   main:has(.layout) {
     background: rgb(var(--cream-50));
   }
-
 
   .column {
     padding: 1rem;
@@ -394,8 +394,7 @@
      chrome row at one rank with the ✕, always visible, never faded.) */
 
   /* The list is the REGISTER and lies on the page ground; the detail is the
-     WORKBENCH one works an object on, and carries the raised surface - the
-     same distinction the times list's filter stripe draws. */
+     WORKBENCH one works an object on, and carries the raised surface. */
   .content {
     background: rgb(var(--white));
     padding-top: 2.5rem; /* More breathing room at the top above the detail card */
@@ -1594,6 +1593,12 @@ main:has(.layout) > div {
     visibility: hidden;
     background: transparent;
     border-left-color: transparent;
+  }
+
+  /* Lists in normal document flow can be shorter than the window. The
+     mobile shell already fills it, including its own header and bottom bar. */
+  main:has(.list-page) {
+    min-height: 100vh;
   }
 }
 
