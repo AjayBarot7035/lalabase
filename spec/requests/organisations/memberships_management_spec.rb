@@ -150,6 +150,70 @@ RSpec.describe 'Membership management', :ci_guard, type: :request do
       end
     end
 
+    # The ends of MembershipActivityQuery::DATES: inside a date filters, outside it is ignored.
+    { { date_from: '9999-12-31' } => 0, { date_from: '10000-01-01' } => 1,
+      { date_to: '0001-01-01' } => 0, { date_to: '0000-12-31' } => 1 }.each do |filter, rows|
+      it "shows #{rows} row(s) for #{filter}" do
+        log(:login, created_at: 2.days.ago)
+        get organisation_memberships_path(organisation, user_id: member.id, **filter)
+
+        expect(response).to have_http_status(:ok)
+        expect(lane.css('ol li').size).to eq(rows)
+      end
+    end
+
+    it 'keeps the whole last day and nothing of the days around the range' do
+      day = 3.days.ago.to_date
+      log(:login, created_at: (day - 1).end_of_day, ip_address: '192.0.2.1')
+      log(:login, created_at: day.beginning_of_day, ip_address: '192.0.2.2')
+      log(:login, created_at: day.end_of_day, ip_address: '192.0.2.3')
+      log(:login, created_at: (day + 1).beginning_of_day, ip_address: '192.0.2.4')
+      get organisation_memberships_path(organisation, user_id: member.id, date_from: day, date_to: day)
+
+      expect(lane.css('ol li').map { |row| row.text[/192\.0\.2\.\d/] }).to eq(%w[192.0.2.3 192.0.2.2])
+    end
+
+    it 'narrows the log to one action and counts what the filter left in the head' do
+      log(:login)
+      log(:login_failed)
+      log(:role_assigned)
+      get organisation_memberships_path(organisation, user_id: member.id, action_type: 'login_failed')
+
+      expect(lane.css('ol li').size).to eq(1)
+      expect(lane.at_css('ol li').text).to include('Fehlgeschlagene Anmeldung')
+      expect(lane.at_css('header h2 span').text).to eq('1')
+      expect(lane.css('dl').first.css('dd').first.text).to eq('3')
+    end
+
+    it 'lists the categories by their count, the largest first' do
+      log(:role_assigned)
+      log(:role_assigned)
+      log(:login)
+      get organisation_memberships_path(organisation, user_id: member.id)
+
+      expect(lane.css('dl').last.css('dt').map(&:text)).to eq(%w[Berechtigungen Authentifizierung])
+      expect(lane.css('dl').last.css('dd').map(&:text)).to eq(%w[2 1])
+    end
+
+    it 'treats a member of another organisation as no member, whatever they logged here' do
+      stranger = create(:user)
+      other = create(:organisation)
+      ActsAsTenant.with_tenant(other) { create(:membership, organisation: other, user: stranger, role: create(:role, organisation: other)) }
+      create(:user_activity, :login, user: stranger, organisation: organisation, ip_address: '192.0.2.9')
+      get organisation_memberships_path(organisation, user_id: stranger.id)
+
+      expect(response).to redirect_to(organisation_memberships_path(organisation))
+      expect(flash[:alert]).to eq(I18n.t('flash.user_activities.not_member'))
+    end
+
+    it 'tells a member without the right that they may not read the log' do
+      sign_in member
+      get organisation_memberships_path(organisation, user_id: member.id)
+
+      expect(response).to redirect_to(organisation_memberships_path(organisation))
+      expect(flash[:alert]).to eq(I18n.t('flash.user_activities.no_view_permission'))
+    end
+
     it 'denies other members and users who have no membership here' do
       log(:login, ip_address: '192.0.2.45')
       get organisation_memberships_path(organisation, user_id: create(:user).id)
@@ -172,6 +236,31 @@ RSpec.describe 'Membership management', :ci_guard, type: :request do
     expect(workspace.at_css('.members-panel').text).to include('Anna')
     expect(workspace.at_css('#membership-save-status').text).to include('Zugang gesperrt.')
     expect(workspace.at_css('.members-row--selected').text).to include('gesperrt')
+  end
+
+  it 'confirms a role change in the panel that made it' do
+    other_role = create(:role, organisation: organisation, title: 'Projektleitung')
+    patch organisation_membership_path(organisation, membership), params: { membership: { role_id: other_role.id }, membership_id: membership.id }
+    follow_redirect!
+
+    expect(workspace.at_css('#membership-save-status').text.squish).to eq('Rolle gespeichert.')
+  end
+
+  it 'confirms a reactivation in the panel that made it' do
+    membership.update!(active: false)
+    patch organisation_membership_path(organisation, membership), params: { membership: { active: true }, membership_id: membership.id }
+    follow_redirect!
+
+    expect(workspace.at_css('#membership-save-status').text.squish).to eq('Zugang aktiviert.')
+  end
+
+  it 'answers a change of the own membership with the plain list and the general notice' do
+    patch organisation_membership_path(organisation, admin_membership),
+          params: { membership: { role_id: admin_membership.role_id }, membership_id: admin_membership.id, q: 'Anna' }
+
+    expect(response).to redirect_to(organisation_memberships_path(organisation))
+    expect(flash[:notice]).to eq(I18n.t('flash.memberships.updated'))
+    expect(flash[:success]).to be_nil
   end
 
   it 'does not confirm a list edit as a change to another open membership' do

@@ -551,6 +551,29 @@ RSpec.describe UserActivity, type: :model do
       expect(activity.description).to include(activity.ip_address)
     end
 
+    # The member activity lane prints the IP on a line of its own.
+    %i[login login_failed].each do |trait|
+      it "leaves the IP out of a #{trait} description on request only" do
+        activity = build(:user_activity, trait, :with_request_info, user: user, organisation: organisation)
+
+        expect(activity.description(include_ip: false))
+          .to eq(I18n.t("models.user_activity.descriptions.#{trait}", location_info: ''))
+        expect(activity.description).to include(activity.ip_address)
+      end
+    end
+
+    %w[api_token_created api_token_deleted suspicious_activity data_export_requested data_export_downloaded].each do |action|
+      it "names #{action} in the reader's language, never as a humanized key" do
+        activity = build(:user_activity, user: user, organisation: organisation, action: action,
+                                         category: described_class.category_for_action(action))
+
+        %i[de en].each do |locale|
+          expected = I18n.t("models.user_activity.descriptions.#{action}", locale: locale, raise: true)
+          expect(I18n.with_locale(locale) { activity.description }).to eq(expected)
+        end
+      end
+    end
+
     it 'returns logout description' do
       activity = build(:user_activity, user: user, organisation: organisation,
                                        action: 'logout', category: 'auth')
