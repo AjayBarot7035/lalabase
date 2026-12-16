@@ -1992,6 +1992,39 @@ en:
         send_invitation: Send invitation
         title: Invite Member
     memberships:
+      activity_lane:
+        title: Activities
+        close: Close activities
+        since: "since %{date}"
+        empty: No activities yet
+        no_matches: No activities match these filters
+        overview: Statistics
+        total: Total activities
+        logins: Logins
+        failed_logins: Failed logins (24 hours)
+        security: Security events
+        last_login: Last login
+        never: Never
+        categories: Categories
+        category:
+          auth: Authentication
+          profile: Profile
+          permissions: Permissions
+          security: Security
+          invitations: Invitations
+        status:
+          success: Successful
+          failed: Failed
+          pending: Pending
+      activity_filters:
+        title: Filters
+        all: All
+        category: Category
+        status: Status
+        from: From
+        to: To
+        reset: Reset
+        submit: Apply
       index:
         cannot_delete_self: You cannot remove yourself from the organisation
         confirm_delete_member: Are you sure?
@@ -2341,48 +2374,6 @@ en:
         project_prompt: Select project
         select_project_first: Please select a project first
         ticket_label: Ticket (optional)
-    user_activities:
-      index:
-        active_member: Active member
-        activities_list:
-          title: Activity List
-        back_to_members: Back to members
-        category_breakdown:
-          title: Category Overview
-        filter:
-          all: All
-          authentication: Authentication
-          category: Category
-          failed: Failed
-          from: From
-          invitations: Invitations
-          pending: Pending
-          permissions: Permissions
-          profile: Profile
-          reset: Reset
-          security: Security
-          status: Status
-          submit: Apply
-          successful: Successful
-          to: To
-        inactive_member: Inactive member
-        member_since: Member since
-        no_activities:
-          description: No activities have been recorded yet
-          title: No Activities
-        no_role: No role
-        role: Role
-        stats:
-          activities: Activities
-          failed_24h: Failed (24h)
-          last_login: Last login
-          logins: Logins
-          never: Never
-          security_events: Security events
-        status:
-          failed: Failed
-          successful: Successful
-        title: Activity History
     view_configurations:
       form:
         table_columns_title: Columns

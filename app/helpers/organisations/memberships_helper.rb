@@ -30,7 +30,16 @@ module Organisations
     end
 
     def membership_list_params
-      params.slice(:q, :sort, :direction, :membership_id).permit!.to_h.symbolize_keys
+      @membership_list_params ||= begin
+        panel = params[:user_id].present? ? [:user_id, :page, :items, *MembershipActivityQuery::FILTERS] : [:membership_id]
+        params.permit(:q, :sort, :direction, *panel).to_h.symbolize_keys.compact_blank
+      end
+    end
+
+    # Switching or closing a panel keeps the member search and sort, never the
+    # filters or page of another member's history.
+    def membership_panel_path(**selection)
+      organisation_memberships_path(current_organisation, **membership_list_params.slice(:q, :sort, :direction), **selection)
     end
 
     def membership_sort_path(column)

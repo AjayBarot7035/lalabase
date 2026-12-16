@@ -40,8 +40,7 @@ module MobileNavigationHelper
     'roles' => 'settings.roles_permissions',
     'smart_folders' => 'mobile.page_titles.smart_folders',
     'tags' => 'mobile.page_titles.tags',
-    'time_session_groups' => 'mobile.billings',
-    'user_activities' => 'mobile.page_titles.user_activities'
+    'time_session_groups' => 'mobile.billings'
   }.freeze
 
   def mobile_project

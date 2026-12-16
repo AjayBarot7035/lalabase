@@ -304,12 +304,12 @@ RSpec.describe 'The email a member shows to others', :ci_guard, type: :request d
     end
   end
 
-  describe 'the activity page of a member' do
+  describe 'the activity lane of a member' do
     it 'shows the chosen email under the name' do
       get organisation_user_activities_path(organisation, user_id: lena.id)
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include('lena.team@example.com')
+      expect(Nokogiri::HTML(response.body).at_css('.members-activity').text).to include('lena.team@example.com')
       expect_no_hidden_login_address(response.body)
     end
   end

@@ -1,0 +1,29 @@
+<%# locals: (membership:, css_class:, title:, close_label:, details:, body:, footer: nil, count: nil) %>
+<aside class="members-lane <%= css_class %>" tabindex="-1" aria-labelledby="membership-lane-title membership-lane-name"
+       data-membership-workspace-target="panel"
+       data-action="resize@window->membership-workspace#fitPanel scroll@window->membership-workspace#fitPanel:passive">
+  <header class="flex shrink-0 items-center justify-between gap-3 border-b border-edge pb-3">
+    <h2 id="membership-lane-title" class="text-lg font-bold leading-tight text-heading">
+      <%= title %>
+      <% if count %><span class="ml-1 font-mono text-sm font-normal text-muted"><%= count %></span><% end %>
+    </h2>
+    <%= render Neo::Buttons::IconButtonComponent.new(
+          variant: :ghost, icon: 'x-lg', url: membership_panel_path, title: close_label, aria: { label: close_label },
+          data: { membership_workspace_target: 'close', return_focus: dom_id(membership, :actions) }
+        ) %>
+  </header>
+
+  <div class="members-lane__body">
+    <div class="flex items-start gap-[11px] py-4">
+      <%= render Neo::Users::AvatarComponent.new(user: membership.user, size: :detail) %>
+      <div class="min-w-0">
+        <h3 id="membership-lane-name" class="text-[17px] font-semibold leading-tight text-heading"><%= viewer_display_name(membership.user) %></h3>
+        <% if (email = membership.user.shown_email) %><p class="text-xs text-muted"><%= email %></p><% end %>
+        <%= details %>
+      </div>
+    </div>
+    <%= body %>
+  </div>
+
+  <%= footer %>
+</aside>

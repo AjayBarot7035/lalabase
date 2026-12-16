@@ -1,26 +1,64 @@
-<aside class="members-panel" tabindex="-1" aria-labelledby="membership-panel-title" data-membership-workspace-target="panel">
-  <div class="flex items-center justify-between mb-6">
-    <h2 id="membership-panel-title" class="text-sm text-muted"><%= t('member_management.membership') %></h2>
-    <%= link_to membership_list_path(membership_id: nil), class: 'members-more', title: t('member_management.close'), 'aria-label': t('member_management.close'), data: { membership_workspace_target: 'close' } do %><i class="bi bi-x-lg" aria-hidden="true"></i><% end %>
-  </div>
-  <div class="flex items-center gap-[11px] pb-5 border-b border-cream-200">
-    <%= render Neo::Users::AvatarComponent.new(user: membership.user, size: :detail) %>
-    <div class="min-w-0"><h3 class="text-[17px] font-semibold text-heading truncate"><%= viewer_display_name(membership.user) %></h3><% if (shown_email = membership.user.shown_email) %><p class="text-xs text-muted truncate"><%= shown_email %></p><% end %></div>
-  </div>
-  <% if membership.errors.any? %><p class="members-danger py-3 text-sm" role="alert"><%= membership.errors.full_messages.to_sentence %></p><% end %>
-  <div class="members-setting"><span class="text-sm text-muted"><%= t('member_management.role') %></span><%= render 'role', membership: membership, location: 'panel' %></div>
-  <div class="members-setting">
-    <div><label for="membership_access" class="text-sm text-muted"><%= t('member_management.access') %></label><p class="mt-1 text-xs text-muted"><%= t('member_management.access_hint') %></p><% if membership.user_id != current_user.id %><p class="mt-1 text-xs text-muted" data-handover-first><%= t('member_management.handover_first', name: viewer_display_name(membership.user)) %></p><% end %></div>
-    <%= form_with model: [@current_organisation, membership], data: { action: 'change->membership-workspace#submit', turbo_frame: (membership.user_id == current_user.id ? '_top' : 'members_workspace') } do |form| %>
-      <% membership_list_params.except(:membership_id).each do |key, value| %><%= hidden_field_tag key, value %><% end %>
-      <%= hidden_field_tag :membership_id, membership.id %>
-      <%= form.select :active, [[t('member_management.active'), true], [t('member_management.blocked'), false]], {}, id: 'membership_access', class: 'members-role-select' %>
-      <noscript><button type="submit"><%= t('member_management.apply') %></button></noscript>
+<%# locals: (membership:, messages:) %>
+<% details = capture do %>
+  <p class="mt-1 text-xs text-muted">
+    <%= t('member_management.member_since') %>
+    <time class="ml-1 font-mono" datetime="<%= membership.created_at.to_date.iso8601 %>"><%= l(membership.created_at.to_date) %></time>
+  </p>
+<% end %>
+<% body = capture do %>
+  <%= messages %>
+  <fieldset class="min-w-0 border-t border-divider pt-3" data-controller="membership-save"
+            data-action="turbo:submit-start->membership-save#saving turbo:submit-end->membership-save#finished"
+            data-membership-save-hint-value="<%= t('member_management.autosave.hint') %>"
+            data-membership-save-saving-value="<%= t('member_management.autosave.saving') %>"
+            data-membership-save-unconfirmed-value="<%= t('member_management.autosave.unconfirmed') %>">
+    <% failed = membership.errors.any? %>
+    <p id="membership-save-status" role="<%= failed ? 'alert' : 'status' %>" aria-atomic="true"
+       class="flex min-h-4 items-start gap-2 text-xs <%= failed ? 'members-danger' : 'text-muted' %>"
+       data-membership-save-target="status">
+      <% if failed %>
+        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+        <%= t('member_management.autosave.failed', reason: membership.errors.full_messages.to_sentence) %>
+      <% elsif flash[:success] %>
+        <i class="bi bi-check-circle text-heading" aria-hidden="true"></i>
+        <span class="font-medium text-heading"><%= flash[:success] %></span>
+      <% end %>
+    </p>
+    <div class="members-setting">
+      <label for="membership_<%= membership.id %>_role_panel">
+        <i class="bi bi-person-badge" aria-hidden="true"></i><%= t('member_management.role') %>
+      </label>
+      <%= render 'role', membership: membership, location: 'panel' %>
+    </div>
+    <div class="members-setting">
+      <label for="membership_access">
+        <i class="bi bi-key" aria-hidden="true"></i><%= t('member_management.access') %>
+      </label>
+      <%= form_with model: [@current_organisation, membership], data: { action: 'change->membership-workspace#submit', turbo_frame: (membership.user_id == current_user.id ? '_top' : 'members_workspace') } do |form| %>
+        <% membership_list_params.except(:membership_id).each do |key, value| %><%= hidden_field_tag key, value, id: nil %><% end %>
+        <%= hidden_field_tag :membership_id, membership.id, id: nil %>
+        <%= form.select :active, [[t('member_management.active'), true], [t('member_management.blocked'), false]], {},
+              id: 'membership_access', class: 'people-input min-w-0 pr-7', 'aria-describedby': 'membership-save-status membership-access-hint' %>
+        <noscript><button type="submit"><%= t('member_management.apply') %></button></noscript>
+      <% end %>
+    </div>
+  </fieldset>
+  <div id="membership-access-hint" class="space-y-1.5 pb-4 text-xs leading-relaxed text-muted">
+    <p><%= t('member_management.access_hint') %></p>
+    <% if membership.user_id != current_user.id %>
+      <p data-handover-first><%= t('member_management.handover_first', name: viewer_display_name(membership.user)) %></p>
     <% end %>
   </div>
-  <div class="members-setting"><span class="text-sm text-muted"><%= t('member_management.member_since') %></span><time class="font-mono text-sm text-muted"><%= l(membership.created_at.to_date, format: :default) %></time></div>
-  <div class="members-setting"><p class="text-xs text-muted"><%= t('member_management.immediate') %></p><%= link_to t('member_management.done'), membership_list_path(membership_id: nil), class: 'text-sm text-muted hover:underline' %></div>
   <% if policy(membership).destroy? %>
-    <div class="pt-4"><p class="mb-3 text-xs text-muted"><%= t('member_management.more_actions') %></p><%= button_to t('member_management.remove'), organisation_membership_path(@current_organisation, membership), method: :delete, class: 'members-danger text-sm text-left', form: { data: { turbo_confirm: member_remove_question(name: membership.user.full_name) } } %></div>
+    <div class="border-t border-divider pt-4">
+      <h3 class="section-label mb-1 text-muted"><%= t('member_management.more_actions') %></h3>
+      <%= button_to organisation_membership_path(@current_organisation, membership), method: :delete,
+            class: 'members-danger flex min-h-9 items-center gap-2 text-left text-sm hover:underline',
+            form: { data: { turbo_confirm: member_remove_question(name: membership.user.full_name) } } do %>
+        <i class="bi bi-person-dash" aria-hidden="true"></i><%= t('member_management.remove') %>
+      <% end %>
+    </div>
   <% end %>
-</aside>
+<% end %>
+<%= render 'lane', membership: membership, css_class: 'members-panel', title: t('member_management.membership'),
+                   close_label: t('member_management.close'), details: details, body: body %>
