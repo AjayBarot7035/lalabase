@@ -3,6 +3,9 @@
 # The overview always describes the entire membership. Filters only narrow the log.
 class MembershipActivityQuery
   FILTERS = %i[category status action_type date_from date_to].freeze
+  # A date input offers four-digit years. Anything else is ignored like a
+  # malformed date: the database refuses years far outside this range.
+  DATES = Date.new(1)..Date.new(9999, 12, 31)
 
   attr_reader :filters
 
@@ -50,8 +53,9 @@ class MembershipActivityQuery
   private
 
   def date(key)
-    Date.iso8601(filters[key]) if filters[key].present?
-  rescue Date::Error
+    value = Date.iso8601(filters[key]) if filters[key].present?
+    value if value && DATES.cover?(value)
+  rescue ArgumentError # Date::Error, and a string over Date's length limit
     nil
   end
 end

@@ -120,7 +120,9 @@
       column-gap: var(--lane-gap);
     }
     #members_workspace:has(.members-lane) { display: contents; }
-    .members-page:has(.members-lane) .members-results { container-type: inline-size; }
+    /* Placed, not auto-placed: the <turbo-stream> a frame response opens with
+       stays for one painted frame and would push the results below the lane. */
+    .members-page:has(.members-lane) .members-results { container-type: inline-size; grid-column: 1; grid-row: 2; }
     .members-lane {
       @apply sticky inset-auto top-0 z-auto self-start -mt-4 max-h-none border-l border-t-0 border-divider bg-surface-raised p-6;
       grid-column: 2;

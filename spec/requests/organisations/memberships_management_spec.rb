@@ -139,6 +139,17 @@ RSpec.describe 'Membership management', :ci_guard, type: :request do
       expect(reset['href']).to eq(organisation_memberships_path(organisation, user_id: member.id))
     end
 
+    { 'beyond the database' => '+999999-01-01', 'before the database' => '-5000-01-01',
+      'over the parser limit' => "2026-01-01#{'0' * 200}", 'no date' => 'yesterday' }.each do |kind, value|
+      it "ignores a date #{kind}" do
+        log(:login, created_at: 2.days.ago)
+        get organisation_memberships_path(organisation, user_id: member.id, date_from: value, date_to: value)
+
+        expect(response).to have_http_status(:ok)
+        expect(lane.css('ol li').size).to eq(1)
+      end
+    end
+
     it 'denies other members and users who have no membership here' do
       log(:login, ip_address: '192.0.2.45')
       get organisation_memberships_path(organisation, user_id: create(:user).id)

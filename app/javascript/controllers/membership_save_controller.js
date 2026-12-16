@@ -23,7 +23,7 @@ export default class extends Controller {
   saving() {
     clearTimeout(this.timer)
     this.element.disabled = true
-    this.show(this.savingValue, "arrow-repeat motion-safe:animate-spin")
+    this.show(this.savingValue, "arrow-repeat inline-block motion-safe:animate-spin")
   }
 
   finished({ target, detail }) {

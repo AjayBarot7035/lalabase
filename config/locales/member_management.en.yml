@@ -21,7 +21,7 @@ en:
     actions_for: "Actions for %{name}"
     activity: "View activity"
     edit_role: "Change role …"
-    remove: "Remove from organisation …"
+    remove: "Remove from organisation"
     confirm_remove: "Remove %{name} from this organisation? Access to this organisation will end. Tasks and existing assignments remain and must be reassigned if needed."
     # Asked before somebody leaves: after the remove question and under the hint of the
     # access. The same for every member and
@@ -68,7 +68,7 @@ en:
     membership: "Membership"
     close: "Close membership"
     access: "Access"
-    access_hint: "Blocked means no access to this organisation. Task assignments remain."
+    access_hint: "Blocked members have no access to the organisation. Their tasks stay assigned to them."
     member_since: "Member since"
     autosave:
       hint: "Your selection is saved immediately."
