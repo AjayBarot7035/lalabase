@@ -109,20 +109,21 @@
     .members-lane--enter { animation: member-sheet-in 200ms ease-out; }
   }
   @screen lg {
-    /* Put the header and results in the left track. The frame still updates
-       the results and the lane together, without replacing the header. */
     main:has(.members-lane) { @apply bg-surface; }
     main:has(.members-lane) > div { margin-bottom: 0; }
-    .members-page:has(.members-lane) {
+    /* Keep the header and results in column one across Turbo frame updates.
+       Only the lane creates a second column, so closing it also removes the gap. */
+    .members-page {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) clamp(360px, 44%, 420px);
+      grid-template-columns: minmax(0, 1fr);
+      grid-auto-columns: clamp(360px, 44%, 420px);
       grid-template-rows: auto 1fr;
       column-gap: var(--lane-gap);
     }
-    #members_workspace:has(.members-lane) { display: contents; }
+    #members_workspace { display: contents; }
     /* Placed, not auto-placed: the <turbo-stream> a frame response opens with
-       stays for one painted frame and would push the results below the lane. */
-    .members-page:has(.members-lane) .members-results { container-type: inline-size; grid-column: 1; grid-row: 2; }
+       stays for one painted frame and must not take the results' cell. */
+    .members-results { container-type: inline-size; grid-column: 1; grid-row: 2; }
     .members-lane {
       @apply sticky inset-auto top-0 z-auto self-start -mt-4 max-h-none border-l border-t-0 border-divider bg-surface-raised p-6;
       grid-column: 2;
