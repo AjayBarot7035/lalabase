@@ -121,6 +121,8 @@
       column-gap: var(--lane-gap);
     }
     #members_workspace { display: contents; }
+    /* Placed, not auto-placed: the <turbo-stream> a frame response opens with
+       stays for one painted frame and must not take the results' cell. */
     .members-results { container-type: inline-size; grid-column: 1; grid-row: 2; }
     .members-lane {
       @apply sticky inset-auto top-0 z-auto self-start -mt-4 max-h-none border-l border-t-0 border-divider bg-surface-raised p-6;

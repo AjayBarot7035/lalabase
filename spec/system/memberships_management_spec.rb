@@ -68,20 +68,21 @@ RSpec.describe 'Membership management browser interactions', type: :system do
     table = MotionHelpers.box(find('.members-table'))
     tabs = MotionHelpers.box(find('.members-page .page-tabs'))
 
+    close_and_expect_full_list = lambda do |label|
+      find("a[aria-label=\"#{label}\"]").click
+      expect(page).not_to have_css('.members-lane')
+      expect(MotionHelpers.box(find('.members-page .page-tabs'))).to eq(tabs)
+      expect(MotionHelpers.box(find('.members-table'))).to eq(table)
+    end
+
     find("#membership_#{@membership.id} [data-member-link]").click
-    find('a[aria-label="Mitgliedschaft schließen"]').click
-    expect(page).not_to have_css('.members-lane')
-    expect(MotionHelpers.box(find('.members-page .page-tabs'))).to eq(tabs)
-    expect(MotionHelpers.box(find('.members-table'))).to eq(table)
+    close_and_expect_full_list.call('Mitgliedschaft schließen')
 
     within("#membership_#{@membership.id}") do
       find('summary').click
       click_link 'Aktivität ansehen'
     end
-    find('a[aria-label="Aktivitäten schließen"]').click
-    expect(page).not_to have_css('.members-lane')
-    expect(MotionHelpers.box(find('.members-page .page-tabs'))).to eq(tabs)
-    expect(MotionHelpers.box(find('.members-table'))).to eq(table)
+    close_and_expect_full_list.call('Aktivitäten schließen')
   end
 
   it 'opens activities beside the same list, filters and pages there, then returns focus to the member' do
