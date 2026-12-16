@@ -68,7 +68,9 @@ RSpec.describe 'Membership management browser interactions', type: :system do
     table = MotionHelpers.box(find('.members-table'))
     tabs = MotionHelpers.box(find('.members-page .page-tabs'))
 
+    # The lane slides in by a CSS animation, which ClickWhenStill does not wait for.
     close_and_expect_full_list = lambda do |label|
+      wait_until_still('.members-lane')
       find("a[aria-label=\"#{label}\"]").click
       expect(page).not_to have_css('.members-lane')
       expect(MotionHelpers.box(find('.members-page .page-tabs'))).to eq(tabs)
