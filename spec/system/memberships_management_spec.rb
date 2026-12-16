@@ -62,6 +62,28 @@ RSpec.describe 'Membership management browser interactions', type: :system do
     expect_full_height_lane
   end
 
+  it 'restores the full table below the tabs when either lane is closed with the cross' do
+    visit organisation_memberships_path(@organisation)
+    wait_for_stimulus('#members_workspace', 'membership-workspace')
+    table = MotionHelpers.box(find('.members-table'))
+    tabs = MotionHelpers.box(find('.members-page .page-tabs'))
+
+    find("#membership_#{@membership.id} [data-member-link]").click
+    find('a[aria-label="Mitgliedschaft schließen"]').click
+    expect(page).not_to have_css('.members-lane')
+    expect(MotionHelpers.box(find('.members-page .page-tabs'))).to eq(tabs)
+    expect(MotionHelpers.box(find('.members-table'))).to eq(table)
+
+    within("#membership_#{@membership.id}") do
+      find('summary').click
+      click_link 'Aktivität ansehen'
+    end
+    find('a[aria-label="Aktivitäten schließen"]').click
+    expect(page).not_to have_css('.members-lane')
+    expect(MotionHelpers.box(find('.members-page .page-tabs'))).to eq(tabs)
+    expect(MotionHelpers.box(find('.members-table'))).to eq(table)
+  end
+
   it 'opens activities beside the same list, filters and pages there, then returns focus to the member' do
     data = { user: @member, organisation: @organisation }
     create_list(:user_activity, 11, :login, **data)
